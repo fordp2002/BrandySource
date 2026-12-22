@@ -35,7 +35,7 @@ private:
 	void catch_up();
 
 	Pico pico_;
-	int64_t instructions_per_cycle_;	/* Of the BBC's, half a microsecond */
+	int64_t cycles_per_cycle_;	/* The Pico's in each of the BBC's, half a microsecond */
 	bool is_first_call_ = true;		/* Since a reset */
 	bool was_used_ = false;			/* Since the last reset */
 	uint64_t time_ = 0;			/* How far the Pico has run, in the BBC's cycles */

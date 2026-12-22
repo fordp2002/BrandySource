@@ -20,9 +20,9 @@
 			"key": "speed",
 			"label": "Speed",
 			"type": "string",
-			"default": "100",
+			"default": "150",
 			"required": false,
-			"description": "Millions of instructions in a second, from 10 to 1000. A real one's clock has 150 million cycles."
+			"description": "The clock in MHz, from 10 to 1000. A real one normally has 150. How many cycles an instruction takes is an estimate."
 		},
 		{
 			"key": "check",

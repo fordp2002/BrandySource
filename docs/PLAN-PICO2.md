@@ -85,11 +85,11 @@ The Tube chip raises the client's interrupts by software: one for IRQ, and a mor
 
 | Use of the 496 KB | KB | Where the figure comes from |
 | --- | --- | --- |
-| Brandy | 148 | Its code and variables |
+| Brandy | 146 | Its code and variables |
 | Its strings | 16 | Its settings for a small machine |
 | Kept for the C library | 24 | The same |
 | Stack | 48 | The same. With 32 KB, a function (`FN`) could call itself only 126 times, not 254 |
-| **Left for BASIC programs** | **260** | Brandy says 266,240 bytes when it starts |
+| **Left for BASIC programs** | **262** | Brandy says 268,288 bytes when it starts |
 
 The ROM's file is 5.4 KB, of the 16 KB allowed for its code, variables and stack. It includes the Tube chip. The tests check that at least 256 KB is left (`most_memory`).
 
@@ -124,13 +124,40 @@ PicoTube's 6502 needs a small change: it now turns itself off when any other num
 | Division of integers by 0 in machine code | **Only on a real Pico 2**, as Unicorn does not stop for it |
 | The bus, two cores together, flash and speed | **Only on a real Pico 2** |
 
-The tests cannot tell us about the last row, and that is where the most difficult faults will be. The emulator's speed says nothing about a real Pico's either.
+The tests cannot tell us about the last row, and that is where the most difficult faults will be. The emulator's speed is only an estimate of a real Pico's.
 
 ## What was found on the way
 
-- **GCC's library can round a sum wrongly.** When two numbers have different signs and exponents exactly 33 apart, the last bit can be wrong: one in 150 of our test cosines was. This is in the compiler's Thumb code for processors without a double-precision unit, so a real Pico would do it too. `arch/pico2/add.s` and `apart.c` correct that case, and the test `clibmath` now looks for it on every CPU. It has not been reported to GCC.
+- **GCC's library can round a sum wrongly.** When two numbers have different signs and exponents exactly 33 apart, the last bit can be wrong: one in 150 of our test cosines was. This is in the compiler's Thumb code for processors without a double-precision unit. Brandy no longer uses that code here, and the test `clibmath` looks for the fault on every CPU. It has not been reported to GCC.
 - **RISC OS has a second call to read a line**, for memory at high addresses. Brandy uses it here, because the Pico's RAM is at a high address, so `brandy/kernel.c` now has it.
 - **BREAK while Beebium's hard disc is in use can stop the disc working** until the emulator is started again. This is not the Pico's doing: it happens with the ARM2 too, and a Master with no co-processor gets `Disc error 50`. BREAK while loading from a floppy disc works, and `make test-pico2` tries it.
+
+## Real arithmetic
+
+The Pico 2 has a coprocessor that helps with doubles, which are BASIC's real numbers. `arch/pico2/double.S` uses it, with the sequences of instructions that Raspberry Pi publish. It takes the place of GCC's library.
+
+- **Size:** Brandy's file is 2,408 bytes smaller: 141,768, not 144,176.
+- **Results** are the same to the last bit, but for the smallest numbers. The coprocessor takes anything nearer to 0 than about 2.2E-308 as 0, as the first Raspberry Pi does.
+
+Time for once round a `FOR` loop with the statement in it, in microseconds, on the emulated Pico at 150 MHz:
+
+| Statement | By software | By the coprocessor |
+| --- | ---: | ---: |
+| None | 0.6 | 0.6 |
+| `B%=A%*I%+3` | 3.6 | 3.6 |
+| `Z=X+Y` | 3.0 | 2.4 |
+| `Z=X*Y` | 4.1 | 3.6 |
+| `Z=X/Y` | 8.5 | 3.9 |
+| `Z=SQR(Y)` | 11.5 | 3.7 |
+| `Z=SIN(X)` | 19.5 | 8.3 |
+| `Z=LN(Y)` | 23.0 | 8.7 |
+| `Z=EXP(X)` | 21.3 | 8.0 |
+| `Z=TAN(X)` | 35.8 | 11.8 |
+| `Z=X^Y` | 76.5 | 25.3 |
+
+ClockSp's average goes from about 1,000 MHz to 1,700. It is only a rough guide here, as its loops last too few hundredths of a second.
+
+**These times are estimates.** The plug-in counts cycles from published figures, and leaves out some of what makes a real CPU wait. **The coprocessor in the plug-in is ours**, made from the datasheet. That does not give the scale and contents of two small tables, for division and square roots, so they were worked out from the published sequences. Only a real Pico can confirm both.
 
 ## Steps
 
@@ -141,7 +168,7 @@ The tests cannot tell us about the last row, and that is where the most difficul
 5. **First run on the Pico**: the bus, the Tube chip and our ROM, to the `*` prompt.
 6. **Brandy on the Pico**, with the test programs loaded from BeebFPGA's disc.
 7. **Modes**: both programs in one file, changing between them, and saving the choice.
-8. **Measure and document**: speed at 150 MHz and at PicoTube's 266 MHz, Brandy from flash, and the processor's help with double-precision arithmetic.
+8. **Measure and document**: speed at 150 MHz and at PicoTube's 266 MHz, and with Brandy from flash.
 
 Step 1 needs only the hardware, so it can be done at any time. Step 5 comes next in our own software.
 
@@ -155,7 +182,7 @@ Step 1 needs only the hardware, so it can be done at any time. Step 5 comes next
 | Written data is missed. BeebFPGA stops driving it at the moment the clock falls, and PicoTube reads it just after. A real 6502 holds it a little longer | Use the last reading taken while the clock was still high |
 | The next access comes before the Tube chip has dealt with the last | It is the most urgent interrupt, and code that turns interrupts off must be very short. Measure the longest delay |
 | Not enough memory | The check in the tests, then Brandy from flash |
-| Double-precision help is not in the emulator | Use ordinary software arithmetic first, which the tests cover. Try the other on the Pico, with the same tests of arithmetic |
+| The emulated double-precision coprocessor is not like the real one | Run `arith` and `clibmath` on the Pico first. If they are wrong, GCC's library can come back |
 | Early Pico 2 chips leak current on input pins (fault E9), so a floating wire can read as 1 | Every wire is driven by the FPGA, except the data wires between accesses, which are not read then. Do not depend on the chip's own pull-down resistors |
 
 ## To agree with others first
@@ -175,6 +202,7 @@ With David Banks (hoglet67) and dp111, before building on PicoTube:
 
 ## Sources
 
+- Raspberry Pi's [pico-sdk](https://github.com/raspberrypi/pico-sdk): the coprocessor's sequences, in `third_party/pico-sdk`
 - [RP2350 datasheet](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf): memory, 5 V, double-precision help, mixed cores, faults
 - [Pico 2 datasheet](https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf): flash and BOOTSEL
 - PicoTube `21d8038` (`pico2`) and `0beafb9` (`master`): `tube-defs.h`, `tube.S`, `tube-ula.c`, `tube-client.c`, `bus6502.pio`

@@ -36,8 +36,10 @@ HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "am
 # The least and the most memory it can have, in MB
 MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200), "pico2": (0.5, 0.5)}[CPU]
 PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
-# The first Raspberry Pi takes the smallest numbers as 0, so its results are in files of their own
-FLUSH = "-flush" if CPU == "pinative" and MODEL == "1" else ""
+# The first Raspberry Pi and the Pico 2 take the smallest numbers as 0, so their results are in files of their own.
+# But the Pico 2 does that only with doubles
+FLUSH = "-flush" if (CPU == "pinative" and MODEL == "1") or CPU == "pico2" else ""
+SINGLES = ("float ", "single ")		# The tests' names for the others
 # Where files say that they load: programs, the test of the ROM's calls, and those that are not programs. A Pico 2's
 # RAM is not at 0, but its ROM allows for that
 LOAD, LOAD_API, LOAD_OTHERS = {"pico2": ("4000", "40000", "60000")}.get(CPU, ("8000", "100000", "80000"))
@@ -49,6 +51,14 @@ AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 def read(name):
 	with open(os.path.join(TESTS, name), encoding="ascii") as file:
 		return file.read()
+
+
+def read_results(name):
+	"""What a test of arithmetic should print."""
+	lines = read(f"{name}{FLUSH}.txt").splitlines()
+	if CPU == "pico2":
+		lines = [other if line.startswith(SINGLES) else line for line, other in zip(lines, read(f"{name}.txt").splitlines())]
+	return lines
 
 
 def make_files():
@@ -130,7 +140,7 @@ def test_arith(beeb):
 	"""The compiler's arithmetic and printf() give what they give on a PC."""
 	beeb.type("ARITH")
 	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"), 100)
-	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read(f"arith{FLUSH}.txt").splitlines())
+	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read_results("arith"))
 
 
 def test_api(beeb):
@@ -179,7 +189,7 @@ def test_clibmath(beeb):
 	functions are rounded better than the library's."""
 	beeb.type("CLIBMATH")
 	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), 100)
-	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath-fpu.txt" if CPU == "m68kfpu" else f"clibmath{FLUSH}.txt").splitlines())
+	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read_results("clibmath-fpu" if CPU == "m68kfpu" else "clibmath"))
 
 
 def test_without_fpu(beeb):

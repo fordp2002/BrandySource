@@ -145,7 +145,7 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## A machine with little memory
 
-The Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. For its ARM processor (a Cortex-M33, with Thumb-2 code), Brandy's file is 144,176 bytes, and it has 7 KB of variables besides. It leaves 260 KB free. So far it runs only in an emulator: see [the plan](PLAN-PICO2.md).
+The Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. For its ARM processor (a Cortex-M33, with Thumb-2 code), Brandy's file is 141,768 bytes, and it has 7 KB of variables besides. It leaves 262 KB free. So far it runs only in an emulator: see [the plan](PLAN-PICO2.md).
 
 What Brandy takes besides its code matters as much. If there is less than 1 MB:
 

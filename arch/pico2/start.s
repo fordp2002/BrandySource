@@ -36,6 +36,8 @@
 	.set	HANDLER_CONTROL, 0x24
 	.set	TRAP_DIVIDE, 0x10
 	.set	FAULTS_ON, 0x70000
+	.set	COPROCESSORS, 0x88
+	.set	DOUBLES_ON, 0x300		@ Coprocessor 4, for programs
 
 	.set	FRAME, 32			@ What an interrupt puts on the stack: R0 to R3, R12, R14, PC and PSR
 	.set	FRAME_PC, 24
@@ -86,6 +88,10 @@ function boot
 	str	r1, [r0, #CONFIGURATION]
 	ldr	r1, =FAULTS_ON
 	str	r1, [r0, #HANDLER_CONTROL]
+	mov	r1, #DOUBLES_ON
+	str	r1, [r0, #COPROCESSORS]
+	dsb
+	isb
 	ldr	r0, =NVIC_PRIORITY
 	movs	r1, #BUS_PRIORITY
 	strb	r1, [r0, #BUS]

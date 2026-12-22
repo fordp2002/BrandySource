@@ -13,7 +13,7 @@ static const uint64_t SLICE = 32;
 
 Tube::Tube(const Settings &settings, const std::vector<uint8_t> &rom)
 	: pico_(settings, rom),
-	instructions_per_cycle_(settings.speed / 2)
+	cycles_per_cycle_(settings.speed / 2)
 {
 }
 
@@ -75,7 +75,7 @@ void Tube::catch_up()
 {
 	if (now_ > time_)
 	{
-		pico_.run(int64_t(now_ - time_) * instructions_per_cycle_);
+		pico_.run(int64_t(now_ - time_) * cycles_per_cycle_);
 		time_ = now_;
 	}
 }
@@ -98,5 +98,5 @@ bool Tube::is_paused() const
 /* This is only to be shown */
 beebium::BoardTiming Tube::board_timing() const
 {
-	return {{uint32_t(instructions_per_cycle_), 1}, 1, 1, 0, 1};
+	return {{uint32_t(cycles_per_cycle_), 1}, 1, 1, 0, 1};
 }

@@ -100,7 +100,7 @@ private:
 			throw std::runtime_error("pico2: check must be on or off");
 		}
 		settings.check = check == "on";
-		settings.speed = std::stoi(setting("speed", "100"));
+		settings.speed = std::stoi(setting("speed", "150"));
 		if (settings.speed < 10 || settings.speed > 1000)
 		{
 			throw std::runtime_error("pico2: speed must be from 10 to 1000");

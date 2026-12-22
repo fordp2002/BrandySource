@@ -8,6 +8,7 @@
 #include "Pico.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -31,6 +32,8 @@ static const uint32_t ACTIVE = 0x300;
 static const uint32_t PRIORITIES = 0x400;
 static const uint32_t VECTORS = 0xD08;
 static const uint32_t FAULT_STATUS = 0xD28;
+static const uint32_t COPROCESSORS = 0xD88;
+static const uint32_t COPROCESSOR_4 = 3 << 8;
 
 /* A message: the levels of the Pico's pins, as PicoTube has them */
 static const uint32_t MAIL_READ = 1 << 11;
@@ -51,10 +54,14 @@ static const uint32_t MISALIGNED = 1 << 9;
 static const uint32_t FRAME = 32;
 static const int LOWEST_PRIORITY = 256;
 
-static const uint32_t UNICORN_RETURN = 8;		/* The end of an interrupt, by its number for that */
-static const int64_t BOOT_TIME = 100'000;		/* The most instructions that starting can take, */
-static const int64_t MESSAGE_TIME = 100'000;		/* and a message */
-static const int64_t LONGEST_LOOP = 1'000;		/* In which the ROM waits */
+static const uint32_t UNICORN_RETURN = 8;		/* The end of an interrupt, by its number for that, */
+static const uint32_t UNICORN_COPROCESSOR = 17;		/* and an instruction for a coprocessor */
+static const int64_t BOOT_TIME = 200'000;		/* The most cycles that starting can take, */
+static const int64_t MESSAGE_TIME = 200'000;		/* and a message */
+static const int64_t LONGEST_LOOP = 2'000;		/* In which the ROM waits */
+static const int ENTRY_CYCLES = 12;			/* For an interrupt */
+static const int RETURN_CYCLES = 10;
+static const int BRANCH_CYCLES = 2;			/* More, if it is taken */
 static const int MOST_REPORTS = 20;
 
 void Pico::check(uc_err error, const char *what) const
@@ -89,7 +96,8 @@ bool Pico::is_ram(uint32_t address, uint32_t size)
 
 Pico::Pico(const Settings &settings, const std::vector<uint8_t> &rom)
 	: settings_(settings),
-	ram_((RAM_SIZE + 0xFFF) & ~0xFFFu)
+	ram_((RAM_SIZE + 0xFFF) & ~0xFFFu),
+	timings_(RAM_SIZE / 2)
 {
 	try
 	{
@@ -229,6 +237,7 @@ void Pico::enter(int number)
 	const uint32_t status = get(UC_ARM_REG_XPSR);
 	const uint32_t stack = get(UC_ARM_REG_SP);
 	const uint32_t frame = (stack - FRAME) & ~7u;
+	left_ -= ENTRY_CYCLES;
 	if (!is_ram(frame, FRAME + 4))
 	{
 		stop("the stack is not in RAM");
@@ -263,6 +272,7 @@ void Pico::leave(uint32_t kind)
 {
 	const uint32_t number = get(UC_ARM_REG_IPSR);
 	const uint32_t frame = get(UC_ARM_REG_SP);
+	left_ -= RETURN_CYCLES;
 	if (!is_ram(frame, FRAME + 4))
 	{
 		stop("the end of an interrupt, with the stack not in RAM");
@@ -324,19 +334,19 @@ void Pico::fault(uc_err error)
 	enter(priority_now() == 0 ? HARD_FAULT : number);
 }
 
-void Pico::run(int64_t instructions)
+void Pico::run(int64_t cycles)
 {
 	if (is_idle_)
 	{
 		return;
 	}
-	go(instructions);
+	go(cycles);
 	is_idle_ = is_idle();
 }
 
-void Pico::go(int64_t instructions)
+void Pico::go(int64_t cycles)
 {
-	left_ = instructions;
+	left_ = cycles;
 	while (left_ > 0 && !is_stopped_)
 	{
 		const int interrupt = next_interrupt();
@@ -365,10 +375,81 @@ void Pico::go(int64_t instructions)
 	}
 }
 
-void Pico::on_block(uc_engine *cpu, uint64_t, uint32_t size, void *data)
+/* How many cycles an instruction takes is from Arm's manual and Raspberry Pi's figures for the double-precision coprocessor,
+   which this is within a tenth of. It is only an estimate: a real CPU can sometimes do two things at once, and sometimes
+   has to wait. */
+int Pico::count_cycles(uint32_t address, uint32_t size) const
+{
+	const auto half = [this](uint32_t from) { return is_ram(from, 2) ? uint32_t(ram_[from - RAM] | ram_[from - RAM + 1] << 8) : 0; };
+	const uint32_t end = address + size;
+	int cycles = 0;
+	while (address < end)
+	{
+		const uint32_t first = half(address);
+		const uint32_t second = half(address + 2);
+		const bool is_long = first >= 0xE800;
+		address += is_long ? 4 : 2;
+		cycles++;
+		if (!is_long)
+		{
+			const uint32_t group = first >> 12;
+			if (group == 0xC || (first & 0xF600) == 0xB400)		/* LDM, STM, PUSH and POP */
+			{
+				cycles += std::popcount(first & (group == 0xC ? 0xFF : 0x1FF));
+			}
+			else if ((first & 0xF800) == 0x4800 || (group == 5 && (first & 0xE00) >= 0x600) || (group >= 6 && group <= 9 && (first & 0x800) != 0))
+			{
+				cycles++;	/* LDR */
+			}
+			else if ((first & 0xFFC0) == 0x4340)			/* MUL */
+			{
+				cycles++;
+			}
+		}
+		else if ((first & 0xFE40) == 0xE800)				/* LDM and STM */
+		{
+			cycles += std::popcount(second);
+		}
+		else if ((first & 0xFE40) == 0xE840)				/* LDRD and STRD */
+		{
+			cycles += first & 0x10 ? 2 : 1;
+		}
+		else if ((first & 0xFE10) == 0xF810)				/* LDR */
+		{
+			cycles++;
+		}
+		else if ((first & 0xFFD0) == 0xFB90)				/* SDIV and UDIV */
+		{
+			cycles += 6;
+		}
+		else if ((first & 0xFF00) == 0xFB00)				/* Multiplication */
+		{
+			cycles++;
+		}
+	}
+	return cycles;
+}
+
+int Pico::block_cycles(uint32_t address, uint32_t size)
+{
+	if (!is_ram(address, 2))
+	{
+		return size / 2;
+	}
+	Timing &timing = timings_[(address - RAM) / 2];
+	const uint16_t instruction = ram_[address - RAM] | ram_[address - RAM + 1] << 8;
+	if (timing.size != size || timing.instruction != instruction)
+	{
+		timing = {uint16_t(size), uint16_t(count_cycles(address, size)), instruction};
+	}
+	return timing.cycles;
+}
+
+void Pico::on_block(uc_engine *cpu, uint64_t address, uint32_t size, void *data)
 {
 	Pico *pico = static_cast<Pico *>(data);
-	pico->left_ -= (size + 2) / 3;	/* Instructions have two or four bytes */
+	pico->left_ -= pico->block_cycles(uint32_t(address), size) + (address != pico->next_address_ ? BRANCH_CYCLES : 0);
+	pico->next_address_ = uint32_t(address) + size;
 	if (pico->left_ <= 0 || (pico->in_message_ && !pico->is_busy()) || pico->next_interrupt() != 0)
 	{
 		uc_emu_stop(cpu);
@@ -377,8 +458,55 @@ void Pico::on_block(uc_engine *cpu, uint64_t, uint32_t size, void *data)
 
 void Pico::on_exception(uc_engine *cpu, uint32_t number, void *data)
 {
-	static_cast<Pico *>(data)->exception_ = number;
+	Pico *pico = static_cast<Pico *>(data);
+	if (number == UNICORN_COPROCESSOR && pico->use_dcp())
+	{
+		return;
+	}
+	pico->exception_ = number;
 	uc_emu_stop(cpu);
+}
+
+/* An instruction for a coprocessor, where the program counter is. Returns false if the CPU could not obey it. */
+bool Pico::use_dcp()
+{
+	static const int REGISTERS[] = {
+		UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
+		UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_XPSR
+	};
+	const uint32_t pc = get(UC_ARM_REG_PC) & ~1u;
+	if ((coprocessors_ & COPROCESSOR_4) != COPROCESSOR_4 || !is_ram(pc, 4))
+	{
+		return false;
+	}
+	const uint32_t first = ram_[pc - RAM] | ram_[pc - RAM + 1] << 8;
+	const uint32_t second = ram_[pc - RAM + 2] | ram_[pc - RAM + 3] << 8;
+	const bool is_pair = (first & 0xFFE0) == 0xEC40;		/* MCRR or MRRC */
+	const bool is_move = is_pair || (second & 0x10) != 0;		/* or MRC */
+	const bool is_read = is_move && (first & 0x10) != 0;
+	const int low_register = REGISTERS[second >> 12];
+	const int high_register = REGISTERS[first & 15];
+	uint32_t low = is_move && !is_read ? get(low_register) : 0;
+	uint32_t high = is_pair && !is_read ? get(high_register) : 0;
+	uint32_t flags = 0;
+	if (!dcp_.execute(first, second, low, high, flags))
+	{
+		return false;
+	}
+	if (is_read && low_register == UC_ARM_REG_XPSR)
+	{
+		set(UC_ARM_REG_XPSR, (get(UC_ARM_REG_XPSR) & 0x0FFFFFFF) | flags << 28);
+	}
+	else if (is_read)
+	{
+		set(low_register, low);
+	}
+	if (is_read && is_pair)
+	{
+		set(high_register, high);
+	}
+	set(UC_ARM_REG_PC, (pc + 4) | 1);
+	return true;
 }
 
 /* Whether the ROM is only waiting for the BBC: it comes to the same place again with the same registers. A program of
@@ -470,7 +598,7 @@ uint64_t Pico::read_system(uc_engine *, uint64_t offset, unsigned, void *data)
 			return uint32_t(pico->active_ >> half);
 		}
 	}
-	return offset == FAULT_STATUS ? pico->fault_status_ : offset == VECTORS ? pico->vectors_ : 0;
+	return offset == FAULT_STATUS ? pico->fault_status_ : offset == VECTORS ? pico->vectors_ : offset == COPROCESSORS ? pico->coprocessors_ : 0;
 }
 
 void Pico::write_system(uc_engine *, uint64_t offset, unsigned, uint64_t value, void *data)
@@ -507,6 +635,10 @@ void Pico::write_system(uc_engine *, uint64_t offset, unsigned, uint64_t value, 
 	else if (offset == VECTORS)
 	{
 		pico->vectors_ = uint32_t(value);
+	}
+	else if (offset == COPROCESSORS)
+	{
+		pico->coprocessors_ = uint32_t(value);
 	}
 	else if (offset == FAULT_STATUS)
 	{

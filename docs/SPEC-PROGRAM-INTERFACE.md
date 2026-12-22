@@ -187,6 +187,7 @@ The registers are those of the 26-bit ARM, with these differences:
 - **To report an error from `CALL`**, it returns with V set and R0 pointing to the error, as before. V is clear at entry, but `CMP`, `ADDS` and `SUBS` can set it. `CMP R0, R0` clears it.
 - **Reals have their low word first**, the other way round from the ARM2.
 - R13 is a multiple of 8, and must be so when the code calls one of the table's functions. They keep R4 to R11.
+- The code can use the double-precision coprocessor. The ROM never does, so an interrupt leaves it alone.
 - `!x` and `|x` can be at any address, which `LDR` and `STR` accept, but `LDM`, `STM`, `LDRD` and `STRD` do not.
 - A division by 0 by `SDIV` or `UDIV` is BASIC's error 18. This has not been tested, as the emulator does not stop for it.
 

@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "Dcp.hpp"
+
 #include <unicorn/unicorn.h>
 
 #include <array>
@@ -22,7 +24,7 @@
 struct Settings
 {
 	std::string rom;	/* The path of its file */
-	int speed = 100;	/* Millions of instructions in a second */
+	int speed = 150;	/* The clock, in MHz */
 	bool check = false;	/* Report what the CPU would not do, but Unicorn does: see check_alignment() */
 };
 
@@ -39,7 +41,7 @@ public:
 	void tube_used(int n, bool is_write, uint8_t value);	/* After it */
 	void reset();	/* The BBC's reset line goes low, and high again */
 
-	void run(int64_t instructions);
+	void run(int64_t cycles);
 
 private:
 	static void on_block(uc_engine *cpu, uint64_t address, uint32_t size, void *pico);
@@ -56,7 +58,10 @@ private:
 	uint32_t &word(uint32_t address);
 	static bool is_ram(uint32_t address, uint32_t size);
 	void start(const std::vector<uint8_t> &rom);
-	void go(int64_t instructions);
+	void go(int64_t cycles);
+	int block_cycles(uint32_t address, uint32_t size);
+	int count_cycles(uint32_t address, uint32_t size) const;
+	bool use_dcp();
 	bool is_idle();
 	int priority_now() const;
 	int next_interrupt() const;	/* Its exception number, or 0 */
@@ -82,7 +87,21 @@ private:
 	uint32_t fault_status_ = 0;
 
 	std::deque<uint32_t> messages_;
-	int64_t left_ = 0;		/* Instructions still to run */
+	int64_t left_ = 0;		/* Cycles still to run */
+
+	/* How long a block of instructions takes, by where it starts. size is 0 where none has been seen, and the first
+	   instruction is to notice other code there. */
+	struct Timing
+	{
+		uint16_t size = 0;
+		uint16_t cycles = 0;
+		uint16_t instruction = 0;
+	};
+	std::vector<Timing> timings_;
+	uint32_t next_address_ = 0;	/* After the last block */
+	Dcp dcp_;
+	uint32_t coprocessors_ = 0;	/* Which are turned on */
+
 	uint32_t exception_ = 0;	/* Unicorn's number for why the CPU stopped, or 0 */
 	bool in_message_ = false;
 	bool is_idle_ = false;		/* It waits for the BBC, in the ROM */

@@ -17,7 +17,7 @@ CORE := $(SOURCE)/src/core
 
 CXXFLAGS := -std=c++20 -O2 -fPIC -fvisibility=hidden -fvisibility-inlines-hidden -MMD -MP
 INCLUDES := -I$(CORE)/include -I$(CORE)/extension-api/include -I$(UNICORN)/include
-OBJS := $(patsubst %, $(B)/%.o, Pico Tube Extension PluginAbiVersion)
+OBJS := $(patsubst %, $(B)/%.o, Dcp Pico Tube Extension PluginAbiVersion)
 LINK := -L$(BEEBIUM_LIB) -Wl,-rpath,$(BEEBIUM_LIB) -Wl,--no-as-needed -lbeebium_extension_api -Wl,--as-needed
 
 .PHONY: all test

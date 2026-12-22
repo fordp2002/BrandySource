@@ -7,8 +7,7 @@
 # tools/fetch.sh unpacks without installing it, as for the Pi.
 #
 # The CPU has only Thumb code. Its floating point unit has no doubles, which are all that BASIC uses, so it is left
-# off, and interrupts then have fewer registers to keep. The arithmetic is GCC's own library's, but
-# for one correction in add.s.
+# off, and interrupts then have fewer registers to keep. The Pico's own coprocessor does the arithmetic: see double.S.
 
 TOOLS ?= $(WORKING)/gcc-arm-none-eabi/install/usr/bin/arm-none-eabi-
 CC := $(TOOLS)gcc
@@ -26,7 +25,7 @@ PROGRAM_BASE := 0x20004000
 DISC_ADDRESS := 4000
 API_BASE := 0x20040000
 
-RUNTIME_OBJS := $(B)/arch/sqrt.o $(B)/arch/add.o $(B)/arch/apart.o
+RUNTIME_OBJS := $(B)/arch/double.o $(B)/arch/single.o
 DIV0_OBJ :=
 ROM_EXTRA_OBJS := $(B)/arch/ula.o
 EXTRA_TESTS :=
@@ -34,8 +33,6 @@ EXTRA_TESTS :=
 LIBGCC := $(shell $(CC) $(ARCH) -print-libgcc-file-name)
 
 $(B)/fdlibm/%.o: FLAGS += -D__LITTLE_ENDIAN
-
-CORRECTED := --wrap=__aeabi_dadd --wrap=__aeabi_dsub --wrap=__aeabi_drsub
 
 define compile
 $(CC) $(FLAGS) -std=gnu99 -ffunction-sections -fdata-sections $(1) -MT $@ -MF $(@:.o=.d) -c $< -o $@
@@ -47,9 +44,13 @@ $(OBJCOPY) -O binary $@.elf $@
 endef
 
 define link_program
-$(LINK) $(CORRECTED) -T arch/pico2/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filter %.o, $^) $(LIBGCC)
+$(LINK) -T arch/pico2/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filter %.o, $^) $(LIBGCC)
 $(OBJCOPY) -O binary $@.elf $@
 endef
+
+$(B)/arch/double.o: arch/pico2/double.S $(wildcard third_party/pico-sdk/*.S)
+	@mkdir -p $(@D)
+	$(CC) $(ARCH) -c $< -o $@
 
 $(B)/rom/linked: arch/pico2/rom.ld
 $(B)/BRANDY $(C_TESTS): arch/pico2/program.ld
