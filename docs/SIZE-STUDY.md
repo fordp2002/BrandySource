@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 237,456 (232 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 238,036 (232 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
@@ -118,10 +118,29 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version now fits, by only 208 bytes, with nothing else on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version is 288 bytes too large, and the ARM2's is far too large. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**
+
+## A machine with little memory
+
+The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 141 KB, and 128 KB if the compiler sees the whole program at once. It has not been run there.
+
+What Brandy takes besides its code matters as much. If there is less than 1 MB:
+
+| | 1 MB or more | Less |
+| --- | ---: | ---: |
+| Work area, for the longest string | 64 KB | 16 KB |
+| Kept for open files, `INSTALL`ed libraries and so on | 64 KB | 24 KB |
+| Stack | A sixteenth of memory | The same, but at least 32 KB |
+
+So a string there can have 16,384 characters, not 65,536. A longer line in a file gives error 19, "Character string is too long". These too were changed, on every machine:
+
+- `OSCLI` takes memory for the length of its command. It took 64 KB each time.
+- Brandy now looks at how much stack is left before each call of an `FN`. It used to count the calls, which allowed none at all with 512 KB. A call takes from under 200 bytes to about 500.
+
+The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves 168 KB free, and the 68000's 193 KB.
 
 ## What I suggest
 

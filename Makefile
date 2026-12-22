@@ -64,6 +64,8 @@ ARCH_INCLUDES := -Iarch/$(CPU)
 
 include arch/$(CPU)/arch.mk
 
+C_TESTS += $(if $(ROM_CPU), $(B)/tests/small)
+
 all: $(if $(ROM_CPU), rom) brandy
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
@@ -197,6 +199,9 @@ $(C_TESTS): BASE := 0x8000
 $(B)/tests/api: BASE := $(API_BASE)
 $(C_TESTS): $(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(BASE))
+
+# This changes what the library keeps to itself
+$(B)/tests/small.o: FLAGS += -Ilibc
 
 # These call the library even for what the compiler could do itself
 $(B)/tests/clib.o $(B)/tests/clibmath.o: FLAGS += -fno-builtin

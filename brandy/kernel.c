@@ -531,10 +531,29 @@ int tube_read_clock(char *text)
 	return length;
 }
 
-/* What function calls can use. The rest is for whatever the last of them calls. */
-unsigned int tube_stack_size(void)
+/* Calls of functions stop when less than this is left, as the last of them needs some: 32 KB, or half of a small
+   stack. A call takes from under 200 bytes to 500 or so, if it is inside many brackets. */
+int tube_stack_is_low(void)
 {
-	return mos->memory_limit - (unsigned int)stack_base - 0x8000;
+	unsigned int here = (unsigned int)&here;
+	unsigned int size = mos->memory_limit - (unsigned int)stack_base;
+	return here < (unsigned int)stack_base + (size < 0x10000 ? size / 2 : 0x8000);
+}
+
+/* Less than 1 MB, of which the ROM can have up to 64 KB */
+static int memory_is_small(void)
+{
+	return mos->memory_limit - mos->memory_start < 0xF0000;
+}
+
+int tube_max_string(void)
+{
+	return memory_is_small() ? 0x4000 : 0x10000;
+}
+
+unsigned int tube_heap_reserve(void)
+{
+	return memory_is_small() ? 0x6000 : 0x10000;
 }
 
 /* Brandy does not test for integer division by 0 everywhere, as most processors stop the program.

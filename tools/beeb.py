@@ -182,8 +182,8 @@ class Beeb:
 		text = self.wait_for(lambda text: text.endswith("\n>") and len(text) > len(line) + 1, limit)
 		return text[:-2]
 
-	def start_brandy(self):
-		self.type("BRANDY")
+	def start_brandy(self, command="BRANDY"):
+		self.type(command)
 		return self.wait_for(lambda text: "bytes free" in text and text.endswith(">"))
 
 	def flag(self):

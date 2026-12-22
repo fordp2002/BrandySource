@@ -2632,7 +2632,7 @@ index 4166b2c..317e900 100644
      DEBUGFUNCMSGOUT;
      error(ERR_EQMISS);
 diff --git a/src/basicdefs.h b/src/basicdefs.h
-index 378f374..9132964 100644
+index 378f374..bf82119 100644
 --- a/src/basicdefs.h
 +++ b/src/basicdefs.h
 @@ -33,6 +33,14 @@
@@ -2658,8 +2658,18 @@ index 378f374..9132964 100644
      struct {int64 int64limit, int64step;} int64for;
      struct {float64 floatlimit, floatstep;} floatfor;
    } fortype;
+@@ -589,6 +596,9 @@ typedef struct {
+   int64 monotonictimebase;        /* Baseline for OS_ReadMonotonicTime */
+   size_t memdump_lastaddr;        /* Last address used by LISTB/LISTW */
+   int32 maxrecdepth;              /* Maximum FN recursion depth */
++#ifdef TARGET_TUBE
++  int32 maxstring;                /* Length of the longest string */
++#endif
+   char program[FNAMESIZE];        /* Name of program loaded */
+   char filename[FNAMESIZE];       /* Name of last file read */
+   cmdarg *arglist;                /* Pointer to list of Basic program command line arguments */
 diff --git a/src/brandy.c b/src/brandy.c
-index 33f6eff..3fc4dd1 100644
+index 33f6eff..d96e539 100644
 --- a/src/brandy.c
 +++ b/src/brandy.c
 @@ -33,15 +33,17 @@
@@ -2681,17 +2691,7 @@ index 33f6eff..3fc4dd1 100644
  #include "common.h"
  #include "basicdefs.h"
  #include "tokens.h"
-@@ -118,6 +120,9 @@ int main(int argc, char *argv[]) {
-   check_configfile();
-   check_cmdline(argc, argv);
-   init2();
-+#ifdef TARGET_TUBE
-+  basicvars.maxrecdepth = tube_stack_size() / TUBE_STACK_PER_CALL;
-+#endif
-   gpio_init();
-   run_interpreter(0);
-   return EXIT_FAILURE;
-@@ -374,7 +379,7 @@ static void check_configfile() {
+@@ -374,7 +376,7 @@ static void check_configfile() {
    conffname=malloc(1024);
    if(conffname == NULL) return;
    memset(conffname, 0, 1024);
@@ -2951,7 +2951,7 @@ index 2067588..47e436b 100644
      basicvars.error_line = 0;
    else {
 diff --git a/src/evaluate.c b/src/evaluate.c
-index ace36f5..3df37d1 100644
+index ace36f5..5e81220 100644
 --- a/src/evaluate.c
 +++ b/src/evaluate.c
 @@ -37,6 +37,11 @@
@@ -3107,7 +3107,19 @@ index ace36f5..3df37d1 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -1590,16 +1539,427 @@ static void *make_array(int32 arraytype, basicarray* original) {
+@@ -1384,7 +1333,11 @@ static void do_function(void) {
+   }
+ #endif
+   basicvars.recdepth++;
++#ifdef TARGET_TUBE
++  if (tube_stack_is_low()) {
++#else
+   if (basicvars.recdepth > basicvars.maxrecdepth) {
++#endif
+     DEBUGFUNCMSGOUT;
+     error(ERR_STACKFULL);
+     return;
+@@ -1590,16 +1543,427 @@ static void *make_array(int32 arraytype, basicarray* original) {
    return base;
  }
  
@@ -3536,7 +3548,7 @@ index ace36f5..3df37d1 100644
    lhitem = GET_TOPITEM;
    if (TOPITEMISINT) {
      switch (oper) {
-@@ -1627,7 +1987,7 @@ static void core_eval_iv_op(int oper) {
+@@ -1627,7 +1991,7 @@ static void core_eval_iv_op(int oper) {
          if (lhitem == STACK_INT)
            INTMOD_INT(rhint);
          else if (lhitem == STACK_UINT8)
@@ -3545,7 +3557,7 @@ index ace36f5..3df37d1 100644
          else if (lhitem == STACK_INT64)
            INTMOD_INT64(rhint);
          else {
-@@ -1638,7 +1998,7 @@ static void core_eval_iv_op(int oper) {
+@@ -1638,7 +2002,7 @@ static void core_eval_iv_op(int oper) {
          if (lhitem == STACK_INT)              /* Branch according to type of left-hand operand */
            INTDIV_INT(rhint);
          else if (lhitem == STACK_UINT8)       /* Branch according to type of left-hand operand */
@@ -3554,7 +3566,7 @@ index ace36f5..3df37d1 100644
          else if (lhitem == STACK_INT64)       /* Branch according to type of left-hand operand */
            INTDIV_INT64(rhint);
          else {
-@@ -1664,215 +2024,27 @@ static void core_eval_iv_op(int oper) {
+@@ -1664,215 +2028,27 @@ static void core_eval_iv_op(int oper) {
        case OP_MOD: push_int64(TOINT64(pop_float()) % rhint); break;
        case OP_INTDIV: push_int64(TOINT64(pop_float()) / rhint); break;
      }
@@ -3781,7 +3793,7 @@ index ace36f5..3df37d1 100644
    lhitem = GET_TOPITEM;
    if (TOPITEMISINT) {
      switch(oper) {
-@@ -1880,8 +2052,8 @@ static void core_eval_fv_op(int oper) {
+@@ -1880,8 +2056,8 @@ static void core_eval_fv_op(int oper) {
        case OP_SUB: push_float(pop_anynumfp() - floatvalue); break;
        case OP_MUL: push_float(fmulwithtest(pop_anynumfp(), floatvalue)); break;
        case OP_DIV: push_float(fdivwithtest(pop_anynumfp(), floatvalue)); break;
@@ -3792,7 +3804,7 @@ index ace36f5..3df37d1 100644
      }
    } else if (lhitem == STACK_FLOAT) {
      switch(oper) {
-@@ -1898,138 +2070,13 @@ static void core_eval_fv_op(int oper) {
+@@ -1898,138 +2074,13 @@ static void core_eval_fv_op(int oper) {
          break;
        case OP_MUL: push_float(fmulwithtest(pop_float(), floatvalue)); break;
        case OP_DIV: push_float(fdivwithtest(pop_float(), floatvalue)); break;
@@ -3937,7 +3949,7 @@ index ace36f5..3df37d1 100644
  }
  
  /*
-@@ -2066,28 +2113,10 @@ static void eval_svplus(void) {
+@@ -2066,28 +2117,10 @@ static void eval_svplus(void) {
      }
      if (rhitem == STACK_STRTEMP) free_string(rhstring);
      push_strtemp(newlen, cp);
@@ -3970,7 +3982,7 @@ index ace36f5..3df37d1 100644
    } else want_string();
    DEBUGFUNCMSGOUT;
  }
-@@ -2097,719 +2126,80 @@ static void eval_svplus(void) {
+@@ -2097,719 +2130,80 @@ static void eval_svplus(void) {
  ** a 32-bit integer array. All versions of the operator are dealt with
  ** by this function
  */
@@ -4702,7 +4714,7 @@ index ace36f5..3df37d1 100644
  
  #define ROW 0
  #define COLUMN 1
-@@ -3010,574 +2400,74 @@ static void eval_fmmul(void) {
+@@ -3010,574 +2404,74 @@ static void eval_fmmul(void) {
  ** 'eval_iadiv' handles floating point division where the right-hand operand
  ** is a 32-bit integer array
  */
@@ -5289,7 +5301,7 @@ index ace36f5..3df37d1 100644
  
  /* Replicate the error conditions found in RISC OS BASIC VI
   * (FPA build on RISC OS 3.71).
-@@ -3751,9 +2641,13 @@ static void eval_vasr(void) {
+@@ -3751,9 +2645,13 @@ static void eval_vasr(void) {
  ** stack depending on whether the two operands are equal or not.
  */
  static void eval_iveq(void) {
@@ -5304,7 +5316,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() == rhint ? BASTRUE : BASFALSE);
    else
-@@ -3767,9 +2661,11 @@ static void eval_iveq(void) {
+@@ -3767,9 +2665,11 @@ static void eval_iveq(void) {
  ** Basic stack depending on whether the two operands are equal or not.
  */
  static void eval_fveq(void) {
@@ -5318,7 +5330,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() == floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3809,9 +2705,13 @@ static void eval_sveq(void) {
+@@ -3809,9 +2709,13 @@ static void eval_sveq(void) {
  ** operand is any integer value
  */
  static void eval_ivne(void) {
@@ -5333,7 +5345,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() != rhint ? BASTRUE : BASFALSE);
    else
-@@ -3824,9 +2724,11 @@ static void eval_ivne(void) {
+@@ -3824,9 +2728,11 @@ static void eval_ivne(void) {
  ** operand is a floating point value
  */
  static void eval_fvne(void) {
@@ -5347,7 +5359,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() != floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3865,9 +2767,13 @@ static void eval_svne(void) {
+@@ -3865,9 +2771,13 @@ static void eval_svne(void) {
  ** operand is any integer value
  */
  static void eval_ivgt(void) {
@@ -5362,7 +5374,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() > rhint ? BASTRUE : BASFALSE);
    else
-@@ -3880,9 +2786,11 @@ static void eval_ivgt(void) {
+@@ -3880,9 +2790,11 @@ static void eval_ivgt(void) {
  ** operand is a floating point value
  */
  static void eval_fvgt(void) {
@@ -5376,7 +5388,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() > floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3927,9 +2835,13 @@ static void eval_svgt(void) {
+@@ -3927,9 +2839,13 @@ static void eval_svgt(void) {
  ** operand is any integer
  */
  static void eval_ivlt(void) {
@@ -5391,7 +5403,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() < rhint ? BASTRUE : BASFALSE);
    else
-@@ -3942,9 +2854,11 @@ static void eval_ivlt(void) {
+@@ -3942,9 +2858,11 @@ static void eval_ivlt(void) {
  ** operand is a floating point value
  */
  static void eval_fvlt(void) {
@@ -5405,7 +5417,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() < floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3989,9 +2903,13 @@ static void eval_svlt(void) {
+@@ -3989,9 +2907,13 @@ static void eval_svlt(void) {
  ** right-hand operand is any integer value
  */
  static void eval_ivge(void) {
@@ -5420,7 +5432,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() >= rhint ? BASTRUE : BASFALSE);
    else
-@@ -4004,9 +2922,11 @@ static void eval_ivge(void) {
+@@ -4004,9 +2926,11 @@ static void eval_ivge(void) {
  ** right-hand operand is a floating point value
  */
  static void eval_fvge(void) {
@@ -5434,7 +5446,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() >= floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -4051,9 +2971,13 @@ static void eval_svge(void) {
+@@ -4051,9 +2975,13 @@ static void eval_svge(void) {
  ** right-hand operand is a 32-bit integer value
  */
  static void eval_ivle(void) {
@@ -5449,7 +5461,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() <= rhint ? BASTRUE : BASFALSE);
    else
-@@ -4066,9 +2990,11 @@ static void eval_ivle(void) {
+@@ -4066,9 +2994,11 @@ static void eval_ivle(void) {
  ** right-hand operand is a floating point value
  */
  static void eval_fvle(void) {
@@ -5463,7 +5475,7 @@ index ace36f5..3df37d1 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() <= floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -4214,16 +3140,77 @@ static void do_unaryminus(void) {
+@@ -4214,16 +3144,77 @@ static void do_unaryminus(void) {
  }
  
  /* Dispatcher redirectors */
@@ -5546,7 +5558,7 @@ index ace36f5..3df37d1 100644
  static void eval_fvdiv(void) { core_eval_fv_op(OP_DIV); }
  
  static void eval_ivmod(void) { core_eval_iv_op(OP_MOD); }
-@@ -4233,6 +3220,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
+@@ -4233,6 +3224,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
  static void eval_fvintdiv(void) { core_eval_fv_op(OP_INTDIV); }
  
  
@@ -5562,7 +5574,7 @@ index ace36f5..3df37d1 100644
  /*
  ** 'factor_table' is a table of functions indexed by token type used
  ** to deal with factors in an expression.
-@@ -4248,7 +3244,7 @@ void (*factor_table[256])(void) = {
+@@ -4248,7 +3248,7 @@ void (*factor_table[256])(void) = {
    do_intconst,  do_floatzero,  do_floatone,   do_floatconst,/* 14..17 */
    do_stringcon, do_qstringcon, do_int64const, bad_token,    /* 18..1B */
    bad_token,    bad_token,     bad_token,     bad_token,    /* 1C..1F */
@@ -5571,7 +5583,7 @@ index ace36f5..3df37d1 100644
    do_getstring, bad_syntax,    bad_syntax,    bad_syntax,   /* 24..27 */
    do_brackets,  bad_syntax,    bad_syntax,    do_unaryplus, /* 28..2B */
    bad_syntax,   do_unaryminus, bad_syntax,    bad_syntax,   /* 2C..2F */
-@@ -4355,8 +3351,8 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4355,8 +3355,8 @@ static void (*opfunctions [21][18])(void) = {
   {eval_badcall,  eval_badcall,  eval_ivplus,    eval_ivplus,   eval_ivplus,
    eval_fvplus,   eval_svplus,   eval_svplus,    eval_iaplus,
    eval_iaplus,   eval_iu8aplus, eval_iu8aplus,  eval_i64aplus,
@@ -5582,7 +5594,7 @@ index ace36f5..3df37d1 100644
  /* Subtraction */
   {eval_badcall,  eval_badcall,  eval_ivminus,   eval_ivminus,  eval_ivminus,
    eval_fvminus,  want_number,   want_number,    eval_iaminus,
-@@ -4473,6 +3469,73 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4473,6 +3473,73 @@ static void (*opfunctions [21][18])(void) = {
    want_number},
  };
  
@@ -5656,7 +5668,7 @@ index ace36f5..3df37d1 100644
  /*
  ** 'expression' is the main function called when evaluating an expression
  ** and also the heart of the expression code. It contains the program's
-@@ -4507,7 +3570,7 @@ void expression(void) {
+@@ -4507,7 +3574,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5665,7 +5677,7 @@ index ace36f5..3df37d1 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4522,7 +3585,7 @@ void expression(void) {
+@@ -4522,7 +3589,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5674,7 +5686,7 @@ index ace36f5..3df37d1 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4535,54 +3598,7 @@ void expression(void) {
+@@ -4535,54 +3602,7 @@ void expression(void) {
  #endif
      return;
    }
@@ -5799,7 +5811,7 @@ index eff0070..b06fe41 100644
  extern void factor(void);
  extern void push_parameters(fnprocdef *, char *);
 diff --git a/src/fileio.c b/src/fileio.c
-index 38ab8bd..30e1aa2 100644
+index 38ab8bd..193b123 100644
 --- a/src/fileio.c
 +++ b/src/fileio.c
 @@ -31,7 +31,9 @@
@@ -5837,16 +5849,20 @@ index 38ab8bd..30e1aa2 100644
      if (oserror!=NIL) {
        error(ERR_CMDFAIL, oserror->errmess);
        return 0;
-@@ -315,7 +321,7 @@ int32 fileio_getdol(int32 handle, char *buffer) {
+@@ -315,7 +321,11 @@ int32 fileio_getdol(int32 handle, char *buffer) {
    do {
      int32 ch = fileio_bget(handle);
      if (ch==_kernel_ERROR) report();    /* Function returned -2 = SWI call failed */
 -    if (ch==-1 || ch==LF) break;        /* At end of file or reached end of line */
 +    if (bget_ateof || ch==-1 || ch==LF) break;  /* At end of file or reached end of line */
++    if (length==MAXSTRING) {
++      error(ERR_STRINGLEN);
++      return 0;
++    }
      buffer[length] = ch;
      length++;
    } while (TRUE);
-@@ -340,28 +346,28 @@ int32 fileio_getdol(int32 handle, char *buffer) {
+@@ -340,28 +350,28 @@ int32 fileio_getdol(int32 handle, char *buffer) {
  */
  void fileio_getnumber(int32 handle, boolean *isint, int64 *ip, float64 *fp) {
    int32 n, marker;
@@ -5886,7 +5902,18 @@ index 38ab8bd..30e1aa2 100644
      *isint = FALSE;
      break;
    case PRINT_FLOAT5: {          /* Acorn 5-byte floating point format */
-@@ -486,10 +492,8 @@ void fileio_bputstr(int32 handle, char *string, int32 length) {
+@@ -415,6 +425,10 @@ int32 fileio_getstring(int32 handle, char *p) {
+   case PRINT_LONGSTR:   /* Reading long string */
+     length = 0;         /* Start by reading the string length (four bytes, little endian) */
+     for (n=0; n<sizeof(int32); n++) length+=fileio_read(handle)<<(n*BYTESHIFT);
++    if (length<0 || length>MAXSTRING) {
++      error(ERR_STRINGLEN);
++      return 0;
++    }
+     for (n=0; n<length; n++) p[n] = fileio_read(handle);
+     break;
+   default:
+@@ -486,10 +500,8 @@ void fileio_bputstr(int32 handle, char *string, int32 length) {
  */
  void fileio_printint(int32 handle, int32 value) {
    int32 n;
@@ -5898,7 +5925,7 @@ index 38ab8bd..30e1aa2 100644
  }
  
  void fileio_printuint8(int32 handle, uint8 value) {
-@@ -499,22 +503,55 @@ void fileio_printuint8(int32 handle, uint8 value) {
+@@ -499,22 +511,55 @@ void fileio_printuint8(int32 handle, uint8 value) {
  
  void fileio_printint64(int32 handle, int64 value) {
    int32 n;
@@ -5996,15 +6023,25 @@ index 1f59ad3..34c1f5d 100644
    DEBUGFUNCMSGIN;
    DEBUGFUNCMSGOUT;
 diff --git a/src/heap.c b/src/heap.c
-index 15f7064..f8ab4cb 100644
+index 15f7064..aecf201 100644
 --- a/src/heap.c
 +++ b/src/heap.c
-@@ -116,7 +116,11 @@ boolean init_workspace(size_t heapsize) {
+@@ -96,6 +96,9 @@ static void *mymap (size_t size)
+ ** heap
+ */
+ boolean init_heap(void) {
++#ifdef TARGET_TUBE
++  basicvars.maxstring = tube_max_string();
++#endif
+   basicvars.stringwork = malloc(MAXSTRING+4);
+   return basicvars.stringwork!=NIL;
+ }
+@@ -116,7 +119,11 @@ boolean init_workspace(size_t heapsize) {
    DEBUGFUNCMSGIN;
    basicvars.misc_flags.usedmmap = 0;
    if (heapsize==0)
 +#ifdef TARGET_TUBE
-+    heapsize = (largest_free_block() - TUBE_HEAP_RESERVE) & ~(size_t)0x3FF;
++    heapsize = (largest_free_block() - tube_heap_reserve()) & ~(size_t)0x3FF;
 +#else
      heapsize = DEFAULTSIZE;
 +#endif
@@ -6111,7 +6148,7 @@ index 78fe028..db370b7 100644
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 28..2B */
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 2C..2F */
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..544d113 100644
+index 4ddd020..5dd7c91 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -6391,15 +6428,19 @@ index 4ddd020..544d113 100644
    char respname[FNAMESIZE];
    int count, n;
    FILE *respfile, *respfh;
-@@ -2150,6 +2268,7 @@ void exec_oscli(void) {
+@@ -2150,17 +2268,13 @@ void exec_oscli(void) {
      error(ERR_TYPESTR);
      return;
    }
+-  oscli_string=malloc(MAXSTRING);
+-  if(oscli_string == NULL) {
+-    error(ERR_OSFULL, __LINE__, "mainstate");
+-    return;
+-  }
 +  free(oscli_string);
-   oscli_string=malloc(MAXSTRING);
-   if(oscli_string == NULL) {
-     error(ERR_OSFULL, __LINE__, "mainstate");
-@@ -2160,7 +2279,6 @@ void exec_oscli(void) {
++  oscli_string = NULL;
+   tofile = *basicvars.current == BASTOKEN_TO;
+   if (tofile) { /* Have got 'OSCLI <command> TO' */
      basicvars.current++;
      get_lvalue(&response);
      if (response.typeinfo != VAR_STRARRAY) {
@@ -6407,7 +6448,20 @@ index 4ddd020..544d113 100644
        DEBUGFUNCMSGOUT;
        error(ERR_STRARRAY);
        return;
-@@ -2182,6 +2300,7 @@ void exec_oscli(void) {
+@@ -2175,6 +2289,12 @@ void exec_oscli(void) {
+   }
+   check_ateol();
+   descriptor = pop_string();
++  oscli_string = malloc(descriptor.stringlen + FNAMESIZE + 16);         /* 'mos_oscli' can add a file name */
++  if (oscli_string == NULL) {
++    if (stringtype == STACK_STRTEMP) free_string(descriptor);
++    error(ERR_OSFULL, __LINE__, "mainstate");
++    return;
++  }
+   memmove(oscli_string, descriptor.stringaddr, descriptor.stringlen);   /* Copy string */
+   oscli_string[descriptor.stringlen] = asc_NUL;         /* Append a NUL keep OS_CLI happy */
+   if (stringtype == STACK_STRTEMP) free_string(descriptor);
+@@ -2182,6 +2302,7 @@ void exec_oscli(void) {
    if (!tofile) {        /* Response not wanted - Run command and go home */
      mos_oscli(oscli_string, NIL, NULL);
      free(oscli_string);
@@ -6415,7 +6469,7 @@ index 4ddd020..544d113 100644
      DEBUGFUNCMSGOUT;
      return;
    }
-@@ -2190,13 +2309,13 @@ void exec_oscli(void) {
+@@ -2190,13 +2311,13 @@ void exec_oscli(void) {
  */
    respfh=secure_tmpnam(respname);
    if (!respfh) {
@@ -6430,7 +6484,7 @@ index 4ddd020..544d113 100644
    respfile = fopen(respname, "rb");
    if (respfile == 0) return;
    ap = *response.address.arrayaddr;
-@@ -2259,11 +2378,13 @@ void exec_proc(void) {
+@@ -2259,11 +2380,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -6444,7 +6498,7 @@ index 4ddd020..544d113 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2836,34 @@ void exec_restore(void) {
+@@ -2715,21 +2838,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -6480,7 +6534,7 @@ index 4ddd020..544d113 100644
  }
  
  /*
-@@ -3259,7 +3393,7 @@ void exec_until(void) {
+@@ -3259,7 +3395,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -6489,7 +6543,7 @@ index 4ddd020..544d113 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3495,7 @@ void exec_while(void) {
+@@ -3361,7 +3497,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();
@@ -6515,7 +6569,7 @@ index 731feba..c5b216a 100644
    fdes=tmpfile();
    if (!fdes) return NULL;
 diff --git a/src/mos.c b/src/mos.c
-index cfe0165..c9f013c 100644
+index cfe0165..1c7741c 100644
 --- a/src/mos.c
 +++ b/src/mos.c
 @@ -70,7 +70,9 @@
@@ -6538,7 +6592,19 @@ index cfe0165..c9f013c 100644
  
  #ifdef TARGET_RISCOS
  #include "kernel.h"
-@@ -272,7 +277,11 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+@@ -173,7 +178,11 @@ static void show_meminfo() {
+   emulate_printf("  Workspace is at &" FMT_SZX ", size is &" FMT_SZX "\r\n  PAGE = &" FMT_SZX ", HIMEM = &" FMT_SZX "\r\n",
+   basicvars.workspace, basicvars.worksize, basicvars.page, basicvars.himem);
+   emulate_printf("  stacktop = &" FMT_SZX ", stacklimit = &" FMT_SZX "\r\n", basicvars.stacktop.bytesp, basicvars.stacklimit.bytesp);
++#ifdef TARGET_TUBE
++  emulate_printf("  FN calls in progress = %d\r\n", basicvars.recdepth);
++#else
+   emulate_printf("  Internal recursion limit = %d, current = %d\r\n", basicvars.maxrecdepth, basicvars.recdepth);
++#endif
+ #ifdef USE_SDL
+   emulate_printf("  Video frame buffer is at &" FMT_SZX ", size &%X\r\n", matrixflags.modescreen_ptr, matrixflags.modescreen_sz);
+   emulate_printf("  MODE 7 Teletext frame buffer is at &" FMT_SZX "\r\n", MODE7FB);
+@@ -272,7 +281,11 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
    if (parmcount==0 && address>=LOW_MOS && address<=HIGH_MOS)
      emulate_mos(address);
    else {
@@ -6550,7 +6616,7 @@ index cfe0165..c9f013c 100644
    }
  }
  
-@@ -284,8 +293,12 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+@@ -284,8 +297,12 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
  */
  int32 mos_usr(int32 address) {
    if (address>=LOW_MOS && address<=HIGH_MOS) return emulate_mos(address);
@@ -6563,7 +6629,7 @@ index cfe0165..c9f013c 100644
  }
  
  /* =================================================================== */
-@@ -476,6 +489,18 @@ void mos_sound_off(void) {
+@@ -476,6 +493,18 @@ void mos_sound_off(void) {
  ** Note that this code ignores the 'delay' parameter
  */
  void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int32 delay) {
@@ -6582,7 +6648,7 @@ index cfe0165..c9f013c 100644
    _kernel_oserror *oserror;
    _kernel_swi_regs regs;
    regs.r[0] = channel;
-@@ -484,8 +509,18 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
+@@ -484,8 +513,18 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
    regs.r[3] = duration;
    oserror = _kernel_swi(Sound_Enable, &regs, &regs);
    if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
@@ -6601,7 +6667,7 @@ index cfe0165..c9f013c 100644
  /*
  ** 'mos_wrbeat' implments the Basic statement 'BEATS'
  */
-@@ -618,6 +653,7 @@ void mos_waitdelay(int32 delay) {
+@@ -618,6 +657,7 @@ void mos_waitdelay(int32 delay) {
        error(ERR_CMDFAIL, oserror->errmess);
        return;
      }
@@ -6609,7 +6675,7 @@ index cfe0165..c9f013c 100644
      if (regs.r[2]==ESC || basicvars.escape) break;      /* Escape was pressed - Escape from wait */
      delay = target-read_monotonic();
    } while (delay>0);
-@@ -2474,8 +2510,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
+@@ -2474,8 +2514,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
  size_t mos_getswinum(char *name, int32 length, int32 inxflag) {
    int32 ptr;
    int32 xflag=0;
@@ -6675,7 +6741,7 @@ index 1153e34..e6e2161 100644
      inregs[0].i=swino-256;
      swino=SWI_OS_WriteC;
 diff --git a/src/riscos.c b/src/riscos.c
-index 01394ff..3f0cd92 100644
+index 01394ff..c7aff94 100644
 --- a/src/riscos.c
 +++ b/src/riscos.c
 @@ -55,6 +55,9 @@
@@ -6688,23 +6754,39 @@ index 01394ff..3f0cd92 100644
  
  /* RISC OS 3.5 and later mode descriptor */
  
-@@ -119,9 +122,14 @@ void emulate_vdustr(char *string, int32 length) {
+@@ -119,10 +122,30 @@ void emulate_vdustr(char *string, int32 length) {
  void emulate_printf(char *format, ...) {
    int32 length;
    va_list parms;
 +#ifdef TARGET_TUBE
-+  char text [8192];             /* The stack is not large */
++  static char *longtext = NIL;  /* Kept so that it can be freed if an error ends the last call */
++  char text [256];              /* The stack is not large */
++  free(longtext);
++  longtext = NIL;
 +#else
    char text [MAXSTRING];
 +#endif
    va_start(parms, format);
 -  length = vsnprintf(text, MAXSTRING, format, parms);
 +  length = vsnprintf(text, sizeof(text), format, parms);
-+  if (length >= sizeof(text)) length = sizeof(text) - 1;        /* Some was left out */
    va_end(parms);
++#ifdef TARGET_TUBE
++  if (length >= sizeof(text)) {
++    longtext = malloc(length + 1);
++    if (longtext != NIL) {
++      va_start(parms, format);
++      vsnprintf(longtext, length + 1, format, parms);
++      va_end(parms);
++      emulate_vdustr(longtext, length);
++      return;
++    }
++  }
++#endif
++  if (length >= sizeof(text)) length = sizeof(text) - 1;        /* Some was left out */
    emulate_vdustr(text, length);
  }
-@@ -305,6 +313,10 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
+ 
+@@ -305,6 +328,10 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
    }
    greyscale = colours == 0;
    if (greyscale) colours = greys;
@@ -6715,7 +6797,7 @@ index 01394ff..3f0cd92 100644
  
  /* Set up the mode descriptor */
  
-@@ -603,7 +615,7 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+@@ -603,7 +630,7 @@ void emulate_setcolnum(int32 background, int32 colnum) {
    regs.r[0] = colnum;
    regs.r[3] = 512;              /* Set text colour */
    regs.r[4] = 0;
@@ -6724,7 +6806,7 @@ index 01394ff..3f0cd92 100644
    oserror = _kernel_swi(ColourTrans_SetColour, &regs, &regs);
    if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
  }
-@@ -613,6 +625,10 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+@@ -613,6 +640,10 @@ void emulate_setcolnum(int32 background, int32 colnum) {
  ** statement
  */
  void emulate_defcolour(int32 colour, int32 red, int32 green, int32 blue) {
@@ -6735,25 +6817,25 @@ index 01394ff..3f0cd92 100644
    emulate_vdu(VDU_LOGCOL);
    emulate_vdu(colour);
    emulate_vdu(16);      /* Set both flash palettes for logical colour to given colour */
-@@ -686,7 +702,17 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
+@@ -686,7 +717,17 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
  void emulate_drawrect(int32 x1, int32 y1, int32 width, int32 height, boolean isfilled) {
    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1, y1);
    if (isfilled)
 +#ifdef TARGET_TUBE
 +  if (plotrect)
-     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
++    emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
 +  else {        /* Use two triangles */
 +    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1 + width, y1);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1, y1 + height);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1 + width, y1 + height);
 +  }
 +#else
-+    emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
+     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
 +#endif
    else {
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, width, 0);
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, 0, height);
-@@ -735,6 +761,16 @@ boolean init_screen(void) {
+@@ -735,6 +776,16 @@ boolean init_screen(void) {
    regs.r[2] = 255;
    _kernel_swi(OS_Byte, &regs, &regs);
    riscos31 = regs.r[1] < 0xA5;          /* OS Version is returned in R1 */
@@ -6923,7 +7005,7 @@ index b1222f2..b8ee99f 100644
    DEBUGFUNCMSGOUT;
  }
 diff --git a/src/target.h b/src/target.h
-index 8aae47a..7587fb9 100644
+index 8aae47a..ecc8489 100644
 --- a/src/target.h
 +++ b/src/target.h
 @@ -83,7 +83,11 @@ typedef unsigned char uint8;            /* Type for unsigned 8-bit integer varia
@@ -6975,20 +7057,19 @@ index 8aae47a..7587fb9 100644
  // OSVERSION returned by OS call
  // This could be changed...
  #define LEGACY_OSVERSION 0xA0
-@@ -177,8 +185,20 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+@@ -177,8 +185,19 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
  #define DIR_SEPS ".:"
  #define DIR_SEP  '.'
  #define NOTEKGFX 1
 +#ifdef TARGET_TUBE
 +/* A second processor on a BBC Micro's Tube. It uses the RISC OS code, with
 +** the RISC OS calls turned into calls to the BBC Micro. TARGET_TUBE marks
-+** what has to differ. The recursion limit is set when the size of the
-+** stack is known. */
++** what has to differ. */
 +#undef BRANDY_OS
 +#define BRANDY_OS "BBC Micro Tube"
-+#define TUBE_HEAP_RESERVE 0x10000       /* Left for files, installed libraries and so on */
-+#define TUBE_STACK_PER_CALL 512         /* Stack that each level of function call can use */
-+extern unsigned int tube_stack_size(void);
++extern int tube_max_string(void);       /* Both of these are smaller if there is little memory */
++extern unsigned int tube_heap_reserve(void);    /* Left for files, installed libraries and so on */
++extern int tube_stack_is_low(void);     /* Whether there is too little left of the stack for another function call */
 +#else
  /* It scales itself, but this gets close to maxing out the WimpSlot */
  #define MAXRECDEPTH 119808
@@ -6996,6 +7077,18 @@ index 8aae47a..7587fb9 100644
  #endif
  
  #ifdef __NetBSD__
+@@ -452,7 +471,11 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ ** 1024 is probably a sensible minimum value
+ */
+ 
++#ifdef TARGET_TUBE
++#define MAXSTRING (basicvars.maxstring)
++#else
+ #define MAXSTRING 65536
++#endif
+ 
+ #ifndef MAXRECDEPTH
+ #define MAXRECDEPTH 4096
 diff --git a/src/variables.c b/src/variables.c
 index df5a2cf..0124c97 100644
 --- a/src/variables.c

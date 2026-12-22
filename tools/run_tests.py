@@ -39,6 +39,7 @@ PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 # The first Raspberry Pi takes the smallest numbers as 0, so its results are in files of their own
 FLUSH = "-flush" if CPU == "pinative" and MODEL == "1" else ""
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
+FLOPPY_FILES = ("BRANDY", "api", "clib", "files.bas")
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
 
@@ -57,6 +58,8 @@ def make_files():
 		f"{CPU_BUILD}/tests/clib,CLIB,8000,8000",
 		f"{CPU_BUILD}/tests/clibmath,CLIBMATH,8000,8000",
 	]
+	if CPU != "pinative":
+		files.append(f"{CPU_BUILD}/tests/small,SMALLMEM,8000,8000")
 	if os.path.exists(f"{CPU_BUILD}/tests/trap"):
 		files.append(f"{CPU_BUILD}/tests/trap,TRAP,8000,8000")
 	for name in sorted(os.listdir(TESTS)):
@@ -95,8 +98,8 @@ def make_files():
 def make_disc(path):
 	if os.path.exists(path):
 		os.remove(path)		# Or make_adfs would keep what the last test saved
-	# There is no room on a floppy for the largest program, which no test needs there
-	files = [file for file in DISC_FILES if not path.endswith(".adl") or os.path.basename(file) != "ARRAYS"]
+	# There is no room on a floppy for everything, so those have only what their tests need
+	files = [file for file in DISC_FILES if not path.endswith(".adl") or os.path.basename(file.split(",")[0]) in FLOPPY_FILES]
 	make_adfs.main([path] + files)
 
 
@@ -210,8 +213,8 @@ def test_maths(beeb):
 		expect(f"page {number + 1}", "".join(text.split()), "".join(wanted.split()))
 
 
-def run_program(beeb, name):
-	beeb.start_brandy()
+def run_program(beeb, name, brandy="BRANDY"):
+	beeb.start_brandy(brandy)
 	beeb.type(f'CHAIN "{name}"')
 	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 90)
 	expect_in(name, text, "BAD 0")
@@ -420,6 +423,15 @@ def test_least_memory(beeb):
 	check_memory(beeb, MEMORY_SIZES[0])
 
 
+def test_small_memory(beeb):
+	"""small.bas: Brandy with only 512 KB. Programs are left at least what the Pico 2 needs, less the larger code."""
+	text = run_program(beeb, "SMALL", "SMALLMEM")
+	free = int(re.search(r"^FREE (\d+)$", text, re.M).group(1))
+	size = 480 * 1024 - os.path.getsize(f"{CPU_BUILD}/BRANDY")
+	if free < size - 96 * 1024:
+		raise AssertionError(f"Brandy takes {size - free} bytes besides its code")
+
+
 def test_most_memory(beeb):
 	"""And with the most."""
 	check_memory(beeb, MEMORY_SIZES[1])
@@ -551,6 +563,8 @@ def main(names):
 		every.remove("trap")
 	if MEMORY_SIZES[0] == MEMORY_SIZES[1]:
 		every.remove("least_memory")
+	if CPU == "pinative":
+		every.remove("small_memory")
 	if CPU != "m68kfpu":
 		every.remove("without_fpu")
 	unknown = set(names) - set(every)

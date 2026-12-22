@@ -14,6 +14,7 @@
 
 #define MAX_ARGUMENTS 32
 #define READ_CLOCK 1	/* OSWORD */
+#define LEAST_STACK 0x8000
 
 const mos_api *mos;
 
@@ -75,14 +76,15 @@ static int split_command(const char *command)
 	return count;
 }
 
-/* Called by crt0.s. A sixteenth of memory is for the stack. program_end is where the program and
-   its data end. */
+/* Called by crt0.s. A sixteenth of memory is for the stack, but at least 32 KB. program_end is where the
+   program and its data end. */
 void copro_main(const mos_api *api, char *program_end)
 {
 	char *limit = (char *)api->memory_limit;
+	unsigned int stack_size = (api->memory_limit - api->memory_start) / 16;
 	int count;
 	mos = api;
-	stack_base = limit - api->memory_limit / 16;
+	stack_base = limit - (stack_size < LEAST_STACK ? LEAST_STACK : stack_size);
 	heap_start(program_end, stack_base);
 	count = split_command(api->command_line);
 	if (count == 0)
