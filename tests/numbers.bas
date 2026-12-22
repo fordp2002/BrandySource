@@ -2,7 +2,7 @@
 20 REM Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026
 30 REM Licence: GPL-3.0
 40 REM Each line that it writes to the file NUMOUT begins with a name. The results that go with each name
-50 REM must be the same as before Brandy was made faster: see numbers.txt.
+50 REM must stay the same: see numbers.txt. Only corrected faults in DIV and MOD have changed them.
 60 F%=OPENOUT("NUMOUT")
 70 O$=""
 80 @%=&1100

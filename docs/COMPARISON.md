@@ -92,7 +92,7 @@ And in the second, for trigonometry and `FOR`:
   each statement is shorter.
 
 Results did not change. `tests/numbers.bas` makes over 19,000 of them with numbers of every size, and they must be what
-Brandy gave before.
+Brandy gave before, apart from the faults in `DIV` and `MOD` below.
 
 "The same" leaves out the order of CR and LF at the end of a line: Acorn's send LF first, Brandy CR.
 "Same calls" leaves out reading and setting the clock, and what each BASIC does after an error.
@@ -106,6 +106,18 @@ Brandy gave before.
 
 We also changed how Brandy makes the fraction for `RND(1)` and `RND(n)`, so that `X=RND(-7)` starts the
 same sequence as in both of Acorn's. Unmodified Matrix Brandy gives other numbers.
+
+## Faults in Matrix Brandy itself, corrected here
+
+`tests/fixes.bas` tests these.
+
+- `FOR b&(1)=1 TO 2` overwrote the three bytes after the element.
+- `DIV` and `MOD` were wrong for a byte divided by a negative number (with 7 in `a&`, `a& DIV -5` gave 255) and for
+  real numbers whose result needs more than 32 bits.
+- `a^=2.5` with a negative `a` gave a value that is not a number. It now gives an error, as `a^2.5` does.
+
+We have sent these and other corrections to Matrix Brandy as pull requests
+[111](https://github.com/stardot/MatrixBrandy/pull/111) to [121](https://github.com/stardot/MatrixBrandy/pull/121).
 
 ## Where Brandy differs from both of Acorn's
 

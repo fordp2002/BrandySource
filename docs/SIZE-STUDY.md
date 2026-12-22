@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 237,024 (231 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 237,456 (232 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
@@ -118,7 +118,7 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version now fits, by 1,232 bytes, with nothing else on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version now fits, by only 208 bytes, with nothing else on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**

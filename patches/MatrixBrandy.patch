@@ -1,5 +1,5 @@
 diff --git a/src/assign.c b/src/assign.c
-index 4166b2c..1c4cc99 100644
+index 4166b2c..317e900 100644
 --- a/src/assign.c
 +++ b/src/assign.c
 @@ -33,6 +33,11 @@
@@ -14,7 +14,30 @@ index 4166b2c..1c4cc99 100644
  #include "strings.h"
  #include "variables.h"
  #include "errors.h"
-@@ -69,9 +74,18 @@ static void assignment_invalid(pointers address) {
+@@ -64,14 +69,41 @@ static void assignment_invalid(pointers address) {
+   error(ERR_BROKEN, __LINE__, "assign");        /* Bad variable type found */
+ }
+ 
++/*
++** 'nonzero' returns a divisor after checking that it is not zero, as not
++** every CPU traps a division by zero. 'pop_divisor32' and 'pop_divisor64'
++** take the divisor from the Basic stack
++*/
++static int64 nonzero(int64 divisor) {
++  if (divisor == 0) error(ERR_DIVZERO);
++  return divisor;
++}
++
++static int32 pop_divisor32(void) {
++  return nonzero(pop_anynum32());
++}
++
++static int64 pop_divisor64(void) {
++  return nonzero(pop_anynum64());
++}
++
+ /*
+ ** 'assign_intword' deals with assignments to normal integer variables
  */
  static void assign_intword(pointers address) {
    int64 value;
@@ -33,7 +56,7 @@ index 4166b2c..1c4cc99 100644
    value = pop_anynum64();
    if (value > MAXINTVAL || value < MININTVAL) {
      DEBUGFUNCMSGOUT;
-@@ -226,377 +240,42 @@ static void assign_dolstrptr(pointers address) {
+@@ -226,377 +258,42 @@ static void assign_dolstrptr(pointers address) {
  }
  
  /*
@@ -440,7 +463,7 @@ index 4166b2c..1c4cc99 100644
    }
    DEBUGFUNCMSGOUT;
  }
-@@ -882,14 +561,16 @@ static void assiplus_dolstrptr(pointers address) {
+@@ -882,14 +579,16 @@ static void assiplus_dolstrptr(pointers address) {
  }
  
  /*
@@ -462,7 +485,7 @@ index 4166b2c..1c4cc99 100644
  
    DEBUGFUNCMSGIN;
    exprtype = GET_TOPITEM;
-@@ -899,198 +580,35 @@ static void assiplus_intarray(pointers address) {
+@@ -899,198 +598,35 @@ static void assiplus_intarray(pointers address) {
      error(ERR_NODIMS, "(");
      return;
    }
@@ -689,7 +712,7 @@ index 4166b2c..1c4cc99 100644
        DEBUGFUNCMSGOUT;
        error(ERR_NODIMS, "(");
        return;
-@@ -1202,165 +720,6 @@ static void assiminus_floatptr(pointers address) {
+@@ -1202,165 +738,6 @@ static void assiminus_floatptr(pointers address) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -855,7 +878,7 @@ index 4166b2c..1c4cc99 100644
  static void assiminus_badtype(pointers address) {
    DEBUGFUNCMSGIN;
    DEBUGFUNCMSGOUT;
-@@ -1454,178 +813,20 @@ static void assiand_floatptr(pointers address) {
+@@ -1454,176 +831,18 @@ static void assiand_floatptr(pointers address) {
  }
  
  /*
@@ -904,9 +927,7 @@ index 4166b2c..1c4cc99 100644
  /*
 -** 'assiand_uint8array' handles the 'AND=' assignment operator for unsigned
 -** 8-bit integer arrays
-+** 'assior_intbyte' handles the 'OR=' assignment operator for unsigned
-+** 8-bit integer variables
- */
+-*/
 -static void assiand_uint8array(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
@@ -1035,13 +1056,12 @@ index 4166b2c..1c4cc99 100644
 -/*
 -** 'assior_intbyte' handles the 'OR=' assignment operator for unsigned
 -** 8-bit integer variables
--*/
--static void assior_intbyte(pointers address) {
-+static void assior_intbyte(pointers address) {
++** 'assior_intbyte' handles the 'OR=' assignment operator for unsigned
++** 8-bit integer variables
+ */
+ static void assior_intbyte(pointers address) {
    DEBUGFUNCMSGIN;
-   *address.uint8addr |= pop_anynum32();
-   DEBUGFUNCMSGOUT;
-@@ -1689,164 +890,6 @@ static void assior_floatptr(pointers address) {
+@@ -1689,164 +908,6 @@ static void assior_floatptr(pointers address) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -1206,7 +1226,7 @@ index 4166b2c..1c4cc99 100644
  /*
  ** 'assieor_intword' handles the 'EOR=' assignment operator for 32-bit integer
  ** variables
-@@ -1927,164 +970,6 @@ static void assieor_floatptr(pointers address) {
+@@ -1927,171 +988,13 @@ static void assieor_floatptr(pointers address) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -1371,10 +1391,76 @@ index 4166b2c..1c4cc99 100644
  /*
  ** 'assimod_intword' handles the 'MOD=' assignment operator for 32-bit integer
  ** variables
-@@ -2165,164 +1050,6 @@ static void assimod_floatptr(pointers address) {
+ */
+ static void assimod_intword(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.intaddr %= pop_anynum32();
++  *address.intaddr %= pop_divisor32();
    DEBUGFUNCMSGOUT;
  }
  
+@@ -2101,7 +1004,7 @@ static void assimod_intword(pointers address) {
+ */
+ static void assimod_intbyte(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.uint8addr %= pop_anynum32();
++  *address.uint8addr %= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2111,7 +1014,7 @@ static void assimod_intbyte(pointers address) {
+ */
+ static void assimod_int64word(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.int64addr %= pop_anynum64();
++  *address.int64addr %= pop_divisor64();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2121,7 +1024,7 @@ static void assimod_int64word(pointers address) {
+ */
+ static void assimod_intbyteptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  basicvars.memory[address.offset] %= pop_anynum32();
++  basicvars.memory[address.offset] %= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2131,7 +1034,7 @@ static void assimod_intbyteptr(pointers address) {
+ */
+ static void assimod_intwordptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  store_integer(address.offset, get_integer(address.offset) % pop_anynum32());
++  store_integer(address.offset, get_integer(address.offset) % pop_divisor32());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2141,7 +1044,7 @@ static void assimod_intwordptr(pointers address) {
+ */
+ static void assimod_int64ptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  store_int64(address.offset, get_int64(address.offset) % pop_anynum64());
++  store_int64(address.offset, get_int64(address.offset) % pop_divisor64());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2151,7 +1054,7 @@ static void assimod_int64ptr(pointers address) {
+ */
+ static void assimod_float(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.floataddr=TOFLOAT(TOINT(*address.floataddr) % pop_anynum64());
++  *address.floataddr=TOFLOAT(TOINT64(*address.floataddr) % pop_divisor64());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2161,165 +1064,7 @@ static void assimod_float(pointers address) {
+ */
+ static void assimod_floatptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  store_float(address.offset, TOFLOAT(TOINT(get_float(address.offset)) % pop_anynum64()));
+-  DEBUGFUNCMSGOUT;
+-}
+-
 -/*
 -** 'assimod_intarray' handles the 'MOD=' assignment operator for 32-bit integer
 -** arrays
@@ -1530,16 +1616,65 @@ index 4166b2c..1c4cc99 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
++  store_float(address.offset, TOFLOAT(TOINT64(get_float(address.offset)) % pop_divisor64()));
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2329,7 +1074,7 @@ static void assimod_floatarray(pointers address) {
+ */
+ static void assidiv_intword(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.intaddr /= pop_anynum32();
++  *address.intaddr /= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2339,7 +1084,7 @@ static void assidiv_intword(pointers address) {
+ */
+ static void assidiv_intbyte(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.uint8addr /= pop_anynum32();
++  *address.uint8addr /= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2349,7 +1094,7 @@ static void assidiv_intbyte(pointers address) {
+ */
+ static void assidiv_int64word(pointers address) {
+   DEBUGFUNCMSGIN;
+-  *address.int64addr /= pop_anynum64();
++  *address.int64addr /= pop_divisor64();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2359,7 +1104,7 @@ static void assidiv_int64word(pointers address) {
+ */
+ static void assidiv_intbyteptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  basicvars.memory[address.offset] /= pop_anynum32();
++  basicvars.memory[address.offset] /= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2369,7 +1114,7 @@ static void assidiv_intbyteptr(pointers address) {
+ */
+ static void assidiv_intwordptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  store_integer(address.offset, get_integer(address.offset) / pop_anynum32());
++  store_integer(address.offset, get_integer(address.offset) / pop_divisor32());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2379,239 +1124,27 @@ static void assidiv_intwordptr(pointers address) {
+ */
+ static void assidiv_int64ptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  store_int64(address.offset, get_int64(address.offset) / pop_anynum64());
 -  DEBUGFUNCMSGOUT;
 -}
 -
- /*
- ** 'assidiv_intword' handles the 'DIV=' assignment operator for 32-bit integer
- ** variables
-@@ -2385,233 +1112,21 @@ static void assidiv_int64ptr(pointers address) {
- 
- /*
- ** 'assidiv_float' handles the 'DIV=' assignment operator for floating point
+-/*
+-** 'assidiv_float' handles the 'DIV=' assignment operator for floating point
 -** variables
 -*/
 -static void assidiv_float(pointers address) {
@@ -1661,9 +1796,10 @@ index 4166b2c..1c4cc99 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
++  store_int64(address.offset, get_int64(address.offset) / pop_divisor64());
+   DEBUGFUNCMSGOUT;
+ }
+ 
 -/*
 -** 'assidiv_int64array' handles the 'DIV=' assignment operator for 64-bit integer
 -** arrays
@@ -1714,11 +1850,13 @@ index 4166b2c..1c4cc99 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
++/*
++** 'assidiv_float' handles the 'DIV=' assignment operator for floating point
 +** variables
 +*/
 +static void assidiv_float(pointers address) {
 +  DEBUGFUNCMSGIN;
-+  *address.floataddr=TOFLOAT(TOINT(*address.floataddr) / pop_anynum64());
++  *address.floataddr=TOFLOAT(TOINT64(*address.floataddr) / pop_divisor64());
    DEBUGFUNCMSGOUT;
  }
  
@@ -1775,11 +1913,35 @@ index 4166b2c..1c4cc99 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
-+  store_float(address.offset, TOFLOAT(TOINT(get_float(address.offset)) / pop_anynum64()));
++  store_float(address.offset, TOFLOAT(TOINT64(get_float(address.offset)) / pop_divisor64()));
    DEBUGFUNCMSGOUT;
  }
  
-@@ -2713,224 +1228,11 @@ static void assipow_floatptr(pointers address) {
+@@ -2626,6 +1159,7 @@ static void assipow_intword(pointers address) {
+   DEBUGFUNCMSGIN;
+   value = pop_anynumfp();
+   result = powl(*address.intaddr,value);
++  if (isnan(result)) error(ERR_ARITHMETIC);     /* As for '^' */
+   if ((result > MAXINTVAL) || (result < MININTVAL)) error(ERR_RANGE);
+   *address.intaddr=(int32)result;
+   DEBUGFUNCMSGOUT;
+@@ -2652,6 +1186,7 @@ static void assipow_int64word(pointers address) {
+   DEBUGFUNCMSGIN;
+   value = pop_anynumfp();
+   result = powl(*address.int64addr,value);
++  if (isnan(result)) error(ERR_ARITHMETIC);     /* As for '^' */
+   if ((result > MAXINT64VAL) || (result < MININT64VAL)) error(ERR_RANGE);
+   *address.int64addr=(int64)result;
+   DEBUGFUNCMSGOUT;
+@@ -2668,6 +1203,7 @@ static void assipow_float(pointers address) {
+   DEBUGFUNCMSGIN;
+   value = pop_anynumfp();
+   result = powl(*address.floataddr,value);
++  if (isnan(result)) error(ERR_ARITHMETIC);     /* As for '^' */
+   if ((result > MAXFLOATVAL) || (result < -MAXFLOATVAL)) error(ERR_RANGE);
+   *address.floataddr=(float64)result;
+   DEBUGFUNCMSGOUT;
+@@ -2713,224 +1249,11 @@ static void assipow_floatptr(pointers address) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2006,7 +2168,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assign_intbyteptr,  assign_intwordptr, assign_floatptr,
    assignment_invalid, assign_dolstrptr,   assign_int64ptr,   assignment_invalid
  };
-@@ -2938,8 +1240,8 @@ static void (*assign_table[])(pointers) = {
+@@ -2938,8 +1261,8 @@ static void (*assign_table[])(pointers) = {
  static void (*assiplus_table[])(pointers) = {
    assignment_invalid, assignment_invalid,  assiplus_intword,    assiplus_float,
    assiplus_stringdol, assignment_invalid,  assiplus_int64word,  assiplus_intbyte,
@@ -2017,7 +2179,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assiplus_intbyteptr, assiplus_intwordptr, assiplus_floatptr,
    assignment_invalid, assiplus_dolstrptr,  assiplus_int64ptr,   assignment_invalid
  };
-@@ -2947,8 +1249,8 @@ static void (*assiplus_table[])(pointers) = {
+@@ -2947,8 +1270,8 @@ static void (*assiplus_table[])(pointers) = {
  static void (*assiminus_table[])(pointers) = {
    assignment_invalid, assignment_invalid,   assiminus_intword,    assiminus_float,
    assiminus_badtype,  assignment_invalid,   assiminus_int64word,  assiminus_intbyte,
@@ -2028,7 +2190,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assiminus_intbyteptr, assiminus_intwordptr, assiminus_floatptr,
    assignment_invalid, assiminus_badtype,    assiminus_int64ptr,   assignment_invalid
  };
-@@ -2956,8 +1258,8 @@ static void (*assiminus_table[])(pointers) = {
+@@ -2956,8 +1279,8 @@ static void (*assiminus_table[])(pointers) = {
  static void (*assiand_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assiand_intword,    assiand_float,
    assibit_badtype,    assignment_invalid, assiand_int64word,  assiand_intbyte,
@@ -2039,7 +2201,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assiand_intbyteptr, assiand_intwordptr, assiand_floatptr,
    assignment_invalid, assibit_badtype,    assiand_int64ptr,   assignment_invalid
  };
-@@ -2965,8 +1267,8 @@ static void (*assiand_table[])(pointers) = {
+@@ -2965,8 +1288,8 @@ static void (*assiand_table[])(pointers) = {
  static void (*assior_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assior_intword,    assior_float,
    assibit_badtype,    assignment_invalid, assior_int64word,  assior_intbyte,
@@ -2050,7 +2212,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assior_intbyteptr,  assior_intwordptr, assior_floatptr,
    assignment_invalid, assibit_badtype,    assior_int64ptr,   assignment_invalid
  };
-@@ -2974,8 +1276,8 @@ static void (*assior_table[])(pointers) = {
+@@ -2974,8 +1297,8 @@ static void (*assior_table[])(pointers) = {
  static void (*assieor_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assieor_intword,    assieor_float,
    assibit_badtype,    assignment_invalid, assieor_int64word,  assieor_intbyte,
@@ -2061,7 +2223,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assieor_intbyteptr, assieor_intwordptr, assieor_floatptr,
    assignment_invalid, assibit_badtype,    assieor_int64ptr,   assignment_invalid
  };
-@@ -2983,8 +1285,8 @@ static void (*assieor_table[])(pointers) = {
+@@ -2983,8 +1306,8 @@ static void (*assieor_table[])(pointers) = {
  static void (*assimod_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assimod_intword,    assimod_float,
    assibit_badtype,    assignment_invalid, assimod_int64word,  assimod_intbyte,
@@ -2072,7 +2234,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assimod_intbyteptr, assimod_intwordptr, assimod_floatptr,
    assignment_invalid, assibit_badtype,    assimod_int64ptr,   assignment_invalid
  };
-@@ -2992,8 +1294,8 @@ static void (*assimod_table[])(pointers) = {
+@@ -2992,8 +1315,8 @@ static void (*assimod_table[])(pointers) = {
  static void (*assidiv_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assidiv_intword,    assidiv_float,
    assibit_badtype,    assignment_invalid, assidiv_int64word,  assidiv_intbyte,
@@ -2083,7 +2245,7 @@ index 4166b2c..1c4cc99 100644
    assignment_invalid, assidiv_intbyteptr, assidiv_intwordptr, assidiv_floatptr,
    assignment_invalid, assibit_badtype,    assidiv_int64ptr,   assignment_invalid
  };
-@@ -3001,12 +1303,73 @@ static void (*assidiv_table[])(pointers) = {
+@@ -3001,12 +1324,73 @@ static void (*assidiv_table[])(pointers) = {
  static void (*assipow_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assipow_intword,    assipow_float,
    assibit_badtype,    assignment_invalid, assipow_int64word,  assipow_intbyte,
@@ -2159,7 +2321,7 @@ index 4166b2c..1c4cc99 100644
  /*
  ** The main purpose of 'exec_assignment' is to deal with the more complex
  ** assignments. However all assignments are handled by this function the
-@@ -3020,6 +1383,7 @@ static void (*assipow_table[])(pointers) = {
+@@ -3020,6 +1404,7 @@ static void (*assipow_table[])(pointers) = {
  */
  void exec_assignment(void) {
    byte assignop;
@@ -2167,7 +2329,7 @@ index 4166b2c..1c4cc99 100644
    lvalue destination;
  
    DEBUGFUNCMSGIN;
-@@ -3031,93 +1395,24 @@ void exec_assignment(void) {
+@@ -3031,93 +1416,24 @@ void exec_assignment(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.functions) fprintf(stderr, "*** assign.c:exec_assignment: assignop=&%X, typeinfo=&%X\n", assignop, destination.typeinfo);
  #endif
@@ -2271,7 +2433,7 @@ index 4166b2c..1c4cc99 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.allstack) fprintf(stderr, "End assignment- Basic stack pointer = %p\n", basicvars.stacktop.bytesp);
  #endif
-@@ -3210,7 +1505,7 @@ static int32 decode_format(basicstring format) {
+@@ -3210,7 +1526,7 @@ static int32 decode_format(basicstring format) {
  ** 'assign_staticvar' handles simple assignments to the static integer
  ** variables
  */
@@ -2280,7 +2442,7 @@ index 4166b2c..1c4cc99 100644
    byte assignop;
    int32 value;
    int64 value64;
-@@ -3261,13 +1556,12 @@ void assign_staticvar(void) {
+@@ -3261,13 +1577,12 @@ void assign_staticvar(void) {
      }
    } else {      /* Other static variables */
      fvalue = pop_anynumfp();
@@ -2296,7 +2458,19 @@ index 4166b2c..1c4cc99 100644
      if (assignop=='=') {
        basicvars.staticvars[varindex].varentry.varinteger = value;
      } else if (assignop==BASTOKEN_PLUSAB) {
-@@ -3301,6 +1595,48 @@ void assign_staticvar(void) {
+@@ -3288,9 +1603,9 @@ void assign_staticvar(void) {
+     } else if (assignop==BASTOKEN_EOR) {
+       basicvars.staticvars[varindex].varentry.varinteger ^= value;
+     } else if (assignop==BASTOKEN_MOD) {
+-      basicvars.staticvars[varindex].varentry.varinteger %= value;
++      basicvars.staticvars[varindex].varentry.varinteger %= nonzero(value);
+     } else if (assignop==BASTOKEN_DIV) {
+-      basicvars.staticvars[varindex].varentry.varinteger /= value;
++      basicvars.staticvars[varindex].varentry.varinteger /= nonzero(value);
+     } else {
+       error(ERR_BROKEN, __LINE__, "assign");
+     }
+@@ -3301,6 +1616,48 @@ void assign_staticvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2345,7 +2519,7 @@ index 4166b2c..1c4cc99 100644
  /*
  ** 'assign_intvar' handles assignments to integer variables.
  ** There is no need for this function to check the assignment operator
-@@ -3308,7 +1644,7 @@ void assign_staticvar(void) {
+@@ -3308,7 +1665,7 @@ void assign_staticvar(void) {
  ** was seen (when it was dealt with by 'exec_assignment'). The same
  ** goes for the end of statement check.
  */
@@ -2354,7 +2528,19 @@ index 4166b2c..1c4cc99 100644
    byte assignop;
    int32 value = 0;
    int64 value64 = 0;
-@@ -3358,6 +1694,22 @@ void assign_intvar(void) {
+@@ -3346,9 +1703,9 @@ void assign_intvar(void) {
+   } else if (assignop==BASTOKEN_EOR) {
+     *ip ^= value;
+   } else if (assignop==BASTOKEN_MOD) {
+-    *ip %= value;
++    *ip %= nonzero(value);
+   } else if (assignop==BASTOKEN_DIV) {
+-    *ip /= value;
++    *ip /= nonzero(value);
+   } else {
+     error(ERR_BROKEN, __LINE__, "assign");
+   }
+@@ -3358,6 +1715,22 @@ void assign_intvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2377,7 +2563,31 @@ index 4166b2c..1c4cc99 100644
  void assign_uint8var(void) {
    byte assignop;
    int32 value = 0;
-@@ -3455,7 +1807,7 @@ void assign_int64var(void) {
+@@ -3396,9 +1769,9 @@ void assign_uint8var(void) {
+   } else if (assignop==BASTOKEN_EOR) {
+     *ip ^= value;
+   } else if (assignop==BASTOKEN_MOD) {
+-    *ip %= value;
++    *ip %= nonzero(value);
+   } else if (assignop==BASTOKEN_DIV) {
+-    *ip /= value;
++    *ip /= nonzero(value);
+   } else {
+     error(ERR_BROKEN, __LINE__, "assign");
+   }
+@@ -3439,9 +1812,9 @@ void assign_int64var(void) {
+   } else if (assignop==BASTOKEN_EOR) {
+     *ip ^= value;
+   } else if (assignop==BASTOKEN_MOD) {
+-    *ip %= value;
++    *ip %= nonzero(value);
+   } else if (assignop==BASTOKEN_DIV) {
+-    *ip /= value;
++    *ip /= nonzero(value);
+   } else {
+     error(ERR_BROKEN, __LINE__, "assign");
+   }
+@@ -3455,7 +1828,7 @@ void assign_int64var(void) {
  ** 'assign_floatvar' handles assignments to floating point variables
  ** See 'assign_intval' for general comments
  */
@@ -2386,7 +2596,7 @@ index 4166b2c..1c4cc99 100644
    byte assignop;
    static float64 value;
    float64 *fp;
-@@ -3487,6 +1839,25 @@ void assign_floatvar(void) {
+@@ -3487,6 +1860,25 @@ void assign_floatvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2412,7 +2622,7 @@ index 4166b2c..1c4cc99 100644
  /*
  ** 'assign_stringvar' handles assignments to string variables
  ** See 'assign_intval' for general comments
-@@ -4047,7 +2418,7 @@ void exec_let(void) {
+@@ -4047,7 +2439,7 @@ void exec_let(void) {
    if (*basicvars.current=='=') {
      basicvars.current++;
      expression();
@@ -2422,7 +2632,7 @@ index 4166b2c..1c4cc99 100644
      DEBUGFUNCMSGOUT;
      error(ERR_EQMISS);
 diff --git a/src/basicdefs.h b/src/basicdefs.h
-index 378f374..d103917 100644
+index 378f374..9132964 100644
 --- a/src/basicdefs.h
 +++ b/src/basicdefs.h
 @@ -33,6 +33,14 @@
@@ -2440,6 +2650,14 @@ index 378f374..d103917 100644
  /* Debug statement handler */
  #ifdef DEBUG
  #ifdef TARGET_RISCOS
+@@ -427,7 +435,6 @@ typedef struct {                /* FOR loop control block */
+   byte *foraddr;                /* Pointer to first statement in 'FOR' loop */
+   union {
+     struct {int32 intlimit, intstep;} intfor;
+-    struct {uint8 uint8limit, uint8step;} uint8for;
+     struct {int64 int64limit, int64step;} int64for;
+     struct {float64 floatlimit, floatstep;} floatfor;
+   } fortype;
 diff --git a/src/brandy.c b/src/brandy.c
 index 33f6eff..3fc4dd1 100644
 --- a/src/brandy.c
@@ -2733,7 +2951,7 @@ index 2067588..47e436b 100644
      basicvars.error_line = 0;
    else {
 diff --git a/src/evaluate.c b/src/evaluate.c
-index ace36f5..1e72c4d 100644
+index ace36f5..3df37d1 100644
 --- a/src/evaluate.c
 +++ b/src/evaluate.c
 @@ -37,6 +37,11 @@
@@ -2889,7 +3107,7 @@ index ace36f5..1e72c4d 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -1590,10 +1539,416 @@ static void *make_array(int32 arraytype, basicarray* original) {
+@@ -1590,16 +1539,427 @@ static void *make_array(int32 arraytype, basicarray* original) {
    return base;
  }
  
@@ -3307,7 +3525,36 @@ index ace36f5..1e72c4d 100644
    stackitem lhitem, rhitem;
    int64 rhint;
    
-@@ -1664,211 +2019,18 @@ static void core_eval_iv_op(int oper) {
+   DEBUGFUNCMSGIN;
+   rhitem = GET_TOPITEM;
+   rhint=pop_anyint();
++  if (rhint == 0 && (oper == OP_MOD || oper == OP_INTDIV)) {    /* Not every CPU traps this */
++    DEBUGFUNCMSGOUT;
++    error(ERR_DIVZERO);
++    return;
++  }
+   lhitem = GET_TOPITEM;
+   if (TOPITEMISINT) {
+     switch (oper) {
+@@ -1627,7 +1987,7 @@ static void core_eval_iv_op(int oper) {
+         if (lhitem == STACK_INT)
+           INTMOD_INT(rhint);
+         else if (lhitem == STACK_UINT8)
+-          INTMOD_UINT8(rhint);
++          push_int(pop_uint8() % rhint);
+         else if (lhitem == STACK_INT64)
+           INTMOD_INT64(rhint);
+         else {
+@@ -1638,7 +1998,7 @@ static void core_eval_iv_op(int oper) {
+         if (lhitem == STACK_INT)              /* Branch according to type of left-hand operand */
+           INTDIV_INT(rhint);
+         else if (lhitem == STACK_UINT8)       /* Branch according to type of left-hand operand */
+-          INTDIV_UINT8(rhint);
++          push_int(pop_uint8() / rhint);       /* It can be negative */
+         else if (lhitem == STACK_INT64)       /* Branch according to type of left-hand operand */
+           INTDIV_INT64(rhint);
+         else {
+@@ -1664,215 +2024,27 @@ static void core_eval_iv_op(int oper) {
        case OP_MOD: push_int64(TOINT64(pop_float()) % rhint); break;
        case OP_INTDIV: push_int64(TOINT64(pop_float()) / rhint); break;
      }
@@ -3525,10 +3772,33 @@ index ace36f5..1e72c4d 100644
    stackitem lhitem;
  
    DEBUGFUNCMSGIN;
-@@ -1901,135 +2063,10 @@ static void core_eval_fv_op(int oper) {
-       case OP_MOD: push_int(pop_anynum64() % TOINT64(floatvalue)); break;
-       case OP_INTDIV: push_int(pop_anynum64() / TOINT64(floatvalue)); break;
+   floatvalue = pop_float();       /* Top item on Basic stack is right-hand operand */
++  if ((oper == OP_MOD || oper == OP_INTDIV) && TOINT64(floatvalue) == 0) {
++    DEBUGFUNCMSGOUT;
++    error(ERR_DIVZERO);
++    return;
++  }
+   lhitem = GET_TOPITEM;
+   if (TOPITEMISINT) {
+     switch(oper) {
+@@ -1880,8 +2052,8 @@ static void core_eval_fv_op(int oper) {
+       case OP_SUB: push_float(pop_anynumfp() - floatvalue); break;
+       case OP_MUL: push_float(fmulwithtest(pop_anynumfp(), floatvalue)); break;
+       case OP_DIV: push_float(fdivwithtest(pop_anynumfp(), floatvalue)); break;
+-      case OP_MOD: push_int(pop_anyint() % TOINT64(floatvalue)); break;
+-      case OP_INTDIV: push_int(pop_anyint() / TOINT64(floatvalue)); break;
++      case OP_MOD: push_varyint(pop_anyint() % TOINT64(floatvalue)); break;
++      case OP_INTDIV: push_varyint(pop_anyint() / TOINT64(floatvalue)); break;
      }
+   } else if (lhitem == STACK_FLOAT) {
+     switch(oper) {
+@@ -1898,138 +2070,13 @@ static void core_eval_fv_op(int oper) {
+         break;
+       case OP_MUL: push_float(fmulwithtest(pop_float(), floatvalue)); break;
+       case OP_DIV: push_float(fdivwithtest(pop_float(), floatvalue)); break;
+-      case OP_MOD: push_int(pop_anynum64() % TOINT64(floatvalue)); break;
+-      case OP_INTDIV: push_int(pop_anynum64() / TOINT64(floatvalue)); break;
+-    }
 -  } else if (TOPITEMISNUMARRAY) {
 -    basicarray *lharray = pop_array();
 -    int32 n;
@@ -3655,7 +3925,9 @@ index ace36f5..1e72c4d 100644
 -      case OP_DIV:    /* <float array>/<float value> */
 -        for (n = 0; n < lharray.arrsize; n++) base[n] = fdivwithtest(base[n], floatvalue);
 -        break;
--    }
++      case OP_MOD: push_varyint(pop_anynum64() % TOINT64(floatvalue)); break;
++      case OP_INTDIV: push_varyint(pop_anynum64() / TOINT64(floatvalue)); break;
+     }
 -    push_arraytemp(&lharray, VAR_FLOAT);
 -  } else want_number();
 +  } else {
@@ -3665,7 +3937,7 @@ index ace36f5..1e72c4d 100644
  }
  
  /*
-@@ -2066,28 +2103,10 @@ static void eval_svplus(void) {
+@@ -2066,28 +2113,10 @@ static void eval_svplus(void) {
      }
      if (rhitem == STACK_STRTEMP) free_string(rhstring);
      push_strtemp(newlen, cp);
@@ -3698,7 +3970,7 @@ index ace36f5..1e72c4d 100644
    } else want_string();
    DEBUGFUNCMSGOUT;
  }
-@@ -2097,719 +2116,80 @@ static void eval_svplus(void) {
+@@ -2097,719 +2126,80 @@ static void eval_svplus(void) {
  ** a 32-bit integer array. All versions of the operator are dealt with
  ** by this function
  */
@@ -4430,7 +4702,7 @@ index ace36f5..1e72c4d 100644
  
  #define ROW 0
  #define COLUMN 1
-@@ -3010,574 +2390,74 @@ static void eval_fmmul(void) {
+@@ -3010,574 +2400,74 @@ static void eval_fmmul(void) {
  ** 'eval_iadiv' handles floating point division where the right-hand operand
  ** is a 32-bit integer array
  */
@@ -5017,7 +5289,7 @@ index ace36f5..1e72c4d 100644
  
  /* Replicate the error conditions found in RISC OS BASIC VI
   * (FPA build on RISC OS 3.71).
-@@ -3751,9 +2631,13 @@ static void eval_vasr(void) {
+@@ -3751,9 +2641,13 @@ static void eval_vasr(void) {
  ** stack depending on whether the two operands are equal or not.
  */
  static void eval_iveq(void) {
@@ -5032,7 +5304,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() == rhint ? BASTRUE : BASFALSE);
    else
-@@ -3767,9 +2651,11 @@ static void eval_iveq(void) {
+@@ -3767,9 +2661,11 @@ static void eval_iveq(void) {
  ** Basic stack depending on whether the two operands are equal or not.
  */
  static void eval_fveq(void) {
@@ -5046,7 +5318,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() == floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3809,9 +2695,13 @@ static void eval_sveq(void) {
+@@ -3809,9 +2705,13 @@ static void eval_sveq(void) {
  ** operand is any integer value
  */
  static void eval_ivne(void) {
@@ -5061,7 +5333,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() != rhint ? BASTRUE : BASFALSE);
    else
-@@ -3824,9 +2714,11 @@ static void eval_ivne(void) {
+@@ -3824,9 +2724,11 @@ static void eval_ivne(void) {
  ** operand is a floating point value
  */
  static void eval_fvne(void) {
@@ -5075,7 +5347,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() != floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3865,9 +2757,13 @@ static void eval_svne(void) {
+@@ -3865,9 +2767,13 @@ static void eval_svne(void) {
  ** operand is any integer value
  */
  static void eval_ivgt(void) {
@@ -5090,7 +5362,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() > rhint ? BASTRUE : BASFALSE);
    else
-@@ -3880,9 +2776,11 @@ static void eval_ivgt(void) {
+@@ -3880,9 +2786,11 @@ static void eval_ivgt(void) {
  ** operand is a floating point value
  */
  static void eval_fvgt(void) {
@@ -5104,7 +5376,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() > floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3927,9 +2825,13 @@ static void eval_svgt(void) {
+@@ -3927,9 +2835,13 @@ static void eval_svgt(void) {
  ** operand is any integer
  */
  static void eval_ivlt(void) {
@@ -5119,7 +5391,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() < rhint ? BASTRUE : BASFALSE);
    else
-@@ -3942,9 +2844,11 @@ static void eval_ivlt(void) {
+@@ -3942,9 +2854,11 @@ static void eval_ivlt(void) {
  ** operand is a floating point value
  */
  static void eval_fvlt(void) {
@@ -5133,7 +5405,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() < floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -3989,9 +2893,13 @@ static void eval_svlt(void) {
+@@ -3989,9 +2903,13 @@ static void eval_svlt(void) {
  ** right-hand operand is any integer value
  */
  static void eval_ivge(void) {
@@ -5148,7 +5420,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() >= rhint ? BASTRUE : BASFALSE);
    else
-@@ -4004,9 +2912,11 @@ static void eval_ivge(void) {
+@@ -4004,9 +2922,11 @@ static void eval_ivge(void) {
  ** right-hand operand is a floating point value
  */
  static void eval_fvge(void) {
@@ -5162,7 +5434,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() >= floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -4051,9 +2961,13 @@ static void eval_svge(void) {
+@@ -4051,9 +2971,13 @@ static void eval_svge(void) {
  ** right-hand operand is a 32-bit integer value
  */
  static void eval_ivle(void) {
@@ -5177,7 +5449,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() <= rhint ? BASTRUE : BASFALSE);
    else
-@@ -4066,9 +2980,11 @@ static void eval_ivle(void) {
+@@ -4066,9 +2990,11 @@ static void eval_ivle(void) {
  ** right-hand operand is a floating point value
  */
  static void eval_fvle(void) {
@@ -5191,7 +5463,7 @@ index ace36f5..1e72c4d 100644
    if (TOPITEMISINT)
      push_int(pop_anyint() <= floatvalue ? BASTRUE : BASFALSE);
    else
-@@ -4214,16 +3130,77 @@ static void do_unaryminus(void) {
+@@ -4214,16 +3140,77 @@ static void do_unaryminus(void) {
  }
  
  /* Dispatcher redirectors */
@@ -5274,7 +5546,7 @@ index ace36f5..1e72c4d 100644
  static void eval_fvdiv(void) { core_eval_fv_op(OP_DIV); }
  
  static void eval_ivmod(void) { core_eval_iv_op(OP_MOD); }
-@@ -4233,6 +3210,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
+@@ -4233,6 +3220,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
  static void eval_fvintdiv(void) { core_eval_fv_op(OP_INTDIV); }
  
  
@@ -5290,7 +5562,7 @@ index ace36f5..1e72c4d 100644
  /*
  ** 'factor_table' is a table of functions indexed by token type used
  ** to deal with factors in an expression.
-@@ -4248,7 +3234,7 @@ void (*factor_table[256])(void) = {
+@@ -4248,7 +3244,7 @@ void (*factor_table[256])(void) = {
    do_intconst,  do_floatzero,  do_floatone,   do_floatconst,/* 14..17 */
    do_stringcon, do_qstringcon, do_int64const, bad_token,    /* 18..1B */
    bad_token,    bad_token,     bad_token,     bad_token,    /* 1C..1F */
@@ -5299,7 +5571,7 @@ index ace36f5..1e72c4d 100644
    do_getstring, bad_syntax,    bad_syntax,    bad_syntax,   /* 24..27 */
    do_brackets,  bad_syntax,    bad_syntax,    do_unaryplus, /* 28..2B */
    bad_syntax,   do_unaryminus, bad_syntax,    bad_syntax,   /* 2C..2F */
-@@ -4355,8 +3341,8 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4355,8 +3351,8 @@ static void (*opfunctions [21][18])(void) = {
   {eval_badcall,  eval_badcall,  eval_ivplus,    eval_ivplus,   eval_ivplus,
    eval_fvplus,   eval_svplus,   eval_svplus,    eval_iaplus,
    eval_iaplus,   eval_iu8aplus, eval_iu8aplus,  eval_i64aplus,
@@ -5310,7 +5582,7 @@ index ace36f5..1e72c4d 100644
  /* Subtraction */
   {eval_badcall,  eval_badcall,  eval_ivminus,   eval_ivminus,  eval_ivminus,
    eval_fvminus,  want_number,   want_number,    eval_iaminus,
-@@ -4473,6 +3459,73 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4473,6 +3469,73 @@ static void (*opfunctions [21][18])(void) = {
    want_number},
  };
  
@@ -5384,7 +5656,7 @@ index ace36f5..1e72c4d 100644
  /*
  ** 'expression' is the main function called when evaluating an expression
  ** and also the heart of the expression code. It contains the program's
-@@ -4507,7 +3560,7 @@ void expression(void) {
+@@ -4507,7 +3570,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5393,7 +5665,7 @@ index ace36f5..1e72c4d 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4522,7 +3575,7 @@ void expression(void) {
+@@ -4522,7 +3585,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5402,7 +5674,7 @@ index ace36f5..1e72c4d 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4535,54 +3588,7 @@ void expression(void) {
+@@ -4535,54 +3598,7 @@ void expression(void) {
  #endif
      return;
    }
@@ -5839,7 +6111,7 @@ index 78fe028..db370b7 100644
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 28..2B */
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 2C..2F */
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..376542e 100644
+index 4ddd020..544d113 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -5935,22 +6207,18 @@ index 4ddd020..376542e 100644
    if (result != BASFALSE) {     /* Condition still true - Continue with loop */
      if (basicvars.traces.branches) trace_branch(tp, wp->whileaddr);
      basicvars.current = wp->whileaddr;
-@@ -1189,7 +1218,13 @@ void exec_for(void) {
+@@ -1189,7 +1218,9 @@ void exec_for(void) {
    }
    basicvars.current++;
    switch (forvar.typeinfo) {    /* Assign control variable's initial value */
 -  case VAR_UINT8: forvar.typeinfo = VAR_INTWORD;
 +  case VAR_UINT8:
-+#ifdef __m68k__         /* Not as below, as the first byte of a word is its highest */
 +    *forvar.address.uint8addr = pop_anynum32();
 +    break;
-+#else
-+    forvar.typeinfo = VAR_INTWORD;
-+#endif
    case VAR_INTWORD:
      *forvar.address.intaddr = pop_anynum32();
      break;
-@@ -1251,7 +1286,7 @@ void exec_for(void) {
+@@ -1251,7 +1282,7 @@ void exec_for(void) {
    if (isinteger) {      /* Finally, set up the loop control block on the stack and end */
      boolean simple = forvar.typeinfo == VAR_INTWORD && intstep == 1;
      switch(forvar.typeinfo) {
@@ -5959,7 +6227,7 @@ index 4ddd020..376542e 100644
        case VAR_INTLONG: push_int64for(forvar, basicvars.current, intlimit, intstep, simple); break;
        default: 
          DEBUGFUNCMSGOUT;
-@@ -1321,7 +1356,7 @@ void exec_gosub(void) {
+@@ -1321,7 +1352,7 @@ void exec_gosub(void) {
      }
      dest = FIND_EXEC(dest);             /* Move from start of line to first token */
    }
@@ -5968,7 +6236,7 @@ index 4ddd020..376542e 100644
    push_gosub();
    if (basicvars.traces.branches) trace_branch(basicvars.current, dest);
    basicvars.current = dest;
-@@ -1377,7 +1412,7 @@ void exec_blockif(void) {
+@@ -1377,7 +1408,7 @@ void exec_blockif(void) {
    dest = basicvars.current+1;           /* Point at the 'THEN' offset */
    basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
    expression();
@@ -5977,7 +6245,7 @@ index 4ddd020..376542e 100644
    if (basicvars.traces.enabled) {       /* Branch after dealing with debug info */
      if (basicvars.traces.lines) trace_line(GET_LINENO(find_linestart(GET_DEST(dest))));
      if (basicvars.traces.branches) trace_branch(dest, GET_DEST(dest));
-@@ -1396,7 +1431,7 @@ void exec_singlif(void) {
+@@ -1396,7 +1427,7 @@ void exec_singlif(void) {
    here = dest = basicvars.current+1;    /* Point at the 'THEN' offset */
    basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
    expression();
@@ -5986,7 +6254,7 @@ index 4ddd020..376542e 100644
    dest = GET_DEST(dest);        /* Find code after the 'THEN' or 'ELSE' */
    if (*dest == BASTOKEN_LINENUM)     /* There is a line number there */
      dest = GET_ADDRESS(dest, byte *);
-@@ -1755,13 +1790,12 @@ static stack_for *find_for(void)
+@@ -1755,13 +1786,12 @@ static stack_for *find_for(void)
    return fp;
  }
    
@@ -6001,7 +6269,7 @@ index 4ddd020..376542e 100644
    static float64 floatvalue;
  
    DEBUGFUNCMSGIN;
-@@ -1813,12 +1847,12 @@ void exec_next(void) {
+@@ -1813,12 +1843,12 @@ void exec_next(void) {
          }
          break;
        case VAR_UINT8:           /* Unsigned 8-bit integer value */
@@ -6011,7 +6279,7 @@ index 4ddd020..376542e 100644
 -          contloop = uint8value<=fp->fortype.uint8for.uint8limit;
 +        intvalue = *fp->forvar.address.uint8addr+fp->fortype.intfor.intstep;
 +        *fp->forvar.address.uint8addr = intvalue;
-+        if (fp->fortype.intfor.intstep>0)
++        if (fp->fortype.intfor.intstep>0)       /* The loop also ends when the next value does not fit */
 +          contloop = intvalue<=fp->fortype.intfor.intlimit && intvalue<=255;
          else {
 -          contloop = uint8value>=fp->fortype.uint8for.uint8limit;
@@ -6019,7 +6287,7 @@ index 4ddd020..376542e 100644
          }
          break;
        case VAR_FLOAT:           /* Word-aligned floating point value */
-@@ -1874,6 +1908,94 @@ void exec_next(void) {
+@@ -1874,6 +1904,94 @@ void exec_next(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -6114,7 +6382,7 @@ index 4ddd020..376542e 100644
  /*
  ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
  */
-@@ -2135,7 +2257,7 @@ void exec_oscli(void) {
+@@ -2135,7 +2253,7 @@ void exec_oscli(void) {
    basicstring descriptor;
    lvalue response, linecount;
    boolean tofile;
@@ -6123,7 +6391,7 @@ index 4ddd020..376542e 100644
    char respname[FNAMESIZE];
    int count, n;
    FILE *respfile, *respfh;
-@@ -2150,6 +2272,7 @@ void exec_oscli(void) {
+@@ -2150,6 +2268,7 @@ void exec_oscli(void) {
      error(ERR_TYPESTR);
      return;
    }
@@ -6131,7 +6399,7 @@ index 4ddd020..376542e 100644
    oscli_string=malloc(MAXSTRING);
    if(oscli_string == NULL) {
      error(ERR_OSFULL, __LINE__, "mainstate");
-@@ -2160,7 +2283,6 @@ void exec_oscli(void) {
+@@ -2160,7 +2279,6 @@ void exec_oscli(void) {
      basicvars.current++;
      get_lvalue(&response);
      if (response.typeinfo != VAR_STRARRAY) {
@@ -6139,7 +6407,7 @@ index 4ddd020..376542e 100644
        DEBUGFUNCMSGOUT;
        error(ERR_STRARRAY);
        return;
-@@ -2182,6 +2304,7 @@ void exec_oscli(void) {
+@@ -2182,6 +2300,7 @@ void exec_oscli(void) {
    if (!tofile) {        /* Response not wanted - Run command and go home */
      mos_oscli(oscli_string, NIL, NULL);
      free(oscli_string);
@@ -6147,7 +6415,7 @@ index 4ddd020..376542e 100644
      DEBUGFUNCMSGOUT;
      return;
    }
-@@ -2190,13 +2313,13 @@ void exec_oscli(void) {
+@@ -2190,13 +2309,13 @@ void exec_oscli(void) {
  */
    respfh=secure_tmpnam(respname);
    if (!respfh) {
@@ -6162,7 +6430,7 @@ index 4ddd020..376542e 100644
    respfile = fopen(respname, "rb");
    if (respfile == 0) return;
    ap = *response.address.arrayaddr;
-@@ -2259,11 +2382,13 @@ void exec_proc(void) {
+@@ -2259,11 +2378,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -6176,7 +6444,7 @@ index 4ddd020..376542e 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2840,34 @@ void exec_restore(void) {
+@@ -2715,21 +2836,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -6212,7 +6480,7 @@ index 4ddd020..376542e 100644
  }
  
  /*
-@@ -3259,7 +3397,7 @@ void exec_until(void) {
+@@ -3259,7 +3393,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -6221,7 +6489,7 @@ index 4ddd020..376542e 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3499,7 @@ void exec_while(void) {
+@@ -3361,7 +3495,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();
@@ -6597,6 +6865,22 @@ index 121ec16..9e75e2c 100644
      error(ERR_BROKEN, __LINE__, "stack");
      return 0;
    }
+diff --git a/src/stack.h b/src/stack.h
+index 7090504..8d90637 100644
+--- a/src/stack.h
++++ b/src/stack.h
+@@ -139,11 +139,9 @@ extern void debug_show_stackitemtype(int32);
+ #define DECR_INT(x) basicvars.stacktop.intsp->intvalue-=(x)
+ #define DECR_FLOAT(x) basicvars.stacktop.floatsp->floatvalue-=(x)
+ #define INTDIV_INT(x) basicvars.stacktop.intsp->intvalue/=(x)
+-#define INTDIV_UINT8(x) basicvars.stacktop.uint8sp->uint8value/=(x)
+ #define INTDIV_INT64(x) basicvars.stacktop.int64sp->int64value/=(x)
+ #define DIV_FLOAT(x) basicvars.stacktop.floatsp->floatvalue/=(x)
+ #define INTMOD_INT(x) basicvars.stacktop.intsp->intvalue%=(x)
+-#define INTMOD_UINT8(x) basicvars.stacktop.uint8sp->uint8value%=(x)
+ #define INTMOD_INT64(x) basicvars.stacktop.int64sp->int64value%=(x)
+ #define AND_INT(x) basicvars.stacktop.intsp->intvalue&=(x)
+ #define AND_UINT8(x) basicvars.stacktop.uint8sp->uint8value&=(x)
 diff --git a/src/statement.c b/src/statement.c
 index b1222f2..b8ee99f 100644
 --- a/src/statement.c

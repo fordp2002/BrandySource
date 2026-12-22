@@ -247,6 +247,11 @@ def test_numbers(beeb):
 	expect("results of each kind, how many, and their MD5; all are in numbers.out", summary, read("numbers.txt"))
 
 
+def test_fixes(beeb):
+	"""fixes.bas: faults in Matrix Brandy that this project corrects."""
+	run_program(beeb, "FIXES")
+
+
 def test_arrays(beeb):
 	"""arrays.py: arithmetic on whole arrays, for every operator and pair of types."""
 	beeb.start_brandy()
