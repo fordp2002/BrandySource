@@ -191,6 +191,9 @@ $(B)/brandy/options: FORCE
 
 $(BRANDY_OBJS): $(B)/brandy/options
 
+# What runs most of the time, which each CPU can have different options for
+$(patsubst %, $(B)/brandy/%.o, assign evaluate lvalue mainstate stack statement): FLAGS += $(FAST_FLAGS)
+
 $(B)/brandy/%.o: $(BRANDY_SRC)/%.c
 	@mkdir -p $(@D)
 	$(call compile,$(BRANDY_FLAGS))

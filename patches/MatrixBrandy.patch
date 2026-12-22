@@ -1,5 +1,165 @@
+diff --git a/src/assign.c b/src/assign.c
+index 4166b2c..284f514 100644
+--- a/src/assign.c
++++ b/src/assign.c
+@@ -33,6 +33,11 @@
+ #include "tokens.h"
+ #include "heap.h"
+ #include "stack.h"
++#ifdef TARGET_TUBE
++#include "fast.h"
++#else
++#define SELDOM
++#endif
+ #include "strings.h"
+ #include "variables.h"
+ #include "errors.h"
+@@ -69,9 +74,18 @@ static void assignment_invalid(pointers address) {
+ */
+ static void assign_intword(pointers address) {
+   int64 value;
++#ifdef TARGET_TUBE
++  int32 value32;
++#endif
+ 
+   DEBUGFUNCMSGIN;
+   check_ateol();
++#ifdef TARGET_TUBE
++  if (fast_pop_int(&value32)) {
++    *address.intaddr = value32;
++    return;
++  }
++#endif
+   value = pop_anynum64();
+   if (value > MAXINTVAL || value < MININTVAL) {
+     DEBUGFUNCMSGOUT;
+@@ -3210,7 +3224,7 @@ static int32 decode_format(basicstring format) {
+ ** 'assign_staticvar' handles simple assignments to the static integer
+ ** variables
+ */
+-void assign_staticvar(void) {
++static SELDOM void assign_staticvar_any(void) {
+   byte assignop;
+   int32 value;
+   int64 value64;
+@@ -3301,6 +3315,48 @@ void assign_staticvar(void) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++#ifdef TARGET_TUBE
++/*
++** 'pop_static' returns the value for a static integer variable when it
++** is not already an integer of up to 32 bits
++*/
++static SELDOM int32 pop_static(void) {
++  int64 value = (int64)pop_anynumfp();
++  if (value > MAXINTVAL || value < MININTVAL) error(ERR_RANGE);
++  return (int32)value;
++}
++
++/*
++** 'pop_int32' does the same for any other integer variable
++*/
++static SELDOM int32 pop_int32(void) {
++  int64 value = pop_anynum64();
++  if (value > MAXINTVAL || value < MININTVAL) error(ERR_RANGE);
++  return (int32)value;
++}
++#endif
++
++/*
++** 'assign_staticvar' deals with '=', and leaves the other operators and
++** '@%' to 'assign_staticvar_any'
++*/
++void assign_staticvar(void) {
++#ifdef TARGET_TUBE
++  byte *p = basicvars.current;
++  if (*(p+2) == '=' && *(p+1) != ATPERCENT) {
++    int32 *address = &basicvars.staticvars[*(p+1)].varentry.varinteger;
++    int32 value;
++    basicvars.current = p+3;
++    expression();
++    fast_check_ateol();
++    if (!fast_pop_int(&value)) value = pop_static();
++    *address = value;
++    return;
++  }
++#endif
++  assign_staticvar_any();
++}
++
+ /*
+ ** 'assign_intvar' handles assignments to integer variables.
+ ** There is no need for this function to check the assignment operator
+@@ -3308,7 +3364,7 @@ void assign_staticvar(void) {
+ ** was seen (when it was dealt with by 'exec_assignment'). The same
+ ** goes for the end of statement check.
+ */
+-void assign_intvar(void) {
++static SELDOM void assign_intvar_any(void) {
+   byte assignop;
+   int32 value = 0;
+   int64 value64 = 0;
+@@ -3358,6 +3414,22 @@ void assign_intvar(void) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++void assign_intvar(void) {
++#ifdef TARGET_TUBE
++  byte *p = basicvars.current;
++  if (*(p+1+LOFFSIZE) == '=') {
++    int32 *address = GET_ADDRESS(p, int32 *);
++    int32 value;
++    basicvars.current = p+2+LOFFSIZE;
++    expression();
++    if (!fast_pop_int(&value)) value = pop_int32();
++    *address = value;
++    return;
++  }
++#endif
++  assign_intvar_any();
++}
++
+ void assign_uint8var(void) {
+   byte assignop;
+   int32 value = 0;
+@@ -3455,7 +3527,7 @@ void assign_int64var(void) {
+ ** 'assign_floatvar' handles assignments to floating point variables
+ ** See 'assign_intval' for general comments
+ */
+-void assign_floatvar(void) {
++static SELDOM void assign_floatvar_any(void) {
+   byte assignop;
+   static float64 value;
+   float64 *fp;
+@@ -3487,6 +3559,25 @@ void assign_floatvar(void) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++void assign_floatvar(void) {
++#ifdef TARGET_TUBE
++  byte *p = basicvars.current;
++  if (*(p+1+LOFFSIZE) == '=') {
++    float64 *address = GET_ADDRESS(p, float64 *);
++    basicvars.current = p+2+LOFFSIZE;
++    expression();
++    if (GET_TOPITEM == STACK_FLOAT) {
++      *address = basicvars.stacktop.floatsp->floatvalue;
++      basicvars.stacktop.bytesp+=ALIGNSIZE(stack_float);
++    } else {
++      *address = pop_anynumfp();
++    }
++    return;
++  }
++#endif
++  assign_floatvar_any();
++}
++
+ /*
+ ** 'assign_stringvar' handles assignments to string variables
+ ** See 'assign_intval' for general comments
 diff --git a/src/basicdefs.h b/src/basicdefs.h
-index 378f374..a36913d 100644
+index 378f374..d103917 100644
 --- a/src/basicdefs.h
 +++ b/src/basicdefs.h
 @@ -33,6 +33,14 @@
@@ -8,8 +168,8 @@ index 378f374..a36913d 100644
  
 +/* The host sets a flag when Escape is pressed, so it has to be looked at */
 +#ifdef TARGET_TUBE
-+extern void tube_poll_escape(void);
-+#define POLL_ESCAPE tube_poll_escape()
++extern volatile unsigned char *tube_escape_flag;
++#define POLL_ESCAPE do { if (*tube_escape_flag) basicvars.escape = TRUE; } while (0)
 +#else
 +#define POLL_ESCAPE
 +#endif
@@ -210,6 +370,493 @@ index 2067588..47e436b 100644
    if (basicvars.current==NIL)           /* Not running a program */
      basicvars.error_line = 0;
    else {
+diff --git a/src/evaluate.c b/src/evaluate.c
+index ace36f5..ad3311a 100644
+--- a/src/evaluate.c
++++ b/src/evaluate.c
+@@ -37,6 +37,11 @@
+ #include "lvalue.h"
+ #include "strings.h"
+ #include "stack.h"
++#ifdef TARGET_TUBE
++#include "fast.h"
++#else
++#define SELDOM
++#endif
+ #include "errors.h"
+ #include "evaluate.h"
+ #include "statement.h"
+@@ -762,7 +767,11 @@ void push_parameters(fnprocdef *dp, char *base) {
+ */
+ static void do_staticvar(void) {
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  fast_push_int(basicvars.staticvars[*(basicvars.current+1)].varentry.varinteger);
++#else
+   push_int(basicvars.staticvars[*(basicvars.current+1)].varentry.varinteger);
++#endif
+   basicvars.current+=2;
+   DEBUGFUNCMSGOUT;
+ }
+@@ -817,7 +826,11 @@ static void do_intone(void) {
+ */
+ static void do_smallconst(void) {
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  fast_push_int(*(basicvars.current+1)+1);
++#else
+   push_int(*(basicvars.current+1)+1);   /* +1 as values 1..256 are held as 0..255 */
++#endif
+   basicvars.current+=2; /* Skip 'smallconst' token and value */
+   DEBUGFUNCMSGOUT;
+ }
+@@ -887,7 +900,11 @@ static void do_intvar(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current+=LOFFSIZE+1;        /* Skip pointer */
++#ifdef TARGET_TUBE
++  fast_push_int(*ip);
++#else
+   push_int(*ip);
++#endif
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -926,7 +943,11 @@ static void do_floatvar(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current+=LOFFSIZE+1;        /* Skip pointer */
++#ifdef TARGET_TUBE
++  fast_push_float(fp);
++#else
+   push_float(*fp);
++#endif
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -1593,7 +1614,7 @@ static void *make_array(int32 arraytype, basicarray* original) {
+ /* This function subsumes the functionality of eval_ivplus, eval_ivminus,
+ ** eval_ivmul, eval_ivdiv, eval_ivmod and eval_ivintdiv.
+ */
+-static void core_eval_iv_op(int oper) {
++static SELDOM void core_eval_iv_op(int oper) {
+   stackitem lhitem, rhitem;
+   int64 rhint;
+   
+@@ -1868,7 +1889,7 @@ static void core_eval_iv_op(int oper) {
+ /* This function subsumes the functionality of eval_fvplus, eval_fvminus,
+ ** eval_fvmul, eval_fvdiv, eval_fvmod and eval_fvintdiv.
+ */
+-static void core_eval_fv_op(int oper) {
++static SELDOM void core_eval_fv_op(int oper) {
+   stackitem lhitem;
+ 
+   DEBUGFUNCMSGIN;
+@@ -3751,9 +3772,13 @@ static void eval_vasr(void) {
+ ** stack depending on whether the two operands are equal or not.
+ */
+ static void eval_iveq(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(==);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() == rhint ? BASTRUE : BASFALSE);
+   else
+@@ -3767,9 +3792,11 @@ static void eval_iveq(void) {
+ ** Basic stack depending on whether the two operands are equal or not.
+ */
+ static void eval_fveq(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(==);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() == floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -3809,9 +3836,13 @@ static void eval_sveq(void) {
+ ** operand is any integer value
+ */
+ static void eval_ivne(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(!=);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() != rhint ? BASTRUE : BASFALSE);
+   else
+@@ -3824,9 +3855,11 @@ static void eval_ivne(void) {
+ ** operand is a floating point value
+ */
+ static void eval_fvne(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(!=);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() != floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -3865,9 +3898,13 @@ static void eval_svne(void) {
+ ** operand is any integer value
+ */
+ static void eval_ivgt(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(>);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() > rhint ? BASTRUE : BASFALSE);
+   else
+@@ -3880,9 +3917,11 @@ static void eval_ivgt(void) {
+ ** operand is a floating point value
+ */
+ static void eval_fvgt(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(>);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() > floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -3927,9 +3966,13 @@ static void eval_svgt(void) {
+ ** operand is any integer
+ */
+ static void eval_ivlt(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(<);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() < rhint ? BASTRUE : BASFALSE);
+   else
+@@ -3942,9 +3985,11 @@ static void eval_ivlt(void) {
+ ** operand is a floating point value
+ */
+ static void eval_fvlt(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(<);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() < floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -3989,9 +4034,13 @@ static void eval_svlt(void) {
+ ** right-hand operand is any integer value
+ */
+ static void eval_ivge(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(>=);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() >= rhint ? BASTRUE : BASFALSE);
+   else
+@@ -4004,9 +4053,11 @@ static void eval_ivge(void) {
+ ** right-hand operand is a floating point value
+ */
+ static void eval_fvge(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(>=);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() >= floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -4051,9 +4102,13 @@ static void eval_svge(void) {
+ ** right-hand operand is a 32-bit integer value
+ */
+ static void eval_ivle(void) {
+-  int64 rhint = pop_anyint();
++  int64 rhint;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_INTS(<=);
++#endif
++  rhint = pop_anyint();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() <= rhint ? BASTRUE : BASFALSE);
+   else
+@@ -4066,9 +4121,11 @@ static void eval_ivle(void) {
+ ** right-hand operand is a floating point value
+ */
+ static void eval_fvle(void) {
+-  floatvalue = pop_float();
+-
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  FAST_COMPARE_FLOATS(<=);
++#endif
++  floatvalue = pop_float();
+   if (TOPITEMISINT)
+     push_int(pop_anyint() <= floatvalue ? BASTRUE : BASFALSE);
+   else
+@@ -4214,16 +4271,77 @@ static void do_unaryminus(void) {
+ }
+ 
+ /* Dispatcher redirectors */
+-static void eval_ivplus(void) { core_eval_iv_op(OP_ADD); }
+-static void eval_fvplus(void) { core_eval_fv_op(OP_ADD); }
++static void eval_ivplus(void) {
++#ifdef TARGET_TUBE
++  int32 left, right;
++  if (fast_pop_ints(&left, &right)) {
++    int32 sum = (int32)((uint32)left + (uint32)right);
++    if (((left ^ sum) & (right ^ sum)) < 0)     /* It needs more than 32 bits */
++      push_int64((int64)left + right);
++    else
++      fast_push_varyint(sum);
++    return;
++  }
++  if (fast_int_and_float(&right)) {
++    basicvars.stacktop.floatsp->floatvalue += right;
++    return;
++  }
++#endif
++  core_eval_iv_op(OP_ADD);
++}
++
++static void eval_fvplus(void) {
++#ifdef TARGET_TUBE
++  stack_float *left = fast_two_floats();
++  if (left != NULL) {
++    left->floatvalue += FAST_RIGHT(left);
++    return;
++  }
++#endif
++  core_eval_fv_op(OP_ADD);
++}
+ 
+-static void eval_ivminus(void) { core_eval_iv_op(OP_SUB); }
++static void eval_ivminus(void) {
++#ifdef TARGET_TUBE
++  int32 left, right;
++  if (!matrixflags.legacyintmaths && fast_pop_ints(&left, &right)) {
++    int32 result = (int32)((uint32)left - (uint32)right);
++    if (((left ^ right) & (left ^ result)) < 0) /* It needs more than 32 bits */
++      push_int64((int64)left - right);
++    else
++      fast_push_varyint(result);
++    return;
++  }
++#endif
++  core_eval_iv_op(OP_SUB);
++}
+ static void eval_fvminus(void) { core_eval_fv_op(OP_SUB); }
+ 
+-static void eval_ivmul(void) { core_eval_iv_op(OP_MUL); }
++static void eval_ivmul(void) {
++#ifdef TARGET_TUBE
++  int32 left, right;
++  if (fast_pop_ints(&left, &right)) {
++    if (left == (short)left && right == (short)right)
++      fast_push_varyint((short)left * (short)right);
++    else        /* Unlike the product of two 64-bit numbers, this always fits */
++      push_varyint((int64)left * right);
++    return;
++  }
++#endif
++  core_eval_iv_op(OP_MUL);
++}
+ static void eval_fvmul(void) { core_eval_fv_op(OP_MUL); }
+ 
+-static void eval_ivdiv(void) { core_eval_iv_op(OP_DIV); }
++static void eval_ivdiv(void) {
++#ifdef TARGET_TUBE
++  int32 left, right;
++  if (fast_pop_ints(&left, &right)) {
++    push_float(fdivwithtest(left, right));
++    return;
++  }
++#endif
++  core_eval_iv_op(OP_DIV);
++}
+ static void eval_fvdiv(void) { core_eval_fv_op(OP_DIV); }
+ 
+ static void eval_ivmod(void) { core_eval_iv_op(OP_MOD); }
+@@ -4473,6 +4591,73 @@ static void (*opfunctions [21][18])(void) = {
+   want_number},
+ };
+ 
++#ifdef TARGET_TUBE
++/* Gets one operand. A% to Z% are used so much that they do not go by way of the table. */
++#define GET_FACTOR() \
++  if (*basicvars.current == BASTOKEN_STATICVAR) { \
++    fast_push_int(basicvars.staticvars[*(basicvars.current+1)].varentry.varinteger); \
++    basicvars.current+=2; \
++  } else \
++    (*factor_table[*basicvars.current])()
++#else
++#define GET_FACTOR() (*factor_table[*basicvars.current])()
++#endif
++
++/*
++** 'expression_rest' carries on with an expression that has a second operator,
++** after its first two operands
++*/
++static SELDOM void expression_rest(int32 lastop, int32 thisop) {
++/* Expression is more complex so we have to invoke the heavy machinery */
++  if (basicvars.opstop == basicvars.opstlimit) {
++    DEBUGFUNCMSGOUT;
++    error(ERR_OPSTACK);
++    return;
++  }
++  basicvars.opstop++;
++  *basicvars.opstop = OPSTACKMARK;
++  do {
++    if (PRIORITY(thisop) > PRIORITY(lastop)) {  /* Priority of this operator > priority of last */
++      if (basicvars.opstop == basicvars.opstlimit) {
++        DEBUGFUNCMSGOUT;
++        error(ERR_OPSTACK);
++        return;
++      }
++    }
++    else {      /* Priority of this operator <= last op's priority - exec last operator */
++      if (PRIORITY(thisop) == COMPRIO) {                /* Ghastly hack for ghastly Basic relational operator syntax */
++        while (PRIORITY(lastop) >= PRIORITY(thisop) && PRIORITY(lastop) != COMPRIO) {
++          (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
++          lastop = *basicvars.opstop;
++          basicvars.opstop--;
++        }
++        if (PRIORITY(lastop) == COMPRIO) break;
++      }
++      else {    /* Normal case without check for relational operator */
++        do {
++          (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
++          lastop = *basicvars.opstop;
++          basicvars.opstop--;
++        } while (PRIORITY(lastop) >= PRIORITY(thisop));
++      }
++    }
++    basicvars.opstop++;
++    *basicvars.opstop = lastop;
++    lastop = thisop;
++    basicvars.current++;        /* Skip operator (always one character) */
++    GET_FACTOR();      /* Get next operand */
++    thisop = optable[*basicvars.current];
++  } while (thisop != 0);
++  while (lastop != OPSTACKMARK) {       /* Now clear the operator stack */
++    (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
++    lastop = *basicvars.opstop;
++    basicvars.opstop--;
++  }
++#ifdef DEBUG
++    if (basicvars.debug_flags.functions) fprintf(stderr, "<<< Exited function evaluate.c:expression at end of function, current=0x%llX\n", (int64)(size_t)basicvars.current);
++#endif
++}
++
+ /*
+ ** 'expression' is the main function called when evaluating an expression
+ ** and also the heart of the expression code. It contains the program's
+@@ -4507,7 +4692,7 @@ void expression(void) {
+ #ifdef DEBUG
+   if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
+ #endif
+-  (*factor_table[*basicvars.current])();        /* Get first factor in the expression */
++  GET_FACTOR();        /* Get first factor in the expression */
+ #ifdef DEBUG
+   if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
+ #endif
+@@ -4522,7 +4707,7 @@ void expression(void) {
+ #ifdef DEBUG
+   if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
+ #endif
+-  (*factor_table[*basicvars.current])();        /* Get second operand */
++  GET_FACTOR();        /* Get second operand */
+ #ifdef DEBUG
+   if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
+ #endif
+@@ -4535,54 +4720,7 @@ void expression(void) {
+ #endif
+     return;
+   }
+-/* Expression is more complex so we have to invoke the heavy machinery */
+-  if (basicvars.opstop == basicvars.opstlimit) {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_OPSTACK);
+-    return;
+-  }
+-  basicvars.opstop++;
+-  *basicvars.opstop = OPSTACKMARK;
+-  do {
+-    if (PRIORITY(thisop) > PRIORITY(lastop)) {  /* Priority of this operator > priority of last */
+-      if (basicvars.opstop == basicvars.opstlimit) {
+-        DEBUGFUNCMSGOUT;
+-        error(ERR_OPSTACK);
+-        return;
+-      }
+-    }
+-    else {      /* Priority of this operator <= last op's priority - exec last operator */
+-      if (PRIORITY(thisop) == COMPRIO) {                /* Ghastly hack for ghastly Basic relational operator syntax */
+-        while (PRIORITY(lastop) >= PRIORITY(thisop) && PRIORITY(lastop) != COMPRIO) {
+-          (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
+-          lastop = *basicvars.opstop;
+-          basicvars.opstop--;
+-        }
+-        if (PRIORITY(lastop) == COMPRIO) break;
+-      }
+-      else {    /* Normal case without check for relational operator */
+-        do {
+-          (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
+-          lastop = *basicvars.opstop;
+-          basicvars.opstop--;
+-        } while (PRIORITY(lastop) >= PRIORITY(thisop));
+-      }
+-    }
+-    basicvars.opstop++;
+-    *basicvars.opstop = lastop;
+-    lastop = thisop;
+-    basicvars.current++;        /* Skip operator (always one character) */
+-    (*factor_table[*basicvars.current])();      /* Get next operand */
+-    thisop = optable[*basicvars.current];
+-  } while (thisop != 0);
+-  while (lastop != OPSTACKMARK) {       /* Now clear the operator stack */
+-    (*opfunctions[lastop & OPERMASK][GET_TOPITEM])();
+-    lastop = *basicvars.opstop;
+-    basicvars.opstop--;
+-  }
+-#ifdef DEBUG
+-    if (basicvars.debug_flags.functions) fprintf(stderr, "<<< Exited function evaluate.c:expression at end of function, current=0x%llX\n", (int64)(size_t)basicvars.current);
+-#endif
++  expression_rest(lastop, thisop);
+ }
+ 
+ /*
 diff --git a/src/fileio.c b/src/fileio.c
 index 38ab8bd..30e1aa2 100644
 --- a/src/fileio.c
@@ -481,11 +1128,41 @@ index 7646aab..4eaee33 100644
    basicvars.escape=FALSE;                               /* Clear pending Escape         */
    return tmp ? -1 : 0;                                  /* Return previous Escape state */
  }
+diff --git a/src/lvalue.c b/src/lvalue.c
+index 78fe028..33699a2 100644
+--- a/src/lvalue.c
++++ b/src/lvalue.c
+@@ -29,6 +29,11 @@
+ #include "tokens.h"
+ #include "evaluate.h"
+ #include "stack.h"
++#ifdef TARGET_TUBE
++#include "fast.h"
++#else
++#define SELDOM
++#endif
+ #include "errors.h"
+ #include "variables.h"
+ #include "miscprocs.h"
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..5e61e37 100644
+index 4ddd020..cc226fd 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
-@@ -51,6 +51,9 @@
+@@ -36,6 +36,13 @@
+ #include "tokens.h"
+ #include "variables.h"
+ #include "stack.h"
++#ifdef TARGET_TUBE
++#include "fast.h"
++#else
++#define SELDOM
++#define fast_pop_truth() pop_anynum64()
++#define fast_check_ateol() check_ateol()
++#endif
+ #include "heap.h"
+ #include "strings.h"
+ #include "errors.h"
+@@ -51,6 +58,9 @@
  #include "mainstate.h"
  #include "keyboard.h"
  #include "mos_sys.h"
@@ -495,7 +1172,7 @@ index 4ddd020..5e61e37 100644
  
  #define MAXWHENS 500            /* maximum number of WHENs allowed per CASE statement */
  
-@@ -110,9 +113,14 @@ void exec_oscmd(void) {
+@@ -110,9 +120,14 @@ void exec_oscmd(void) {
  
  /*
  ** 'exec_call' deals with the Basic 'CALL' statement. This is not
@@ -511,7 +1188,7 @@ index 4ddd020..5e61e37 100644
    int32 address, parmcount, parameters[1];
  
    DEBUGFUNCMSGIN;
-@@ -121,6 +129,7 @@ void exec_call(void) {
+@@ -121,6 +136,7 @@ void exec_call(void) {
    address = eval_integer();
    check_ateol();
    mos_call(address, parmcount, parameters);
@@ -519,6 +1196,264 @@ index 4ddd020..5e61e37 100644
    DEBUGFUNCMSGOUT;
  }
  
+@@ -789,7 +805,11 @@ void exec_endifcase(void) {
+ ** Everything here has to be discarded.
+ */
+ void exec_endproc(void) {
++#ifdef TARGET_TUBE
++  stack_proc *block;
++#else
+   fnprocinfo returnblock;
++#endif
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.errorislocal = 0;
+@@ -799,7 +819,15 @@ void exec_endproc(void) {
+     return;
+   }
+   if (GET_TOPITEM != STACK_PROC) empty_stack(STACK_PROC);       /* Throw away unwanted entries on Basic stack */
++#ifdef TARGET_TUBE
++  block = basicvars.stacktop.procsp;    /* As pop_proc, but does not copy the block */
++  if (block->itemtype != STACK_PROC) error(ERR_ENDPROC);
++  basicvars.procstack = block->fnprocblock.lastcall;
++  basicvars.stacktop.bytesp+=ALIGNSIZE(stack_proc);
++#define returnblock block->fnprocblock
++#else
+   returnblock = pop_proc();     /* Fetch return address and so forth */
++#endif
+   
+   if (basicvars.traces.enabled) {
+     if (basicvars.traces.procs) trace_proc(returnblock.fnprocname, FALSE);
+@@ -807,6 +835,7 @@ void exec_endproc(void) {
+   }
+   basicvars.current = returnblock.retaddr;
+   DEBUGFUNCMSGOUT;
++#undef returnblock
+ }
+ 
+ /*
+@@ -929,7 +958,7 @@ void exec_endwhile(void) {
+   }
+   basicvars.current = wp->whilexpr;
+   expression();
+-  result = pop_anynum64();
++  result = fast_pop_truth();
+   if (result != BASFALSE) {     /* Condition still true - Continue with loop */
+     if (basicvars.traces.branches) trace_branch(tp, wp->whileaddr);
+     basicvars.current = wp->whileaddr;
+@@ -1189,7 +1218,13 @@ void exec_for(void) {
+   }
+   basicvars.current++;
+   switch (forvar.typeinfo) {    /* Assign control variable's initial value */
+-  case VAR_UINT8: forvar.typeinfo = VAR_INTWORD;
++  case VAR_UINT8:
++#ifdef __m68k__         /* Not as below, as the first byte of a word is its highest */
++    *forvar.address.uint8addr = pop_anynum32();
++    break;
++#else
++    forvar.typeinfo = VAR_INTWORD;
++#endif
+   case VAR_INTWORD:
+     *forvar.address.intaddr = pop_anynum32();
+     break;
+@@ -1251,7 +1286,7 @@ void exec_for(void) {
+   if (isinteger) {      /* Finally, set up the loop control block on the stack and end */
+     boolean simple = forvar.typeinfo == VAR_INTWORD && intstep == 1;
+     switch(forvar.typeinfo) {
+-      case VAR_INTWORD: push_intfor(forvar, basicvars.current, intlimit, intstep, simple); break;
++      case VAR_UINT8: case VAR_INTWORD: push_intfor(forvar, basicvars.current, intlimit, intstep, simple); break;
+       case VAR_INTLONG: push_int64for(forvar, basicvars.current, intlimit, intstep, simple); break;
+       default: 
+         DEBUGFUNCMSGOUT;
+@@ -1321,7 +1356,7 @@ void exec_gosub(void) {
+     }
+     dest = FIND_EXEC(dest);             /* Move from start of line to first token */
+   }
+-  check_ateol();
++  fast_check_ateol();
+   push_gosub();
+   if (basicvars.traces.branches) trace_branch(basicvars.current, dest);
+   basicvars.current = dest;
+@@ -1377,7 +1412,7 @@ void exec_blockif(void) {
+   dest = basicvars.current+1;           /* Point at the 'THEN' offset */
+   basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
+   expression();
+-  if (pop_anynum64() == BASFALSE) dest+=OFFSIZE;        /* Point at offset to 'ELSE' part */
++  if (fast_pop_truth() == BASFALSE) dest+=OFFSIZE;        /* Point at offset to 'ELSE' part */
+   if (basicvars.traces.enabled) {       /* Branch after dealing with debug info */
+     if (basicvars.traces.lines) trace_line(GET_LINENO(find_linestart(GET_DEST(dest))));
+     if (basicvars.traces.branches) trace_branch(dest, GET_DEST(dest));
+@@ -1396,7 +1431,7 @@ void exec_singlif(void) {
+   here = dest = basicvars.current+1;    /* Point at the 'THEN' offset */
+   basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
+   expression();
+-  if (pop_anynum64() == BASFALSE) dest+=OFFSIZE;        /* Cond was false - Point at offset to 'ELSE' part */
++  if (fast_pop_truth() == BASFALSE) dest+=OFFSIZE;        /* Cond was false - Point at offset to 'ELSE' part */
+   dest = GET_DEST(dest);        /* Find code after the 'THEN' or 'ELSE' */
+   if (*dest == BASTOKEN_LINENUM)     /* There is a line number there */
+     dest = GET_ADDRESS(dest, byte *);
+@@ -1755,13 +1790,12 @@ static stack_for *find_for(void)
+   return fp;
+ }
+   
+-void exec_next(void) {
++static SELDOM void exec_next_any(void) {
+   stack_for *fp;
+   lvalue nextvar;
+   boolean contloop = FALSE;
+   int32 intvalue;
+   int64 int64value;
+-  uint8 uint8value;
+   static float64 floatvalue;
+ 
+   DEBUGFUNCMSGIN;
+@@ -1813,12 +1847,12 @@ void exec_next(void) {
+         }
+         break;
+       case VAR_UINT8:           /* Unsigned 8-bit integer value */
+-        uint8value = *fp->forvar.address.uint8addr+fp->fortype.uint8for.uint8step;
+-        *fp->forvar.address.uint8addr = uint8value;
+-        if (fp->fortype.uint8for.uint8step>0)
+-          contloop = uint8value<=fp->fortype.uint8for.uint8limit;
++        intvalue = *fp->forvar.address.uint8addr+fp->fortype.intfor.intstep;
++        *fp->forvar.address.uint8addr = intvalue;
++        if (fp->fortype.intfor.intstep>0)
++          contloop = intvalue<=fp->fortype.intfor.intlimit && intvalue<=255;
+         else {
+-          contloop = uint8value>=fp->fortype.uint8for.uint8limit;
++          contloop = intvalue>=fp->fortype.intfor.intlimit && intvalue>=0;
+         }
+         break;
+       case VAR_FLOAT:           /* Word-aligned floating point value */
+@@ -1874,6 +1908,60 @@ void exec_next(void) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++#ifdef TARGET_TUBE
++/*
++** 'next_float' deals with a 'NEXT' for a loop with a floating point control
++** variable, except that it returns FALSE if it cannot tell the sign of the
++** step from the word that has the sign and exponent, which is the first one
++*/
++static SELDOM boolean next_float(stack_for *fp, byte *p) {
++  float64 *address = fp->forvar.address.floataddr;
++  int32 sign = *(int32 *)&fp->fortype.floatfor.floatstep;
++  float64 value;
++  if (sign == 0) return FALSE;
++  value = *address+fp->fortype.floatfor.floatstep;
++  *address = value;
++  if (sign > 0 ? value<=fp->fortype.floatfor.floatlimit : value>=fp->fortype.floatfor.floatlimit) {
++    if (basicvars.traces.branches) trace_branch(p, fp->foraddr);
++    p = fp->foraddr;
++  } else {
++    basicvars.stacktop.bytesp+=ALIGNSIZE(stack_for);
++  }
++  basicvars.current = p;
++  return TRUE;
++}
++#endif
++
++/*
++** 'exec_next' deals with a 'NEXT' for one loop with an integer or floating
++** point control variable, and leaves anything else to 'exec_next_any'
++*/
++void exec_next(void) {
++#ifdef TARGET_TUBE
++  stack_for *fp = basicvars.stacktop.forsp;
++  byte *p = basicvars.current+1;
++  if (fp->itemtype == STACK_INTFOR && fp->forvar.typeinfo == VAR_INTWORD) {
++    int32 *address = fp->forvar.address.intaddr;
++    if (*p == BASTOKEN_STATICVAR && &basicvars.staticvars[*(p+1)].varentry.varinteger == address) p+=2;
++    if (ateol[*p]) {
++      int32 step = fp->simplefor ? 1 : fp->fortype.intfor.intstep;
++      int32 value = *address+step;
++      *address = value;
++      if (step>0 ? value<=fp->fortype.intfor.intlimit : value>=fp->fortype.intfor.intlimit) {
++        if (basicvars.traces.branches) trace_branch(p, fp->foraddr);
++        p = fp->foraddr;
++      } else {
++        basicvars.stacktop.bytesp+=ALIGNSIZE(stack_for);
++      }
++      basicvars.current = p;
++      return;
++    }
++  }
++  if (fp->itemtype == STACK_FLOATFOR && fp->forvar.typeinfo == VAR_FLOAT && ateol[*p] && next_float(fp, p)) return;
++#endif
++  exec_next_any();
++}
++
+ /*
+ ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
+ */
+@@ -2259,11 +2347,13 @@ void exec_proc(void) {
+ 
+   DEBUGFUNCMSGIN;
+   vp = GET_ADDRESS(basicvars.current, variable *);
++#ifndef TARGET_TUBE     /* Checked when the procedure was found */
+   if (strlen(vp->varname) > (MAXNAMELEN-1)) {
+     DEBUGFUNCMSGOUT;
+     error(ERR_BADVARPROCNAME);
+     return;
+   }
++#endif
+   dp = vp->varentry.varfnproc;
+   basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
+ 
+@@ -2715,21 +2805,34 @@ void exec_restore(void) {
+ ** 'exec_return' handles returns from GOSUB-type subroutines
+ */
+ void exec_return(void) {
++#ifdef TARGET_TUBE
++  stack_gosub *block;
++#else
+   gosubinfo returnblock;
++#endif
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip RETURN token */
+-  check_ateol();
++  fast_check_ateol();
+   if (basicvars.gosubstack == NIL) {
+     DEBUGFUNCMSGOUT;
+     error(ERR_RETURN);
+     return;
+   }
+   if (GET_TOPITEM != STACK_GOSUB) empty_stack(STACK_GOSUB);     /* Throw away unwanted entries on Basic stack */
++#ifdef TARGET_TUBE
++  block = basicvars.stacktop.gosubsp;   /* As pop_gosub, but does not copy the block */
++  if (block->itemtype != STACK_GOSUB) error(ERR_RETURN);
++  basicvars.gosubstack = block->gosublock.lastcall;
++  basicvars.stacktop.bytesp+=ALIGNSIZE(stack_gosub);
++#define returnblock block->gosublock
++#else
+   returnblock = pop_gosub();
++#endif
+   if (basicvars.traces.branches) trace_branch(basicvars.current, returnblock.retaddr);
+   basicvars.current = returnblock.retaddr;
+   DEBUGFUNCMSGOUT;
++#undef returnblock
+ }
+ 
+ /*
+@@ -3259,7 +3362,7 @@ void exec_until(void) {
+   here = basicvars.current;     /* Note position of UNTIL for trace purposes */
+   basicvars.current++;
+   expression();
+-  result = pop_anynum64();
++  result = fast_pop_truth();
+   if (result == BASFALSE) {     /* Condition still false - Continue with loop */
+     if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
+     basicvars.current = rp->repeataddr;
+@@ -3361,7 +3464,7 @@ void exec_while(void) {
+   basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
+   expr = basicvars.current;
+   expression();
+-  result = pop_anynum64();
++  result = fast_pop_truth();
+   if (result != BASFALSE) {     /* If result is not false, enter the loop */
+     if (*basicvars.current == ':') basicvars.current++; /* Loop body found on same line as WHILE statement */
+     if (*basicvars.current == asc_NUL) {        /* Loop body starts on next line */
 diff --git a/src/miscprocs.c b/src/miscprocs.c
 index 731feba..c5b216a 100644
 --- a/src/miscprocs.c
@@ -819,8 +1754,67 @@ index 0ea2242..1733dc1 100644
          /* Modes 54..63 are undefined. User modes are 64-127, mostly undefined. */
  #define USERMODE 127      /* Pretend mode used before specific mode given */
  #define COL256MASK 0x3F   /* Mask to extract colour number in 256 colour modes */
+diff --git a/src/stack.c b/src/stack.c
+index 121ec16..da43588 100644
+--- a/src/stack.c
++++ b/src/stack.c
+@@ -361,21 +361,24 @@ void push_arraytemp(basicarray *descriptor, int32 type) {
+ ** 'push_proc' pushes the return address and so forth for a procedure call
+ */
+ fnprocinfo *push_proc(char *name, int32 count) {
++  stack_proc *p;
++
+   basicvars.stacktop.bytesp-=ALIGNSIZE(stack_proc);
+   if (basicvars.stacktop.bytesp<basicvars.stacklimit.bytesp) {
+     error(ERR_STACKFULL);
+     return(NULL);
+   }
+-  basicvars.stacktop.procsp->itemtype = STACK_PROC;
+-  basicvars.stacktop.procsp->fnprocblock.lastcall = basicvars.procstack;
+-  basicvars.stacktop.procsp->fnprocblock.retaddr = basicvars.current;
+-  basicvars.stacktop.procsp->fnprocblock.parmcount = count;
+-  basicvars.stacktop.procsp->fnprocblock.fnprocname = name;
+-  basicvars.procstack = &basicvars.stacktop.procsp->fnprocblock;
++  p = basicvars.stacktop.procsp;
++  p->itemtype = STACK_PROC;
++  p->fnprocblock.lastcall = basicvars.procstack;
++  p->fnprocblock.retaddr = basicvars.current;
++  p->fnprocblock.parmcount = count;
++  p->fnprocblock.fnprocname = name;
++  basicvars.procstack = &p->fnprocblock;
+ #ifdef DEBUG
+   if (basicvars.debug_flags.stack) fprintf(stderr, "Saving PROC return block at %p\n", basicvars.stacktop.procsp);
+ #endif
+-  return(&basicvars.stacktop.procsp->fnprocblock);
++  return(&p->fnprocblock);
+ }
+ 
+ /*
+@@ -405,15 +408,18 @@ void push_fn(char *name, int32 count) {
+ ** 'push_gosub' pushes a 'GOSUB' return block on to the Basic stack
+ */
+ void push_gosub(void) {
++  stack_gosub *p;
++
+   basicvars.stacktop.bytesp-=ALIGNSIZE(stack_gosub);
+   if (basicvars.stacktop.bytesp<basicvars.stacklimit.bytesp) {
+     error(ERR_STACKFULL);
+     return;
+   }
+-  basicvars.stacktop.gosubsp->itemtype = STACK_GOSUB;
+-  basicvars.stacktop.gosubsp->gosublock.lastcall = basicvars.gosubstack;
+-  basicvars.stacktop.gosubsp->gosublock.retaddr = basicvars.current;
+-  basicvars.gosubstack = &basicvars.stacktop.gosubsp->gosublock;
++  p = basicvars.stacktop.gosubsp;
++  p->itemtype = STACK_GOSUB;
++  p->gosublock.lastcall = basicvars.gosubstack;
++  p->gosublock.retaddr = basicvars.current;
++  basicvars.gosubstack = &p->gosublock;
+ #ifdef DEBUG
+   if (basicvars.debug_flags.stack) fprintf(stderr, "Saving GOSUB return block at %p\n", basicvars.stacktop.gosubsp);
+ #endif
 diff --git a/src/statement.c b/src/statement.c
-index b1222f2..fbe7ae6 100644
+index b1222f2..186c980 100644
 --- a/src/statement.c
 +++ b/src/statement.c
 @@ -471,6 +471,7 @@ static void exec_statements(byte *lp) {
@@ -831,6 +1825,16 @@ index b1222f2..fbe7ae6 100644
      if (basicvars.escape) {
        DEBUGFUNCMSGOUT;
        error(ERR_ESCAPE);
+@@ -478,6 +479,9 @@ static void exec_statements(byte *lp) {
+     }
+ #ifdef DEBUG
+     if (basicvars.debug_flags.tokens) fprintf(stderr, "Dispatching statement with token &%X at &%llX\n", *basicvars.current, (uint64)(size_t)basicvars.current);
++#endif
++#ifdef TARGET_TUBE
++    if (*basicvars.current == ':') basicvars.current++; /* Saves dispatching it */
+ #endif
+     (*statements[*basicvars.current])();        /* Dispatch a statement */
+   } while (TRUE);
 diff --git a/src/target.h b/src/target.h
 index 8aae47a..32f46cf 100644
 --- a/src/target.h

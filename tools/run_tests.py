@@ -11,6 +11,7 @@ needs the Python package beebium, of the same version as the emulator ("make set
 """
 
 import concurrent.futures
+import hashlib
 import os
 import re
 import shutil
@@ -191,6 +192,24 @@ def run_program(beeb, name):
 def test_files(beeb):
 	"""files.bas: reading, writing, *SAVE, *LOAD and errors from the filing system."""
 	expect_in("error", run_program(beeb, "FILES"), "214 Cannot find file 'NOTHERE'")
+
+
+def test_numbers(beeb):
+	"""numbers.bas: numbers of every size give what they gave before Brandy was made faster."""
+	run_program(beeb, "NUMBERS")
+	with open(os.path.join(OUTPUT, "numbers.dat"), "rb") as file:
+		files = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
+	output = next(item.data for item in files if item.key() == b"NUMOUT").decode("ascii")
+	with open(os.path.join(OUTPUT, "numbers.out"), "w", encoding="ascii") as file:
+		file.write(output)
+	results = {}
+	for line in output.splitlines():
+		name, result = line.split(" ", 1)
+		results.setdefault(name, []).append(result)
+	summary = "".join(
+		f"{name} {len(values)} {hashlib.md5(' '.join(values).encode()).hexdigest()}\n" for name, values in results.items()
+	)
+	expect("results of each kind, how many, and their MD5; all are in numbers.out", summary, read("numbers.txt"))
 
 
 def test_machine(beeb):

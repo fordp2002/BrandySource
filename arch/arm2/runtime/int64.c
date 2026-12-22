@@ -294,11 +294,11 @@ double __floatdidf(int64 a)
 	double_words result;
 	uint32 sign = 0;
 	int shift;
-	if (a == 0)
-	{
-		return 0.0;
-	}
 	x.value = a;
+	if (x.part.high == (uint32)((int)x.part.low >> 31))
+	{
+		return (int)x.part.low;		/* It fits in a word, which is much quicker */
+	}
 	if (a < 0)
 	{
 		sign = 0x80000000;
@@ -355,6 +355,10 @@ int64 __fixdfdi(double a)
 	two_words x;
 	int negative;
 	d.value = a;
+	if ((d.part.high & 0x7FF00000) < (uint32)(1023 + 31) << 20)
+	{
+		return (int)a;
+	}
 	negative = d.part.high >> 31;
 	d.part.high &= 0x7FFFFFFF;
 	x.value = __fixunsdfdi(d.value);

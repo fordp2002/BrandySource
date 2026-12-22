@@ -490,6 +490,7 @@ LSYM(Lml_x):
 
 	@ Well, no way to make it shorter without the umull instruction.
 	@ We must perform that 53 x 53 bit multiplication by hand.
+	@ An ARM2 is quicker if the last operand is small, as r9 and sl are.
 	stmfd	sp!, {r7, r8, r9, sl, fp}
 	mov	r7, xl, lsr #16
 	mov	r8, yl, lsr #16
@@ -517,14 +518,14 @@ LSYM(Lml_x):
 	mul	fp, xh, r8
 	adds	lr, lr, fp, lsl #16
 	adc	r5, r5, fp, lsr #16
-	mul	fp, r9, yl
+	mul	fp, yl, r9
 	adds	lr, lr, fp, lsl #16
 	adc	r5, r5, fp, lsr #16
 	mul	fp, xh, sl
 	mul	r6, r9, sl
 	adds	r5, r5, fp, lsl #16
 	adc	r6, r6, fp, lsr #16
-	mul	fp, r9, yh
+	mul	fp, yh, r9
 	adds	r5, r5, fp, lsl #16
 	adc	r6, r6, fp, lsr #16
 	mul	fp, xl, yh
@@ -534,7 +535,7 @@ LSYM(Lml_x):
 	mul	fp, xh, yl
 	adc	r6, r6, #0
 	adds	lr, lr, fp
-	mul	fp, r9, r8
+	mul	fp, r8, r9
 	adcs	r5, r5, fp
 	mul	fp, r7, r8
 	adc	r6, r6, #0

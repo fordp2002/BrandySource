@@ -6,6 +6,7 @@
 # The Makefile includes the file of this name from the directory in arch for the chosen CPU. It gives:
 #
 #   CC, ARCH                  the compiler, and its options for this CPU
+#   FAST_FLAGS                more options for the parts of Brandy that run most of the time, if any help
 #   compile                   compiles $< into $@ with the options $(1)
 #   link_rom, link_program    link $^ into $@. A program is made to run at the address $(1), and has
 #                             a map, $@.map
@@ -21,6 +22,7 @@ CC := $(TOOLS)/gcc
 LINK := $(TOOLS)/drlink
 
 ARCH := -mcpu=arm2 -mapcs-26 -msoft-float -mno-apcs-stack-check
+FAST_FLAGS := -O2
 ROM_SIZE := 16384
 API_BASE := 0x100000
 

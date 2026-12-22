@@ -504,13 +504,9 @@ int _kernel_osfind(int mode, const char *name)
 }
 
 /* The ROM keeps the host's Escape flag up to date, so this costs little. */
-void tube_poll_escape(void)
-{
-	if (*mos->escape_flag != 0)
-	{
-		basicvars.escape = TRUE;
-	}
-}
+/* Brandy looks at this before every statement, so it does not call a function to do it */
+static unsigned char no_escape;
+volatile unsigned char *tube_escape_flag = &no_escape;
 
 void tube_acknowledge_escape(void)
 {
@@ -561,5 +557,6 @@ static void handle_exception(const mos_error *exception)
 
 void tube_catch_exceptions(void)
 {
+	tube_escape_flag = mos->escape_flag;
 	mos->on_exception(handle_exception);
 }
