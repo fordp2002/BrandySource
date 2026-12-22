@@ -457,6 +457,37 @@ static void test_debugger()
 	check("write to the ROM refused", refused, true);
 }
 
+/* Calls by TRAP #12, as what an exception puts on the stack is not the same on every CPU. This writes a string
+   after the instruction, of even or odd length, and a character that is in the call's number, and makes
+   a call that does not exist. */
+static void test_trap(Machine &machine, const char *cpu)
+{
+	Board &board = machine.tube.board();
+	poke_words(board, 0x8000, {
+		0x207C, 0x0000, 0x0001,		/* MOVE.L #1,A0 */
+		0x4E4C, 0x4100,				/* TRAP #12, "A" */
+		0x4E4C, 0x4243, 0x0000,		/* TRAP #12, "BC" */
+		0x207C, 0x0000, 0x0999,		/* MOVE.L #&999,A0 */
+		0x4E4C, 0x59C7, 0x55C6,		/* TRAP #12: SVS D7: SCS D6 */
+		0x207C, 0x0000, 0x0144,		/* MOVE.L #&144,A0 */
+		0x4E4C, 0x59C5,				/* TRAP #12: SVS D5 */
+		0x207C, 0x0000, 0x0100,		/* MOVE.L #&100,A0 */
+		0x4E4C, 0x60FE});			/* TRAP #12: BRA to itself */
+	const uint32_t stack = board.getA(7);
+	board.move_pc(0x8000);
+	check("text by TRAP", machine.text() == "ABCD", true);
+	machine.advance(1000, 8);
+	check("error's flag", board.getD(7) & 0xFF, 0xFF);
+	check("no carry", board.getD(6) & 0xFF, 0);
+	check("no error", board.getD(5) & 0xFF, 0);
+	check("error's number", peek_long(board, board.getD(0)) >> 16, 0x1E6);
+	check("stack after TRAP", board.getA(7), stack);
+	if (failures)
+	{
+		std::printf("in TRAP on %s\n", cpu);
+	}
+}
+
 /* The CoPro ROM says at the start which CPU and how much memory it has found */
 static void test_copro_rom(const std::vector<uint8_t> &rom)
 {
@@ -498,6 +529,7 @@ static void test_copro_rom(const std::vector<uint8_t> &rom)
 			{
 				std::printf("%s %d MB says %s\n", cpu.name, size.megabytes, text.c_str());
 			}
+			test_trap(machine, cpu.name);
 		}
 	}
 }

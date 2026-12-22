@@ -13,6 +13,8 @@
 #   RUNTIME_OBJS              the arithmetic that the CPU does not have
 #   DIV0_OBJ                  what division by 0 does in a program that does not say
 #   API_BASE                  where the test of the ROM's calls is loaded, away from other programs
+#   ROM_EXTRA_OBJS            parts of the ROM that only this CPU has, if any
+#   EXTRA_TESTS               test programs that only this CPU has, if any
 
 TOOLS ?= $(WORKING)/gcc-apcs26/install/bin
 CC := $(TOOLS)/gcc

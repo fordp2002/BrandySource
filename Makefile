@@ -50,7 +50,7 @@ endif
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
-ROM_OBJS := $(B)/arch/start.o $(B)/rom/tube.o $(B)/rom/main.o $(B)/arch/machine.o
+ROM_OBJS := $(B)/arch/start.o $(B)/rom/tube.o $(B)/rom/main.o $(B)/arch/machine.o $(ROM_EXTRA_OBJS)
 
 LIBC_OBJS := $(B)/arch/setjmp.o $(addprefix $(B)/libc/, crt.o format.o math.o stdio.o stdlib.o string.o)
 FDLIBM_OBJS := $(patsubst third_party/fdlibm/%.c, $(B)/fdlibm/%.o, $(wildcard third_party/fdlibm/*.c))
@@ -127,7 +127,7 @@ $(SHARED)/master.made: tools/make_master.py
 	$(PYTHON) tools/make_master.py $(SHARED)/master.beebium-machine
 	touch $@
 
-test: all master $(B)/tests/arith $(B)/tests/api
+test: all master $(B)/tests/arith $(B)/tests/api $(EXTRA_TESTS)
 	$(PYTHON) tools/run_tests.py $(TESTS)
 
 test-68000: plugin-68000

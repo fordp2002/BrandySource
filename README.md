@@ -18,7 +18,7 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make setup     once: Beebium's ARM with multiply, a 68000, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh
-	make test CPU=m68k   the 68000's ROM and arithmetic; it has no Brandy yet
+	make test CPU=m68k   the 68000's ROM, TRAP calls and arithmetic; it has no Brandy yet
 	make compare   Brandy against Acorn's BASIC IV and ARM BASIC
 	make run       a Master 128 to use: type *BRANDY
 

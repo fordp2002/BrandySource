@@ -62,6 +62,7 @@ restart:
 	bne	4b
 	move.l	#irq_entry, 26 * 4
 	move.l	#ignore, 24 * 4		| An interrupt that went away
+	move.l	#trap_12, 44 * 4
 	moveq	#1, %d0			| Until a transfer says otherwise
 	bsr	set_handler
 	sub.l	%a6, %a6		| No caller's stack frame
@@ -116,6 +117,21 @@ irq_entry:
 	moveq	#1, %d0
 	move.w	#INTERRUPTS_ON, %sr
 	jmp	(%a0)
+
+| TRAP #12: trap.c does the work, with the caller's registers and the address to go back to, and returns
+| the C and V flags
+trap_12:
+	movem.l	%d0-%d7/%a0-%a6, -(%sp)
+	move.l	%sp, %a1
+	pea	62(%a1)			| Above them are the status register and that address
+	move.l	%a0, -(%sp)
+	move.l	%a1, -(%sp)
+	jsr	trap
+	lea	12(%sp), %sp
+	and.w	#0xFFFC, 60(%sp)
+	or.w	%d0, 60(%sp)
+	movem.l	(%sp)+, %d0-%d7/%a0-%a6
+	rte
 
 | int save_context(void) - returns 0, and then 1 if an error ends the call
 save_context:

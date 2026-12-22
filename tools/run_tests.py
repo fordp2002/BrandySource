@@ -48,6 +48,8 @@ def make_disc(path):
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
 		f"{CPU_BUILD}/tests/api,API,100000,100000",
 	]
+	if os.path.exists(f"{CPU_BUILD}/tests/trap"):
+		files.append(f"{CPU_BUILD}/tests/trap,TRAP,8000,8000")
 	for name in sorted(os.listdir(TESTS)):
 		stem, extension = os.path.splitext(name)
 		if extension == ".bas":
@@ -125,6 +127,15 @@ def test_floppy_api(beeb):
 	"""api.c on a floppy disc, from which each byte comes with an interrupt."""
 	beeb.type("DIR :4")
 	test_api(beeb)
+
+
+def test_trap(beeb):
+	"""trap.s: the calls by TRAP #12, on the 68000 only. It runs itself again at the end."""
+	beeb.type("TRAP")
+	text = beeb.wait_for(lambda text: "AGAIN" in text and text.endswith("*"))
+	expect_in("trap", text, "ABCDEFGHI\n")
+	expect_in("trap", text, "BAD 0")
+	expect("after it", "ENDED" in text, False)
 
 
 def test_maths(beeb):
@@ -407,6 +418,8 @@ def run(name):
 
 def main(names):
 	every = [name[5:] for name in globals() if name.startswith("test_")]
+	if CPU != "m68k":
+		every.remove("trap")
 	unknown = set(names) - set(every)
 	if unknown:
 		raise SystemExit(f"No such test: {', '.join(sorted(unknown))}. There are: {', '.join(every)}")

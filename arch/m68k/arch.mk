@@ -18,9 +18,13 @@ API_BASE := 0x100000
 RUNTIME_OBJS := $(shell $(CC) $(ARCH) -print-libgcc-file-name)
 DIV0_OBJ :=
 
+# The calls by TRAP #12, and their test, which is all in machine code
+ROM_EXTRA_OBJS := $(B)/arch/trap.o
+EXTRA_TESTS := $(B)/tests/trap
+
 # There is no Brandy for this CPU yet
 BRANDY_READY := no
-TESTS ?= api model_b_api floppy_api arith
+TESTS ?= api model_b_api floppy_api arith trap
 
 define compile
 $(CC) $(FLAGS) -std=gnu99 -ffunction-sections -fdata-sections $(1) -MT $@ -MF $(@:.o=.d) -c $< -o $@
@@ -37,4 +41,11 @@ $(OBJCOPY) -O binary $@.elf $@
 endef
 
 $(B)/rom/linked: arch/m68k/rom.ld
-$(B)/tests/arith $(B)/tests/api: arch/m68k/program.ld
+$(B)/tests/arith $(B)/tests/api $(B)/tests/trap: arch/m68k/program.ld
+
+$(B)/tests/trap: $(B)/tests/trap.o
+	$(call link_program,0x8000)
+
+$(B)/tests/%.o: tests/%.s
+	@mkdir -p $(@D)
+	$(CC) $(ARCH) -c $< -o $@

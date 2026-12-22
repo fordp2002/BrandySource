@@ -219,6 +219,38 @@ New interfaces should use `<stdint.h>` types.
 
 A program must not read the status register, and must touch no odd address with more than a byte, so that it runs on the whole family.
 
+**Calls by `TRAP #12`.** Machine code can also call the operating system with `TRAP #12`, without the table. This is an addition for the 68000 family: C programs should use the table. The numbers and registers are those of Acorn's SWIs, as [published for 68000 second processors](https://beebwiki.mdfs.net/68000_Second_Processor):
+
+- A0 is the number, and D0 to D7 are R0 to R7.
+- A call that works returns with V clear. C is clear unless the table below says otherwise.
+- **A call that fails returns with V set** and D0 pointing to the error: a 16-bit number, then the text ended by 0. It stays valid until the next failing call. The X bit, `&20000` in the number, makes no difference: the ROM has no error handler to call instead.
+- Every register that is not a result keeps its value, A0 too.
+
+| Number | Call | Given | Results |
+| --- | --- | --- | --- |
+| `&00` | `OS_WriteC` | D0 character | |
+| `&01` | `OS_WriteS` | A string after the instruction, ended by 0 | Goes on at the next even address after it |
+| `&02` | `OS_Write0` | D0 string ended by 0 | D0 the address after the 0 |
+| `&03` | `OS_NewLine` | | |
+| `&04` | `OS_ReadC` | | D0 character; C set for Escape |
+| `&05` | `OS_CLI` | D0 command | As `oscli`: does not return if it runs a program |
+| `&06` | `OS_Byte` | D0, D1, D2 as A, X, Y | D1, D2 and C as `osbyte` gives them |
+| `&07` | `OS_Word` | D0 number, D1 block | The block. The lengths are those in the MOS API, section 3. Number 0 is an error |
+| `&08` | `OS_File` | D0 action, D1 name, D2 to D5 the control block | D0, D2 to D5 |
+| `&09` | `OS_Args` | D0 action, D1 handle, D2 value | D2, and D0 if the handle is 0 |
+| `&0A` | `OS_BGet` | D1 handle | D0 byte; C set at the end of the file |
+| `&0B` | `OS_BPut` | D0 byte, D1 handle | |
+| `&0C` | `OS_GBPB` | D0 action, D1 handle, D2 address, D3 count, D4 pointer | D2 to D4; C set if not all was transferred |
+| `&0D` | `OS_Find` | D0 mode, D1 name, or handle if the mode is 0 | D0 handle, unless the mode is 0 |
+| `&0E` | `OS_ReadLine` | D0 buffer, D1 longest line, D2 and D3 lowest and highest character | D1 length; C set for Escape |
+| `&10` | `OS_GetEnv` | | D0 command line, D1 `memory_limit` |
+| `&11` | `OS_Exit` | | Does not return |
+| `&2C` | `OS_ReadEscapeState` | | C set if there is an Escape to acknowledge |
+| `&6E` | `OS_SynchroniseCodeAreas` | D0 = 1, D1 and D2 the first and last words of new code; or D0 = 0 for anywhere | As `new_code` |
+| `&100` to `&1FF` | `OS_WriteI` | The character is the number's low byte | |
+
+Any other number gives error `&1E6`, `No such SWI`. Names and commands end with `&0D` or 0. The command line ends with `&0D`, not 0 as on the Archimedes, and `OS_GetEnv` does not give the time the program started.
+
 ## 10. Checks
 
 | Check | Test |
@@ -229,6 +261,7 @@ A program must not read the status register, and must touch no odd address with 
 | The table's version, size and values | `api` |
 | New machine code, and exceptions | `api` |
 | Programs for something else, for another CPU, or needing a newer ROM are refused | `api` |
+| `TRAP #12` on the 68000: each call, its flags, and registers kept | `trap` |
 | `CALL` and `USR` to machine code: registers, each type of variable, changing them, and errors | `call` |
 | A full 64 variables, and code that uses all of the 16 KB of stack | None |
 
@@ -236,7 +269,7 @@ A program must not read the status register, and must touch no odd address with 
 
 The project plan had the ROM load ELF files and choose where they go. The owner decided on 22 December 2026 to keep to the filing system's addresses, so ELF loading and relocation have gone. `CALL` now follows the Archimedes in place of the plan's own form. The three fields of version 2 are in the ROM, with `memory_start` now meaning the lowest address for programs.
 
-Version 3 of the table came with the 68000: `cpu`, `features`, `new_code` and `on_exception`.
+Version 3 of the table came with the 68000: `cpu`, `features`, `new_code` and `on_exception`. So did `TRAP #12`, so a program that uses it must ask for version 3.
 
 ## 12. Sources
 

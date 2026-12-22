@@ -20,7 +20,7 @@ static void api_on_exception(void (*handler)(const mos_error *error));
 
 static void (*exception_handler)(const mos_error *error);	/* The program's */
 
-static mos_api api =
+mos_api api =
 {
 	MOS_API_VERSION,
 	sizeof(mos_api),

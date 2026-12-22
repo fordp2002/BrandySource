@@ -37,6 +37,8 @@ const mos_error *tube_osbput(int handle, int byte);
 const mos_error *tube_osgbpb(int a, mos_gbpb *block, int *eof);
 const mos_error *tube_osfind(int mode, const char *name, int *handle);
 
+extern mos_api api;	/* In main.c */
+
 /* In start.s */
 int save_context(void);
 void restart(void);
