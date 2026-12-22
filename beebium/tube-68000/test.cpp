@@ -1,0 +1,478 @@
+/*
+ * test.cpp - tests the 68000 plug-in without Beebium, but with its Tube chip
+ *
+ * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
+ * Licence: GPL-3.0
+ *
+ *   test ROM
+ *
+ * ROM is test_rom.s, assembled.
+ */
+
+#include "Debug.hpp"
+
+#include <cstdio>
+#include <deque>
+#include <fstream>
+#include <iterator>
+#include <random>
+#include <stdexcept>
+
+static int failures = 0;
+static std::vector<uint8_t> test_rom;
+
+static void check(const char *what, uint64_t got, uint64_t wanted)
+{
+	if (got != wanted)
+	{
+		std::printf("FAILED %s: &%llX, not &%llX\n", what, (unsigned long long)got, (unsigned long long)wanted);
+		failures++;
+	}
+}
+
+/* Keeps a record of what is done to it */
+class RecordingTube : public TubePort
+{
+public:
+	uint8_t read(int reg) override
+	{
+		record += "R" + std::to_string(reg) + " ";
+		return uint8_t(0x90 + reg);
+	}
+
+	void write(int reg, uint8_t value) override
+	{
+		record += "W" + std::to_string(reg) + "=" + std::to_string(value) + " ";
+	}
+
+	uint8_t peek(int reg) const override
+	{
+		return uint8_t(0x90 + reg);
+	}
+
+	bool irq() const override
+	{
+		return irq_line;
+	}
+
+	bool nmi() const override
+	{
+		return nmi_line;
+	}
+
+	std::string record;
+	bool irq_line = false;
+	bool nmi_line = false;
+};
+
+static uint32_t peek_long(const Board &board, uint32_t address)
+{
+	return uint32_t(board.peek(address) << 24 | board.peek(address + 1) << 16 | board.peek(address + 2) << 8
+		| board.peek(address + 3));
+}
+
+static void poke_words(Board &board, uint32_t address, const std::vector<uint16_t> &words)
+{
+	for (uint16_t word : words)
+	{
+		board.poke(address++, uint8_t(word >> 8));
+		board.poke(address++, uint8_t(word));
+	}
+}
+
+static void test_map(int megabytes, uint32_t tube_base, uint32_t ram_end)
+{
+	RecordingTube tube;
+	Settings settings;
+	settings.ram = megabytes;
+	Board board(settings, tube);
+	board.set_rom(test_rom);
+
+	/* From a reset the ROM is at 0, over the RAM. The CPU's first instruction is at the ROM's own address. */
+	check("ROM at 0", board.peek(2), test_rom[2]);
+	check("write to the ROM at 0", board.poke(0, 1), false);
+	board.restart();
+	check("stack pointer", board.getA(7), 0x8000);
+	check("start", board.getPC0(), 0xFFFF0008);
+	check("ROM no longer at 0", board.peek(2), 0);
+	check("time of a reset", board.time(), 40);
+
+	check("ROM", peek_long(board, 0xFFFF0004), 0xFFFF0008);
+	check("ROM, where it is decoded", peek_long(board, tube_base + 0x10004), 0xFFFF0008);
+	check("ROM repeats", board.peek(0xFFFF0000 + test_rom.size() + 7), 8);
+	check("Tube", board.peek(0xFFFE0003), 0x93);
+	check("Tube repeats", board.peek(tube_base + 0xFFFE), 0x96);
+	check("RAM", board.poke(0x8000, 0x12), true);
+	board.poke(ram_end - 1, 0x34);
+	check("last byte", board.peek(ram_end - 1), 0x34);
+	check("1 MB repeats", board.peek(0x108000), megabytes == 1 ? 0x12 : 0);
+	check("ROM cannot be written", board.poke(0xFFFF0000, 0), false);
+
+	/* What the CPU does: MOVE.W &FFFE0002,D0: MOVE.W D0,&FFFE0004: MOVE.L &FFFE0000,D1: MOVE.B &FFFE0003,D2:
+	   CLR.B &FFFE0007: MOVE.L D1,&9001 (an address error) */
+	poke_words(board, 0x8000, {0x3039, 0xFFFE, 0x0002, 0x33C0, 0xFFFE, 0x0004, 0x2239, 0xFFFE, 0x0000, 0x1439,
+		0xFFFE, 0x0003, 0x4239, 0xFFFE, 0x0007, 0x23C1, 0x0000, 0x9001});
+	poke_words(board, 0x0C, {0x0000, 0xA000});
+	board.move_pc(0x8000);
+	for (int n = 0; n < 6; n++)
+	{
+		board.step(INT64_MAX);
+	}
+	check("Tube accesses", tube.record == "R2 W4=146 R0 R2 R3 R7 W7=0 ", true);
+	check("D0", board.getD(0) & 0xFFFF, 0x9292);
+	check("D1", board.getD(1), 0x90909292);
+	check("D2", board.getD(2) & 0xFF, 0x93);
+	check("address error", board.getPC0(), 0xA000);
+
+	/* Interrupt levels */
+	const struct
+	{
+		bool irq;
+		bool nmi;
+		uint32_t vector;
+	} lines[] = {{true, false, 0x68}, {false, true, 0x74}, {true, true, 0x7C}};
+	for (const auto &line : lines)
+	{
+		tube.irq_line = false;
+		tube.nmi_line = false;
+		board.sample_interrupts();
+		poke_words(board, line.vector, {0x0000, 0xB000});
+		poke_words(board, 0x8000, {0x4E71, 0x4E71, 0x4E71, 0x4E71, 0x4E71});
+		board.setSR(0x2000);
+		board.setA(7, 0x7000);
+		board.move_pc(0x8000);
+		board.step(INT64_MAX);
+		tube.irq_line = line.irq;
+		tube.nmi_line = line.nmi;
+		board.sample_interrupts();
+		for (int n = 0; n < 3 && board.getPC0() != 0xB000; n++)
+		{
+			board.step(INT64_MAX);
+		}
+		check("interrupt", board.getPC0(), 0xB000);
+		check("its level", (board.getSR() >> 8) & 7, line.irq ? (line.nmi ? 7 : 2) : 5);
+		poke_words(board, line.vector, {0, 0});
+	}
+}
+
+/* A 68000 with the test ROM, and a made-up BBC */
+class Machine
+{
+public:
+	explicit Machine(const Settings &settings)
+		: tube(settings, ula),
+		debug(tube)
+	{
+		tube.board().set_rom(test_rom);
+		tube.reset();
+		tube.run_until(0);
+	}
+
+	/* Beebium calls at least once in 8 cycles, and before each use of the Tube */
+	void advance(uint64_t cycles, uint64_t at_once)
+	{
+		const uint64_t end = now + cycles;
+		while (now < end)
+		{
+			now = end - now < at_once ? end : now + at_once;
+			tube.run_until(now);
+		}
+	}
+
+	std::string text()
+	{
+		std::string line;
+		for (int n = 0; n < 10000; n++)
+		{
+			advance(8, 8);
+			if (ula.host_read(0) & 0x80)
+			{
+				const char c = char(ula.host_read(1));
+				if (c == '\0')
+				{
+					return line;
+				}
+				line += c;
+			}
+		}
+		return line + " (no end)";
+	}
+
+	beebium::TubeUla ula;
+	Tube tube;
+	Debug debug;
+	uint64_t now = 0;
+};
+
+struct Result
+{
+	std::vector<uint8_t> seen;		/* What the BBC read */
+	std::vector<uint8_t> ram;
+	int64_t time;
+	std::vector<uint8_t> nmi_sent;
+	std::vector<uint8_t> irq_sent;	/* In pairs */
+	std::vector<uint8_t> echo_sent;
+	std::vector<uint8_t> echoed;
+};
+
+/* The BBC does things at random times, all at once: bytes through register 2, some interrupts, and an
+   NMI every nmi_cycles of its own. A floppy disc's are 48 apart, which is 24 microseconds. */
+static Result run_busy(const Settings &settings, uint64_t at_once, int nmi_cycles)
+{
+	Machine machine(settings);
+	Result result;
+	beebium::TubeUla &ula = machine.ula;
+	check("text", machine.text() == "\n\r68000 plug-in test\n\n\r", true);
+	ula.host_write(0, 0x8E);	/* Interrupts from 1 and 4, and NMIs */
+	ula.host_write(3, 0x55);
+	machine.advance(200, at_once);
+	std::mt19937 random(1);
+	uint64_t next_nmi = machine.now + 100;
+	uint64_t next_other = machine.now;
+	bool waiting = false;
+	while (result.nmi_sent.size() < 4000)
+	{
+		const uint64_t next = std::min(next_nmi, next_other);
+		machine.advance(next - machine.now, at_once);
+		if (machine.now == next_nmi)
+		{
+			const uint8_t value = uint8_t(random());
+			ula.host_write(5, value);
+			result.nmi_sent.push_back(value);
+			next_nmi += uint64_t(nmi_cycles);
+			continue;
+		}
+		next_other += 1 + random() % 60;
+		const uint8_t status = ula.host_read(2);
+		result.seen.push_back(status);
+		if (status & 0x80)
+		{
+			result.echoed.push_back(ula.host_read(3));
+			waiting = false;
+		}
+		else if (!waiting)
+		{
+			const uint8_t value = uint8_t(random());
+			ula.host_write(3, value);
+			result.echo_sent.push_back(uint8_t(value + 1));
+			waiting = true;
+		}
+		const int reg = random() % 2 ? 0 : 6;
+		if (random() % 8 == 0 && (ula.host_read(uint8_t(reg)) & 0x40))
+		{
+			const uint8_t value = uint8_t(random());
+			ula.host_write(uint8_t(reg + 1), value);
+			result.irq_sent.push_back(reg == 0 ? 1 : 4);
+			result.irq_sent.push_back(value);
+		}
+	}
+	machine.advance(2000, at_once);
+	if (ula.host_read(2) & 0x80)
+	{
+		result.echoed.push_back(ula.host_read(3));
+	}
+	result.ram = machine.tube.board().ram();
+	result.time = machine.tube.board().time();
+	return result;
+}
+
+/* Bytes stored by the ROM's interrupts, from a base up to a pointer */
+static std::vector<uint8_t> stored(const Result &result, uint32_t base, uint32_t pointer)
+{
+	const uint8_t *p = &result.ram[pointer];
+	const uint32_t end = uint32_t(p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]);
+	return std::vector<uint8_t>(result.ram.begin() + base, result.ram.begin() + end);
+}
+
+/* Registers 1 and 4 can both be waiting, and then 4 is read first, so compare them separately */
+static std::vector<uint8_t> only(const std::vector<uint8_t> &pairs, uint8_t reg)
+{
+	std::vector<uint8_t> values;
+	for (size_t n = 0; n + 1 < pairs.size(); n += 2)
+	{
+		if (pairs[n] == reg)
+		{
+			values.push_back(pairs[n + 1]);
+		}
+	}
+	return values;
+}
+
+static void test_busy(int clock, int nmi_cycles)
+{
+	Settings settings;
+	settings.clock = clock;
+	settings.ram = 1;
+	const Result result = run_busy(settings, 8, nmi_cycles);
+	check("bytes by NMI", stored(result, 0x10000, 0x900) == result.nmi_sent, true);
+	const std::vector<uint8_t> irqs = stored(result, 0x20000, 0x904);
+	check("register 1 by interrupt", only(irqs, 1) == only(result.irq_sent, 1), true);
+	check("register 4 by interrupt", only(irqs, 4) == only(result.irq_sent, 4), true);
+	check("echoes", result.echoed == result.echo_sent, true);
+	std::printf("%d MHz: %zu NMIs %d us apart, %zu interrupts, %zu echoes\n", clock, result.nmi_sent.size(), nmi_cycles / 2, irqs.size() / 2,
+		result.echoed.size());
+	for (uint64_t at_once : {1, 3})
+	{
+		const Result other = run_busy(settings, at_once, nmi_cycles);
+		check("the same however often it is called", other.seen == result.seen && other.ram == result.ram
+			&& other.echoed == result.echoed, true);
+	}
+}
+
+static void test_reset()
+{
+	Settings settings;
+	Machine machine(settings);
+	machine.text();
+	machine.ula.host_write(0, 0xA0);	/* P: hold the co-processor in reset */
+	const int64_t time = machine.tube.board().time();
+	machine.advance(1000, 8);
+	check("held in reset", machine.tube.board().time() - time < 200, true);
+	machine.ula.host_write(0, 0x20);
+	check("starts again", machine.text() == "\n\r68000 plug-in test\n\n\r", true);
+	machine.tube.reset();
+	machine.now = 0;
+	machine.tube.run_until(0);
+	check("Beebium's reset", machine.text() == "\n\r68000 plug-in test\n\n\r", true);
+	/* The clock keeps to the BBC's: 4 cycles for each of its own */
+	const int64_t before = machine.tube.board().time();
+	machine.advance(100000, 8);
+	const int64_t taken = machine.tube.board().time() - before;
+	check("speed", taken > 399900 && taken < 400100, true);
+}
+
+static size_t register_index(const Debug &debug, const std::string &name)
+{
+	const auto &registers = debug.cpu_descriptor().registers;
+	for (size_t n = 0; n < registers.size(); n++)
+	{
+		if (registers[n].name == name)
+		{
+			return n;
+		}
+	}
+	return registers.size();
+}
+
+static void test_debugger()
+{
+	Settings settings;
+	Machine machine(settings);
+	Debug &debug = machine.debug;
+	Board &board = machine.tube.board();
+	machine.text();
+	machine.advance(100, 8);
+	debug.pause();
+	/* A loop: MOVE.W D0,&9000: ADDQ.L #1,D0: MOVE.B &9001,D1: MOVE.B &FFFE0002,D2: BRA */
+	poke_words(board, 0x8000, {0x33C0, 0x0000, 0x9000, 0x5280, 0x1239, 0x0000, 0x9001, 0x1439, 0xFFFE, 0x0002, 0x60EA});
+	const size_t pc = register_index(debug, "PC");
+	const size_t d0 = register_index(debug, "D0");
+	debug.set_register_value(pc, 0x8000);
+	debug.set_register_value(d0, 0x1234);
+	check("D0 set", debug.register_value(d0), 0x1234);
+	const char *others[] = {"D7", "A0", "A7", "USP", "SSP"};
+	for (const char *name : others)
+	{
+		debug.set_register_value(register_index(debug, name), 0x7000);
+		check(name, debug.register_value(register_index(debug, name)), 0x7000);
+	}
+	debug.set_register_value(register_index(debug, "SR"), 0x2715);
+	check("SR", debug.register_value(register_index(debug, "SR")), 0x2715);
+
+	const uint64_t sequence = debug.sequence();
+	check("time of a step", debug.step_instruction(), 16);
+	check("PC after a step", debug.register_value(pc), 0x8006);
+	check("sequence", debug.sequence() > sequence, true);
+	machine.advance(1000, 8);
+	check("still paused", debug.register_value(pc), 0x8006);
+
+	/* The breakpoint is at an instruction that must often wait for the Tube, and counts once for each */
+	int hits = 0;
+	debug.set_breakpoint_hit_callback([&](const beebium::BreakpointEntry &, uint32_t at)
+	{
+		hits++;
+		check("breakpoint", at, 0x800E);
+		if (hits == 1000)
+		{
+			debug.pause();
+		}
+	});
+	beebium::BreakpointEntry breakpoint{};
+	breakpoint.start = 0x800E;
+	breakpoint.end = 0x800F;
+	debug.set_breakpoint_entries({breakpoint});
+	debug.resume();
+	machine.advance(50000, 1);
+	check("breakpoints", hits, 1000);
+	check("stopped at it", debug.register_value(pc), 0x800E);
+	check("times round the loop", debug.register_value(d0), 0x1234 + 1000);
+	debug.step_over_breakpoints_once();
+	debug.resume();
+	machine.advance(12, 1);
+	check("goes on", hits, 1000);
+	debug.set_breakpoint_entries({});
+	debug.pause();
+
+	std::string record;
+	debug.set_watchpoint_hit_callback([&](const beebium::WatchpointEntry &, uint32_t address, uint8_t value, bool is_write, uint32_t at)
+	{
+		char text[60];
+		std::snprintf(text, sizeof text, "%c%X=%02X@%X ", is_write ? 'W' : 'R', address, value, at);
+		record += text;
+	});
+	beebium::WatchpointEntry watchpoint{};
+	watchpoint.start = 0x9001;
+	watchpoint.end = 0x9002;
+	watchpoint.type = beebium::WATCH_BOTH;
+	debug.set_watchpoint_entries({watchpoint});
+	debug.set_register_value(pc, 0x8000);
+	debug.set_register_value(d0, 0xABCD);
+	for (int n = 0; n < 5; n++)
+	{
+		debug.step_instruction();
+	}
+	check("watchpoints", record == "W9001=CD@8000 R9001=CD@8008 ", true);
+	if (failures)
+	{
+		std::printf("%s\n", record.c_str());
+	}
+	debug.set_watchpoint_entries({});
+
+	const auto regions = debug.get_memory_regions();
+	check("regions", regions.size(), 3);
+	check("Tube's region", regions[1].base_address, 0x3E0000);
+	check("region", debug.peek_region("rom", 0x3F0007), 8);
+	debug.write_region("ram", 0x9000, 0x77);
+	check("write to a region", debug.peek(0x9000), 0x77);
+	bool refused = false;
+	try
+	{
+		debug.write_region("rom", 0x3F0000, 0);
+	}
+	catch (const std::invalid_argument &)
+	{
+		refused = true;
+	}
+	check("write to the ROM refused", refused, true);
+}
+
+int main(int count, char **arguments)
+{
+	if (count != 2)
+	{
+		std::puts("test ROM");
+		return 2;
+	}
+	std::ifstream file(arguments[1], std::ios::binary);
+	test_rom.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	test_map(1, 0x3E0000, 0x100000);
+	test_map(4, 0x3E0000, 0x3E0000);
+	test_map(16, 0xFE0000, 0xFE0000);
+	test_busy(8, 48);		/* A floppy disc's speed. This leaves an 8 MHz CPU little time for the rest. */
+	test_busy(8, 96);
+	test_busy(16, 48);
+	test_reset();
+	test_debugger();
+	std::puts(failures ? "FAILED" : "All passed");
+	return failures != 0;
+}

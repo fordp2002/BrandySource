@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""test_68000.py - tests the 68000 plug-in in Beebium, with its own small ROM
+
+Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
+Licence: GPL-3.0
+
+    test_68000.py ROM LOG
+
+ROM is beebium/tube-68000/test_rom.s, assembled. The plug-in's other test, test.cpp, looks closer at
+the plug-in. This one is of what only Beebium can show: that it loads, is run, and can be debugged.
+"""
+
+import os
+import sys
+import time
+
+from beeb import BEEBIUM, Beeb, free_port
+
+TITLE = "68000 plug-in test"
+
+
+def check(what, got, wanted):
+	if got != wanted:
+		raise SystemExit(f"FAILED {what}: {got!r}, not {wanted!r}")
+
+
+def try_settings(rom, log, ram, clock):
+	beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:ram={ram}:clock={clock}", prompt="BASIC")
+	try:
+		check("title", TITLE in beeb.text(), True)
+		beeb.type("HELLO")
+		beeb.wait_for(lambda text: "IFMMP" in text)
+		beeb.beeb.keyboard.press_break()
+		beeb.wait_for(lambda text: "IFMMP" not in text and TITLE in text)
+		beeb.type("AGAIN")
+		beeb.wait_for(lambda text: "BHBJO" in text)
+
+		with beeb.beeb.coprocessor() as cpu:
+			debugger = cpu.debugger
+			debugger.stop()
+			stub = beeb.beeb._connection.coprocessor_debugger_stub
+			from beebium.client._proto import debugger_pb2
+			registers = {r.name: r.value for r in stub.GetCpuState(debugger_pb2.Empty()).registers}
+			check("PC in the ROM", registers["PC"] >> 16, 0xFFFF)
+			check("A5", registers["A5"], 0xFFFE0000)
+			regions = {r.name: (r.base_address, r.size) for r in
+				stub.GetMemoryRegions(debugger_pb2.GetMemoryRegionsRequest()).regions}
+			top = 0xF80000 if ram == 16 else 0x380000
+			check("regions", regions, {"ram": (0, ram << 20), "tube": (top + 0x60000, 8), "rom": (top + 0x70000, 0x4000)})
+			language = stub.PeekMemory(debugger_pb2.PeekMemoryRequest(address=0x8000, length=0x4000)).data
+			with open(os.path.join(BEEBIUM, "../share/beebium/roms/bbc-basic_2.rom"), "rb") as file:
+				check("BASIC as the BBC sent it", language, file.read())
+			before = debugger.cycle_count
+			step = debugger.step(10)
+			check("steps", step.instructions_executed, 10)
+			check("time goes on", debugger.cycle_count > before, True)
+
+			# How many of its own cycles it runs for each of the BBC's
+			debugger.run()
+			host = beeb.beeb.debugger
+			host.stop()
+			start = (host.cycle_count, debugger.cycle_count)
+			host.run()
+			began = time.monotonic()
+			time.sleep(1)
+			host.stop()
+			taken = time.monotonic() - began
+			cycles = (host.cycle_count - start[0], debugger.cycle_count - start[1])
+			host.run()
+			check("clock", abs(cycles[1] / cycles[0] - clock / 2) < 0.001, True)
+			print(f"ok   {ram} MB, {clock} MHz, at {cycles[0] / 2e6 / taken:.0f} times a BBC's speed")
+	finally:
+		beeb.close()
+
+
+def main(rom, log):
+	for ram, clock in ((1, 8), (4, 8), (16, 16)):
+		try_settings(rom, log, ram, clock)
+
+
+if __name__ == "__main__":
+	main(sys.argv[1], sys.argv[2])

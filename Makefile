@@ -10,8 +10,10 @@
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
 #   make disc       build/arm2/brandy.dat, an ADFS hard disc with Brandy on it; keeps your own files
-#   make setup      once, before the next three: Beebium's ARM with multiply, and its Python package
+#   make setup      once, before the next ones: our plug-ins for Beebium, and its Python package
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
+#   make test-68000 tests the 68000 plug-in for Beebium. This needs the 68000 compiler, which
+#                   tools/build_gcc_m68k.sh builds
 #   make compare    compares Brandy with Acorn's BASIC IV and ARM BASIC. See docs/COMPARISON.md
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
@@ -34,7 +36,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin setup test compare run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 setup test test-68000 compare run master
 .SECONDARY:
 
 all: rom brandy
@@ -94,11 +96,19 @@ patch:
 	git -C $(WORKING)/MatrixBrandy diff $$(sed -n 's/^BRANDY_COMMIT=//p' tools/fetch.sh) \
 		--output=$(CURDIR)/patches/MatrixBrandy.patch -- src
 
-# What "make test" and "make run" need: the emulator's ARM with multiply, and its Python package
-setup: plugin $(SHARED)/venv/.done
+# What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, and Beebium's
+# Python package
+setup: plugin plugin-68000 $(SHARED)/venv/.done
 
 plugin:
 	tools/build_plugin.sh $(BEEBIUM_VERSION) $(WORKING) $(SHARED)/plugin
+
+# It uses the copy of Beebium's source that the other one makes
+PLUGIN_68000 := $(MAKE) -C beebium/tube-68000 SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
+	WORKING=$(abspath $(WORKING)) B=$(CURDIR)/$(SHARED)/plugin/tube-68000 OUTPUT=$(abspath $(WORKING))/beebium-extensions
+
+plugin-68000: plugin
+	$(PLUGIN_68000)
 
 $(SHARED)/venv/.done:
 	python3 -m venv $(SHARED)/venv
@@ -114,6 +124,10 @@ $(SHARED)/master.made: tools/make_master.py
 
 test: all master $(B)/tests/arith $(B)/tests/api
 	$(PYTHON) tools/run_tests.py $(TESTS)
+
+test-68000: plugin-68000
+	$(PLUGIN_68000) test
+	$(PYTHON) tools/test_68000.py $(SHARED)/plugin/tube-68000/test.rom $(SHARED)/plugin/tube-68000/test.log
 
 compare: all master
 	$(PYTHON) tools/compare.py
