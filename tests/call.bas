@@ -1,12 +1,16 @@
-REM call.bas - CALL and USR to machine code for the ARM2
+REM call.bas - CALL and USR to machine code, for the ARM2 and for the 68000
 REM Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026
 REM Licence: GPL-3.0
 bad%=0
 ON ERROR PRINT REPORT$;" at line ";ERL:PRINT "BAD 99":END
 DIM code% 2000,out% 200,mem% 100
+REM Each CPU's code is in its own units: words for the ARM, and 16 bits for the 68000. The program's header
+REM says which CPU this is.
+arm%=?&800C=40:cpu$="68000":unit%=2:IF arm% cpu$="arm":unit%=4
 P%=code%
 REPEAT
-READ name$,words%
+READ for$,name$,units%
+IF for$=cpu$ THEN
 CASE name$ OF
 WHEN "registers":registers%=P%
 WHEN "list":list%=P%
@@ -24,87 +28,133 @@ WHEN "fail":fail%=P%
 WHEN "stray":stray%=P%
 WHEN "write":write%=P%
 WHEN "wreck":wreck%=P%
+WHEN "divide":divide%=P%
+WHEN "trap":trap%=P%
 ENDCASE
-IF words%>0 FOR I%=1 TO words%:READ word:!P%=word:P%+=4:NEXT
-UNTIL words%=0
-REM registers: stores R0 to R11 at H%, and returns 42
-DATA registers,3
+ENDIF
+IF units%>0 FOR I%=1 TO units%:READ value%:PROCstore(value%):NEXT
+UNTIL units%=0
+REM registers: stores the 12 registers at H%, and returns 42
+DATA arm,registers,3
 DATA &E8870FFF,&E3A0002A,&E1A0F00E
 REM list: copies the parameter list to A%
-DATA list,7
+DATA arm,list,7
 DATA &E1B0118A,&01A0F00E,&E4992004,&E4802004,&E2511004,&1AFFFFFB
 DATA &E1B0F00E
 REM follow: stores at A% the word that the first entry points to
-DATA follow,4
+DATA arm,follow,4
 DATA &E5991000,&E5911000,&E5801000,&E1B0F00E
 REM double: doubles an integer
-DATA double,5
+DATA arm,double,5
 DATA &E5991000,&E5910000,&E0800000,&E5810000,&E1B0F00E
 REM negate: changes the sign of a real
-DATA negate,5
+DATA arm,negate,5
 DATA &E5991000,&E5910000,&E2200102,&E5810000,&E1B0F00E
 REM sum: adds up an integer array, puts the answer in it all, and the number of dimensions in A% there
-DATA sum,17
+DATA arm,sum,17
 DATA &E5991000,&E5911000,&E4912004,&E3520000,&1AFFFFFC,&E4912004
 DATA &E3A03000,&E1A04001,&E1A05002,&E4940004,&E0833000,&E2555001
 DATA &1AFFFFFB,&E4813004,&E2522001,&1AFFFFFC,&E1B0F00E
 REM negateall: changes the sign of each real in an array
-DATA negateall,12
+DATA arm,negateall,12
 DATA &E5991000,&E5911000,&E4912004,&E3520000,&1AFFFFFC,&E4912004
 DATA &E5910000,&E2200102,&E4810008,&E2522001,&1AFFFFFA,&E1B0F00E
 REM byte: adds 1 to a byte
-DATA byte,5
+DATA arm,byte,5
 DATA &E5991000,&E5D10000,&E2800001,&E5C10000,&E1B0F00E
 REM shorten: takes the last character off a string
-DATA shorten,5
+DATA arm,shorten,5
 DATA &E5991000,&E5D10004,&E2400001,&E5C10004,&E1B0F00E
 REM fill: gives a string 200 characters "A" made in the string accumulator
-DATA fill,15
+DATA arm,fill,15
 DATA &E5991000,&E3A020C8,&E5C12004,&E3A00041,&E2522001,&E7CB0002
 DATA &1AFFFFFC,&E4C1B001,&E1A0B42B,&E4C1B001,&E1A0B42B,&E4C1B001
 DATA &E1A0B42B,&E4C1B001,&E1B0F00E
 REM swap: exchanges the information blocks of two strings
-DATA swap,9
+DATA arm,swap,9
 DATA &E899000E,&E3A02005,&E5D10000,&E5D34000,&E4C14001,&E4C30001
 DATA &E2522001,&1AFFFFF9,&E1B0F00E
 REM ends: exchanges the first and last strings of an array
-DATA ends,17
+DATA arm,ends,17
 DATA &E5991000,&E5911000,&E4912004,&E3520000,&1AFFFFFC,&E4912004
 DATA &E2422001,&E0822102,&E0813002,&E3A02005,&E5D10000,&E5D34000
 DATA &E4C14001,&E4C30001,&E2522001,&1AFFFFF9,&E1B0F00E
 REM fail: returns an error, 77 "Oops"
-DATA fail,5
+DATA arm,fail,5
 DATA &E28F0000,&E39EF201,&0000004D,&73706F4F,&00000000
 REM stray: returns with V set and R0 no address
-DATA stray,4
+DATA arm,stray,4
 DATA &E3A00102,&E2501001,&E3A00001,&E1A0F00E
 REM write: prints "*" with the table's oswrch
-DATA write,5
+DATA arm,write,5
 DATA &E52DE004,&E3A0002A,&E1A0E00F,&E598F018,&E8FD8000
 REM wreck: loses every register but R13
-DATA wreck,14
+DATA arm,wreck,14
 DATA &E3A01000,&E3A02000,&E3A03000,&E3A04000,&E3A05000,&E3A06000
 DATA &E3A07000,&E3A08000,&E3A09000,&E3A0A000,&E3A0B000,&E3A0C000
 DATA &E3A00007,&E1B0F00E
-DATA end,0
+REM The same for the 68000, and:
+REM divide: divides by 0
+REM trap: calls OS_CLI with a bad command, and returns the ROM's error
+DATA 68000,registers,5
+DATA &2047,&48D0,&3CFF,&702A,&4E75
+DATA 68000,list,9
+DATA &2040,&320C,&6000,&6,&20DB,&20DB,&51C9,&FFFA,&4E75
+DATA 68000,follow,4
+DATA &2040,&2253,&2091,&4E75
+DATA 68000,double,4
+DATA &2053,&2010,&D190,&4E75
+DATA 68000,negate,4
+DATA &2053,&850,&7,&4E75
+DATA 68000,sum,20
+DATA &2053,&2050,&74FF,&5282,&4A98,&6600,&FFFA,&2218,&2248,&2001,&7600,&D699
+DATA &5380,&6600,&FFFA,&20C3,&5381,&6600,&FFFA,&4E75
+DATA 68000,negateall,13
+DATA &2053,&2050,&4A98,&6600,&FFFC,&2218,&850,&7,&5088,&5381,&6600,&FFF6
+DATA &4E75
+DATA 68000,byte,3
+DATA &2053,&5210,&4E75
+DATA 68000,shorten,4
+DATA &2053,&5328,&4,&4E75
+DATA 68000,fill,11
+DATA &2053,&20CD,&10BC,&C8,&323C,&C7,&1AFC,&41,&51C9,&FFFA,&4E75
+DATA 68000,swap,10
+DATA &2053,&226B,&8,&7404,&1010,&10D1,&12C0,&51CA,&FFF8,&4E75
+DATA 68000,ends,18
+DATA &2053,&2050,&4A98,&6600,&FFFC,&2218,&5381,&C2FC,&5,&43F0,&1800,&7404
+DATA &1010,&10D1,&12C0,&51CA,&FFF8,&4E75
+DATA 68000,fail,10
+DATA &41FA,&A,&2008,&3C,&2,&4E75,&4D,&4F6F,&7073,&0
+DATA 68000,stray,4
+DATA &7001,&3C,&2,&4E75
+DATA 68000,write,8
+DATA &4878,&2A,&206A,&18,&4E90,&588F,&4A80,&4E75
+DATA 68000,wreck,16
+DATA &7200,&7400,&7600,&7800,&7A00,&7C00,&7E00,&2047,&2247,&2447,&2647,&2847
+DATA &2A47,&2C47,&7007,&4E75
+DATA 68000,divide,3
+DATA &80FC,&0,&4E75
+DATA 68000,trap,11
+DATA &41FA,&C,&2008,&91C8,&5A48,&4E4C,&4E75,&4E4F,&5355,&4348,&0
+DATA end,end,0
 REM Registers and USR
 A%=1:B%=-2:C%=3:D%=4:E%=5:F%=6:G%=7:H%=out%
 PROCcheck("USR",USR(registers%),42)
-PROCcheck("R0",out%!0,1):PROCcheck("R1",out%!4,-2):PROCcheck("R6",out%!24,7):PROCcheck("R7",out%!28,out%)
-PROCcheck("table",!(out%!32)>=2,TRUE):PROCcheck("USR's R10",out%!40,0)
-CALL registers%:PROCcheck("empty list",out%!36>&8000,TRUE):PROCcheck("R10",out%!40,0)
-CALL registers%,x%,y%,z%:PROCcheck("three",out%!40,3)
+PROCcheck("first",FNword(out%+0),1):PROCcheck("second",FNword(out%+4),-2):PROCcheck("seventh",FNword(out%+24),7):PROCcheck("eighth",FNword(out%+28),out%)
+PROCcheck("table",FNword(FNword(out%+32))>=2,TRUE):PROCcheck("USR's count",FNword(out%+40),0)
+CALL registers%:PROCcheck("empty list",FNword(out%+36)>&8000,TRUE):PROCcheck("count",FNword(out%+40),0)
+CALL registers%,x%,y%,z%:PROCcheck("three",FNword(out%+40),3)
 PROCcheck("A% stays",A%,1)
 PROCcheck("lost registers",USR(wreck%)+USR wreck%,14)
 REM The parameter list, last first
 DIM i%(9),r(4),s$(3),t%(2,3)
 A%=out%:x%=5:x=1.5:x$="text"
 CALL list%,x%,x,i%(3),r(2),?mem%,mem%!4,|(mem%+8),$(mem%+20),A%,x$,s$(1),i%(),r(),s$()
-FOR I%=0 TO 13:READ want%:PROCcheck("type "+STR$I%,out%!(I%*8+4),want%):NEXT
+FOR I%=0 TO 13:READ want%:PROCcheck("type "+STR$I%,FNword(out%+(I%*8+4)),want%):NEXT
 DATA &180,&108,&104,&80,&80,4,&81,8,4,0,8,4,8,4
-PROCcheck("$",out%!48,mem%+20):PROCcheck("|",out%!56,mem%+8):PROCcheck("!",out%!64,mem%+4):PROCcheck("?",out%!72,mem%)
-PROCcheck("x%",!(out%!104),5):PROCcheck("x",|(out%!96),1.5)
-PROCcheck("A% itself",!(out%!40),out%)
+PROCcheck("$",FNword(out%+48),mem%+20):PROCcheck("|",FNword(out%+56),mem%+8):PROCcheck("!",FNword(out%+64),mem%+4):PROCcheck("?",FNword(out%+72),mem%)
+PROCcheck("x%",FNword(FNword(out%+104)),5):PROCcheck("x",|FNword(out%+96),1.5)
+PROCcheck("A% itself",FNword(FNword(out%+40)),out%)
 REM Numbers
 x%=21:CALL double%,x%:PROCcheck("double",x%,42)
 i%(4)=100:CALL double%,y%,i%(4):PROCcheck("element",i%(4),200)
@@ -118,8 +168,8 @@ CALL double%,new%:PROCcheck("new variable",new%,0)
 REM Arrays
 FOR I%=0 TO 9:i%(I%)=I%:NEXT:CALL sum%,i%():PROCcheck("array",i%(0),45):PROCcheck("array's end",i%(9),45)
 t%()=2:CALL sum%,t%():PROCcheck("two dimensions",t%(2,3),24)
-A%=mem%:CALL follow%,t%():a%=!mem%:t%(0,0)=99
-PROCcheck("sizes",a%!0=3 AND a%!4=4 AND a%!8=0 AND a%!12=12,TRUE):PROCcheck("start",a%!16,99)
+A%=mem%:CALL follow%,t%():a%=FNword(mem%):t%(0,0)=99
+PROCcheck("sizes",FNword(a%)=3 AND FNword(a%+4)=4 AND FNword(a%+8)=0 AND FNword(a%+12)=12,TRUE):PROCcheck("start",FNword(a%+16),99)
 r()=1.25:CALL negateall%,r():PROCcheck("reals",r(0)=-1.25 AND r(4)=-1.25,TRUE)
 PROClocal
 DIM HIMEM h%(50):h%()=1:CALL sum%,h%():PROCcheck("off heap",h%(50),51):CLEAR HIMEM h%()
@@ -142,6 +192,8 @@ P%=POS:CALL write%:PROCcheck("oswrch",POS,P%+1):PRINT
 PROCcheck("USR's V",USR(fail%)>code%,TRUE):CALL stray%
 FOR N%=1 TO 13:READ want%:PROCfails(N%,want%):NEXT
 DATA 77,242,242,242,242,19,19,6,6,6,14,31,16
+IF NOT arm% FOR N%=14 TO 16:READ want%:PROCfails(N%,want%):NEXT
+DATA 18,18,254
 PROCcheck("FN in the list",FNagain(3),8)
 PRINT "BAD ";bad%
 END
@@ -160,7 +212,7 @@ ON ERROR LOCAL PROCcheck("error "+STR$N%,ERR,want%):IF N%=1 PROCcheck("message",
 CASE N% OF
 WHEN 1:CALL fail%
 WHEN 2:CALL &1000
-WHEN 3:CALL code%+2
+WHEN 3:CALL code%+1
 WHEN 4:CALL &FFF4,x%
 WHEN 5:x%=USR(&7000000)
 WHEN 6:CALL list%,long$
@@ -171,9 +223,22 @@ WHEN 10:CALL list%,](mem%)
 WHEN 11:CALL list%,u$()
 WHEN 12:CALL list%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%,x%
 WHEN 13:CALL list% x%
+WHEN 14:CALL divide%
+WHEN 15:x%=USR divide%
+WHEN 16:CALL trap%
 ENDCASE
 PROCcheck("no error "+STR$N%,0,want%)
 ENDPROC
 DEF PROCcheck(what$,got,wanted)
 IF got<>wanted PRINT what$;": got ";got;" not ";wanted:bad%+=1
 ENDPROC
+DEF PROCstore(value%)
+IF for$=cpu$ THEN
+IF arm% !P%=value% ELSE ?P%=value% DIV 256:P%?1=value%
+P%+=unit%
+ENDIF
+ENDPROC
+REM A word that machine code or BASIC itself stored. ! has the low byte first on every CPU.
+DEF FNword(P%)
+IF arm% THEN =!P%
+=?P%<<24 OR P%?1<<16 OR P%?2<<8 OR P%?3

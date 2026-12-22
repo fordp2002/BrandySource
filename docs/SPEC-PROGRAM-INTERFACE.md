@@ -4,7 +4,7 @@
 
 **Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
 
-Everything here is built and tested on the ARM2, and all but section 7 on the 68000. What section 7 says about other CPUs is a plan.
+Everything here is built and tested on the ARM2 and the 68000. What section 7 says about other CPUs is a plan.
 
 ## 1. How a program arrives
 
@@ -126,9 +126,9 @@ These follow BBC BASIC on the Archimedes, as the *BBC BASIC Reference Manual* de
 | `&81` | `$x` | A string ended by `&0D` |
 | `&100` + type | `x%()`, `x()`, `x$()` | A word holding the address of an array |
 
-- **A string information block** is 5 bytes: the string's address, low byte first, and its length. It need not be at a multiple of 4.
+- **A string information block** is 5 bytes: the string's address, in the CPU's own byte order, and its length. It need not be at a multiple of 4.
 - **An array** begins with one word for each subscript, its largest value plus 1, then a word of 0, the total number of elements, and the elements. If the word that should hold the array's address is less than 16, the array has not been dimensioned.
-- `!x`, `|x` and `$x` can be at any address. Every other integer and real is at a multiple of 4.
+- `!x`, `|x` and `$x` can be at any address. Every other integer and real is at a multiple of 4, in the CPU's own byte order.
 
 The code can change any of these:
 
@@ -144,7 +144,7 @@ These are errors in BASIC, and the code is not entered:
 | A 64-bit integer or a byte variable (`x%%`, `x&`, `]x`), or an array of them. They have no Archimedes type | 6 |
 | An array that has not been dimensioned | 14 |
 | More than 64 variables | 31 |
-| An address that is not a multiple of 4, or is outside BASIC's workspace and what is above it | 242 |
+| An address that is not a multiple of 4 (of 2 on the 68000), or is outside BASIC's workspace and what is above it | 242 |
 
 ### On 26-bit ARM
 
@@ -166,22 +166,32 @@ These are errors in BASIC, and the code is not entered:
 - R14 does not point to the Archimedes' table of BASIC's own values and routines. Those are the inside of Acorn's interpreter. Machine code that uses them will not work.
 - There are no SWIs. Machine code that calls the operating system must use the table in R8.
 
+### On the 68000 family
+
+The same values are in registers, in the same order as on the ARM.
+
+| Register | At entry |
+| --- | --- |
+| D0 to D7 | `A%` to `H%` |
+| A2 | The ROM's table (`api`) |
+| A3 | The parameter list |
+| A4 | The number of parameters |
+| A5 | BASIC's string accumulator, 256 bytes |
+| A0, A1, A6 | Undefined |
+| A7 | The stack, with the return address on it, and at least 16 KB free |
+
+- The code returns with `RTS`. It can change every register except A7. The table's functions keep A2 to A6 and D2 to D7, and `TRAP #12` keeps them all, so the values in A2 to A5 last through calls to either.
+- The code must be at an even address.
+- **To report an error from `CALL`**, it returns with V set and D0 pointing to the error: a 16-bit number, then the text ended by 0. That is what `TRAP #12` gives, so code can return such an error as it is. Otherwise `ORI #2, CCR` sets V. It is clear at entry, and `MOVE` and `TST` clear it. BASIC ignores V if D0 is odd or not a possible address.
+- `USR` returns D0. It has no parameters, and ignores V.
+- A division by 0 in the code is BASIC's error 18. Any other exception ends BASIC.
+- **`!x` and `|x` may be at an odd address**, where the CPU cannot read a word. `!x` also has its low byte first, as `!` has on every CPU, while `x%` and `x%(n)` are in the CPU's own order. Both are type `&04`, so the code cannot tell which it has been given.
+
 ### On other CPUs
 
-The same things are passed to an ordinary C function:
+The nearest thing to these is to be found for each CPU: the first eight values in registers, then the table, the list, the count and the string accumulator.
 
-```c
-int32_t code(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h,
-	const call_parameter *list, int32_t count, const mos_api *api);
-
-typedef struct
-{
-	void *address;
-	uintptr_t type;
-} call_parameter;
-```
-
-BASIC must flush the instruction cache before the first `CALL` after memory has changed.
+BASIC calls `new_code` before every `CALL` and `USR`, for CPUs with an instruction cache.
 
 ### The 6502's addresses
 
@@ -256,7 +266,7 @@ Any other number gives error `&1E6`, `No such SWI`. Names and commands end with 
 | Check | Test |
 | --- | --- |
 | A program starts, ends and can be started again | `quit` |
-| It sees the right amount of memory | `two_megabytes` |
+| It sees the right amount of memory | `least_memory`, `most_memory` |
 | A program loads and runs at another address, `&100000` | `api` |
 | The table's version, size and values | `api` |
 | New machine code, and exceptions | `api` |

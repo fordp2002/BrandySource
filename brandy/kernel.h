@@ -36,6 +36,7 @@ int _kernel_osfind(int mode, const char *name);
 /* For Brandy's few changes that go beyond RISC OS */
 void tube_poll_escape(void);
 void tube_acknowledge_escape(void);
+void tube_catch_exceptions(void);	/* Makes a division by 0 BASIC's error */
 int tube_read_clock(char *text);	/* Gives the length of TIME$, or 0 if the host has no clock */
 
 #endif

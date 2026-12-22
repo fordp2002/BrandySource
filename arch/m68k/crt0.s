@@ -14,7 +14,7 @@
 entry:
 	bra.w	start
 	.long	0x72506F43		| "CoPr"
-	.long	2			| The version of the ROM's interface needed
+	.long	3			| The version of the ROM's interface needed
 	.long	4			| For the 68000 family
 	.long	0			| with its standard calling convention
 

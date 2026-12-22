@@ -68,31 +68,6 @@ double sqrt(double x)
 	return __ieee754_sqrt(x);
 }
 
-long double expl(long double x)
-{
-	return __ieee754_exp(x);
-}
-
-long double powl(long double x, long double y)
-{
-	return __ieee754_pow(x, y);
-}
-
-long double sqrtl(long double x)
-{
-	return __ieee754_sqrt(x);
-}
-
-long double fabsl(long double x)
-{
-	return fabs(x);
-}
-
-long double floorl(long double x)
-{
-	return floor(x);
-}
-
 int isnan(double x)
 {
 	return x != x;

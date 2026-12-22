@@ -24,6 +24,7 @@
 #include "statement.h"
 #include "strings.h"
 #include "call.h"
+#include "callcode.h"
 
 #define MOST_PARAMETERS 64
 #define LONGEST_STRING 255
@@ -63,8 +64,6 @@ typedef struct
 	int group_count;
 } call_state;
 
-extern int enter_code(const unsigned int registers[12], unsigned int address, unsigned int *result);
-
 static void *get_memory(size_t size)
 {
 	void *memory = alloc_stackmem(size);
@@ -78,7 +77,10 @@ static void *get_memory(size_t size)
 
 static unsigned int block_address(const byte *block)
 {
-	return block[0] | block[1] << 8 | block[2] << 16 | (unsigned int)block[3] << 24;
+	unsigned int address;
+
+	memcpy(&address, block, sizeof(address));	/* It can be at an odd address */
+	return address;
 }
 
 static boolean block_differs(const byte *block, const basicstring *string)
@@ -122,10 +124,7 @@ static void make_blocks(call_state *state, basicstring *strings, int count, byte
 			error(ERR_STRINGLEN);
 			return;
 		}
-		blocks[0] = address;
-		blocks[1] = address >> 8;
-		blocks[2] = address >> 16;
-		blocks[3] = address >> 24;
+		memcpy(blocks, &address, sizeof(address));
 		blocks[4] = strings[n].stringlen;
 		blocks += BLOCK_SIZE;
 	}
@@ -275,7 +274,7 @@ static int run_code(int32 address, const call_parameter *list, int count, unsign
 	int n;
 
 	/* Below its workspace is Brandy itself */
-	if ((address & 3) != 0 || (unsigned int)address < (unsigned int)basicvars.workspace
+	if (address % CODE_ALIGNMENT != 0 || (unsigned int)address < (unsigned int)basicvars.workspace
 		|| (unsigned int)address >= mos->memory_limit)
 	{
 		show_error(242, "Machine code cannot be at that address");
@@ -289,6 +288,7 @@ static int run_code(int32 address, const call_parameter *list, int count, unsign
 	registers[9] = (unsigned int)list;
 	registers[10] = count;
 	registers[11] = (unsigned int)basicvars.stringwork;
+	mos->new_code(basicvars.workspace, mos->memory_limit - (unsigned int)basicvars.workspace);
 	return enter_code(registers, address, result);
 }
 
@@ -325,10 +325,10 @@ void tube_call_code(int32 address, const lvalue variables[], int count)
 		replace_strings(&state.groups[n]);
 	}
 	basicvars.stacktop.bytesp = stack_top;
-	/* Code that returns with MOV PC, R14 can leave V set by accident, and then R0 can be anything */
-	if (failed && (result & 3) == 0 && result >= mos->memory_start && result < mos->memory_limit)
+	/* Code can leave V set by accident, and then the result can be anything */
+	if (failed && result % CODE_ALIGNMENT == 0 && result >= LOWEST_ERROR && result < mos->memory_limit)
 	{
-		show_error(*(int *)result, (char *)result + sizeof(int));
+		show_error(*(code_error_number *)result, (char *)result + sizeof(code_error_number));
 	}
 }
 

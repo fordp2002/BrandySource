@@ -541,10 +541,25 @@ unsigned int tube_stack_size(void)
 	return mos->memory_limit - (unsigned int)stack_base - 0x8000;
 }
 
-/* Where all integer division by 0 goes. Brandy does not test for it everywhere, as other
-   processors stop the program. */
+/* Brandy does not test for integer division by 0 everywhere, as most processors stop the program.
+   The ARM has no instruction to divide, and all such divisions go here. */
 int __div0(void)
 {
 	error(ERR_DIVZERO);
 	return 0;
+}
+
+/* On the 68000 it is an exception */
+static void handle_exception(const mos_error *exception)
+{
+	if (exception->number == DIVISION_BY_ZERO)
+	{
+		tube_catch_exceptions();	/* The next one too */
+		error(ERR_DIVZERO);
+	}
+}
+
+void tube_catch_exceptions(void)
+{
+	mos->on_exception(handle_exception);
 }

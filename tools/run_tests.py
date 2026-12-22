@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_tests.py - runs the tests on the ARM in Beebium
+"""run_tests.py - runs the tests on one of our co-processors in Beebium
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 Licence: GPL-3.0
@@ -31,7 +31,8 @@ TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
 HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0)}[CPU]
-HAS_BRANDY = os.path.exists(os.path.join(CPU_BUILD, "BRANDY"))
+# The least and the most memory it can have, in MB
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16)}[CPU]
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
 
@@ -43,8 +44,8 @@ def read(name):
 def make_disc(path):
 	if os.path.exists(path):
 		os.remove(path)		# Or make_adfs would keep what the last test saved
-	files = [f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"] if HAS_BRANDY else []
-	files += [
+	files = [
+		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
 		f"{CPU_BUILD}/tests/api,API,100000,100000",
 		f"{CPU_BUILD}/tests/clib,CLIB,8000,8000",
@@ -116,8 +117,7 @@ def test_api(beeb):
 	beeb.wait_for("Not a program for this co-processor")
 	beeb.type("TOONEW")
 	beeb.wait_for("Program needs a newer co-processor ROM")
-	if HAS_BRANDY:
-		beeb.start_brandy()
+	beeb.start_brandy()
 
 
 def test_model_b_api(beeb):
@@ -315,14 +315,25 @@ def test_quit(beeb):
 	beeb.wait_for(lambda text: text.count("bytes free") >= 2 or text.endswith("free\n\n>"))
 
 
-def test_two_megabytes(beeb):
-	"""Brandy uses what memory there is."""
+def check_memory(beeb, megabytes):
 	text = beeb.start_brandy()
 	free = int(re.search(r"(\d+) bytes free", text).group(1))
-	if not 1000000 < free < 2 * 1024 * 1024:
-		raise AssertionError(f"{free} bytes free")
-	beeb.command("DIM A%(200000):A%(200000)=5")
-	expect("a large array", beeb.command("PRINT A%(200000)+A%(1)").split()[-1], "5")
+	size = megabytes * 1024 * 1024
+	if not size * 0.5 < free < size:
+		raise AssertionError(f"{free} bytes free of {megabytes} MB")
+	last = free // 5		# Of 4 bytes each, so most of it
+	beeb.command(f"DIM A%({last}):A%({last})=5")
+	expect("a large array", beeb.command(f"PRINT A%({last})+A%(1)").split()[-1], "5")
+
+
+def test_least_memory(beeb):
+	"""Brandy uses what memory there is, with the least that this CPU can have."""
+	check_memory(beeb, MEMORY_SIZES[0])
+
+
+def test_most_memory(beeb):
+	"""And with the most."""
+	check_memory(beeb, MEMORY_SIZES[1])
 
 
 def save_png(path, picture):
@@ -409,7 +420,8 @@ def compare_graphics(beeb, test, letter="G", chosen=graphics.SCENES, different=(
 
 KEEP_PICTURES = "KEEP_PICTURES" in os.environ
 OPTIONS = {
-	"two_megabytes": {"memory": 2},
+	"least_memory": {"memory": MEMORY_SIZES[0]},
+	"most_memory": {"memory": MEMORY_SIZES[1]},
 	"model_b": {"host": "b"},
 	"model_b_api": {"host": "b"},
 	"model_b_graphics": {"host": "b", "gxr": True},

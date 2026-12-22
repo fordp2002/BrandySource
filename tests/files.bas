@@ -31,6 +31,14 @@ F%=OPENUP("TESTDAT"):PTR#F%=S%:BPUT#F%,99:PTR#F%=S%:PROCcheck("update",BGET#F%,9
 F%=OPENOUT("TESTTXT"):BPUT#F%,"line one":BPUT#F%,"line two";:CLOSE#F%
 F%=OPENIN("TESTTXT"):A$=GET$#F%:B$=GET$#F%:CLOSE#F%
 PROCcheck("text",A$="line one" AND B$="line two",TRUE)
+REM Whole numbers go into variables of every kind, and are stored in the order that Acorn's BASIC uses
+b&=200:C%%=-12345678901
+F%=OPENOUT("TESTNUM"):PRINT#F%,-7,&1020304,-7,C%%,b&,b&:CLOSE#F%
+F%=OPENIN("TESTNUM"):INPUT#F%,D,E,A%%,B%%,A%,G:CLOSE#F%
+PROCcheck("to a real",D,-7):PROCcheck("and positive",E,&1020304):PROCcheck("to 64 bits",A%%,-7)
+PROCcheck("64 bits",B%%,C%%):PROCcheck("byte",A%,200):PROCcheck("byte to a real",G,200)
+F%=OPENIN("TESTNUM"):PTR#F%=5:PROCcheck("mark",BGET#F%,&40):N%=0:FOR I%=1 TO 4:IF BGET#F%<>I% N%+=1
+NEXT:CLOSE#F%:PROCcheck("order",N%,0)
 PROCcheck("missing",OPENIN("NOTHERE"),0)
 DIM B% 5000:FOR I%=0 TO 4999:B%?I%=(I%*13) AND 255:NEXT
 OSCLI "SAVE TESTBIN "+STR$~B%+" +1388"
@@ -40,6 +48,7 @@ N%=0:FOR I%=0 TO 4999:IF B%?I%<>((I%*13) AND 255) N%+=1
 NEXT:PROCcheck("*SAVE and *LOAD",N%,0)
 *DELETE TESTDAT
 *DELETE TESTTXT
+*DELETE TESTNUM
 *DELETE TESTBIN
 ON ERROR LOCAL PRINT ERR;" ";REPORT$:PRINT "BAD ";bad%:END
 CHAIN "NOTHERE"

@@ -5,7 +5,7 @@
 #
 #   make fetch      once, first: gets the compiler, Matrix Brandy and Beebium's source
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
-#                   arch. m68k has only the ROM and some tests so far, and needs the compiler that
+#                   arch: CPU=m68k is for the 68000, and needs the compiler that
 #                   tools/build_gcc_m68k.sh builds
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
@@ -39,17 +39,14 @@ endif
 
 .PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 setup test test-68000 compare run master
 .SECONDARY:
+.DEFAULT_GOAL := all
 
 # The test programs in C
 C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath)
 
 include arch/$(CPU)/arch.mk
 
-ifeq ($(BRANDY_READY),no)
-all: rom
-else
 all: rom brandy
-endif
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
@@ -63,7 +60,7 @@ BRANDY_PARTS := assign brandy commands convert editor errors evaluate fileio fun
 	keyboard lvalue mainstate miscprocs mos mos_sys riscos stack statement strings tokens variables
 BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel call) $(B)/arch/callcode.o
 BRANDY_FLAGS := -DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
-	-Wno-unused -Ibrandy -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
+	-Wno-unused -Ibrandy -Iarch/$(CPU) -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
 
 ifeq ($(HELP),no)
 BRANDY_FLAGS += -DNOINLINEHELP

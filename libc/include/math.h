@@ -1,5 +1,5 @@
 /*
- * math.h - mathematical functions. A long double is a double.
+ * math.h - mathematical functions. There are none for long double.
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -40,11 +40,5 @@ double sin(double x);
 double sqrt(double x);
 double tan(double x);
 double trunc(double x);
-
-long double fabsl(long double x);
-long double powl(long double x, long double y);
-long double expl(long double x);
-long double floorl(long double x);
-long double sqrtl(long double x);
 
 #endif

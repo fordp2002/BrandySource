@@ -26,7 +26,7 @@ MEMORY_LIMIT	EQU	8	; Offset of memory_limit in mos_api
 
 	B	start
 	DCD	&72506F43	; "CoPr"
-	DCD	2	; The version of the ROM's interface needed
+	DCD	3	; The version of the ROM's interface needed
 	DCD	40	; For an ARM
 	DCD	1	; with the APCS-26 calling convention
 

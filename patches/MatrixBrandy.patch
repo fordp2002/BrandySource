@@ -134,7 +134,7 @@ index ef5c68c..8161cc3 100644
    regs.r[1] = (size_t)name;
    regs.r[2] = 0xFD1; /* File type of BASIC stored as text */
 diff --git a/src/errors.c b/src/errors.c
-index 2067588..b0e79e7 100644
+index 2067588..47e436b 100644
 --- a/src/errors.c
 +++ b/src/errors.c
 @@ -26,7 +26,11 @@
@@ -165,15 +165,17 @@ index 2067588..b0e79e7 100644
  
  #ifdef TARGET_MINGW
  /*
-@@ -203,6 +209,7 @@ void watch_signals(void) {
+@@ -203,6 +209,9 @@ void watch_signals(void) {
  void init_errors(void) {
    DEBUGFUNCMSGIN;
    errortext[0] = asc_NUL;
-+#ifndef TARGET_TUBE     /* There are no signals */
++#ifdef TARGET_TUBE      /* There are no signals */
++  tube_catch_exceptions();
++#else
    if (basicvars.misc_flags.trapexcp) {  /* Want program to trap exceptions */
  #if defined(TARGET_MINGW) || defined(TARGET_DJGPP) || defined(__TARGET_SCL__)
  #ifndef TARGET_MINGW
-@@ -257,6 +264,7 @@ void init_errors(void) {
+@@ -257,6 +266,7 @@ void init_errors(void) {
  
  #endif /* TARGET_MINGW | TARGET_DJGPP */
    }
@@ -181,7 +183,7 @@ index 2067588..b0e79e7 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -267,6 +275,7 @@ void init_errors(void) {
+@@ -267,6 +277,7 @@ void init_errors(void) {
  */
  void restore_handlers(void) {
    DEBUGFUNCMSGIN;
@@ -189,7 +191,7 @@ index 2067588..b0e79e7 100644
    if (basicvars.misc_flags.trapexcp) {
      (void) signal(SIGFPE, SIG_DFL);
      (void) signal(SIGSEGV, SIG_DFL);
-@@ -282,6 +291,7 @@ void restore_handlers(void) {
+@@ -282,6 +293,7 @@ void restore_handlers(void) {
      if (sigintthread != NULL) TerminateThread(sigintthread, 0);
  #endif
    }
@@ -197,7 +199,7 @@ index 2067588..b0e79e7 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -874,6 +884,10 @@ void error(int32 errnumber, ...) {
+@@ -874,6 +886,10 @@ void error(int32 errnumber, ...) {
    vsnprintf(errortext, errortext_size, errortable[errnumber].msgtext, parms);
    va_end(parms);
    if (errortable[errnumber].equiverror != -1) basicvars.error_number = errortable[errnumber].equiverror;
@@ -209,7 +211,7 @@ index 2067588..b0e79e7 100644
      basicvars.error_line = 0;
    else {
 diff --git a/src/fileio.c b/src/fileio.c
-index 38ab8bd..cec760b 100644
+index 38ab8bd..30e1aa2 100644
 --- a/src/fileio.c
 +++ b/src/fileio.c
 @@ -31,7 +31,9 @@
@@ -256,7 +258,70 @@ index 38ab8bd..cec760b 100644
      buffer[length] = ch;
      length++;
    } while (TRUE);
-@@ -509,12 +515,47 @@ void fileio_printint64(int32 handle, int64 value) {
+@@ -340,28 +346,28 @@ int32 fileio_getdol(int32 handle, char *buffer) {
+ */
+ void fileio_getnumber(int32 handle, boolean *isint, int64 *ip, float64 *fp) {
+   int32 n, marker;
+-  char temp[sizeof(float64)];
+-  memset(temp,0,sizeof(float64));
++  int32 intvalue = 0;
++  int64 longvalue = 0;
++  uint32 words[2] = {0, 0};
+   marker = fileio_read(handle);
+   switch (marker) {
+   case PRINT_INT:
+-    for (n=1; n<=sizeof(int32); n++) temp[sizeof(int32)-n] = fileio_read(handle);
+-    memmove(ip, temp, sizeof(int32));
++    for (n=0; n<sizeof(int32); n++) intvalue = (intvalue<<BYTESHIFT) | fileio_read(handle);
++    *ip = intvalue;
+     *isint = TRUE;
+     break;
+   case PRINT_UINT8:
+-    for (n=1; n<=sizeof(uint8); n++) temp[sizeof(uint8)-n] = fileio_read(handle);
+-    memmove(ip, temp, sizeof(uint8));
++    *ip = fileio_read(handle);
+     *isint = TRUE;
+     break;
+   case PRINT_INT64:
+-    for (n=1; n<=sizeof(int64); n++) temp[sizeof(int64)-n] = fileio_read(handle);
+-    memmove(ip, temp, sizeof(int64));
++    for (n=0; n<sizeof(int64); n++) longvalue = (longvalue<<BYTESHIFT) | fileio_read(handle);
++    *ip = longvalue;
+     *isint = TRUE;
+     break;
+-  case PRINT_FLOAT:
+-    for (n=0; n<sizeof(float64); n++) temp[n] = fileio_read(handle);
+-    memmove(fp, temp, sizeof(float64));
++  case PRINT_FLOAT:     /* The high word is first, and the low byte of each word */
++    for (n=0; n<sizeof(float64); n++) words[n/4] |= (uint32)fileio_read(handle)<<(n%4*BYTESHIFT);
++    memmove(fp, words, sizeof(float64));
+     *isint = FALSE;
+     break;
+   case PRINT_FLOAT5: {          /* Acorn 5-byte floating point format */
+@@ -486,10 +492,8 @@ void fileio_bputstr(int32 handle, char *string, int32 length) {
+ */
+ void fileio_printint(int32 handle, int32 value) {
+   int32 n;
+-  char temp[sizeof(int32)];
+   fileio_bput(handle, PRINT_INT);
+-  memmove(temp, &value, sizeof(int32));
+-  for (n=1; n<=sizeof(int32); n++) fileio_bput(handle, temp[sizeof(int32)-n]);
++  for (n=24; n>=0; n-=8) fileio_bput(handle, (value>>n) & BYTEMASK);
+ }
+ 
+ void fileio_printuint8(int32 handle, uint8 value) {
+@@ -499,22 +503,55 @@ void fileio_printuint8(int32 handle, uint8 value) {
+ 
+ void fileio_printint64(int32 handle, int64 value) {
+   int32 n;
+-  char temp[sizeof(int64)];
+   fileio_bput(handle, PRINT_INT64);
+-  memmove(temp, &value, sizeof(int64));
+-  for (n=1; n<=sizeof(int64); n++) fileio_bput(handle, temp[sizeof(int64)-n]);
++  for (n=56; n>=0; n-=8) fileio_bput(handle, (value>>n) & BYTEMASK);
+ }
+ 
+ /*
  ** 'fileio_printfloat' writes an eight byte floating point value to a file
  ** in binary preceded with 0x88 to mark it as floating point.
  */

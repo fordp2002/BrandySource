@@ -24,10 +24,6 @@ DIV0_OBJ :=
 ROM_EXTRA_OBJS := $(B)/arch/trap.o
 EXTRA_TESTS := $(B)/tests/trap
 
-# There is no Brandy for this CPU yet
-BRANDY_READY := no
-TESTS ?= api model_b_api floppy_api arith trap clib floppy_clib clibmath
-
 define compile
 $(CC) $(FLAGS) -std=gnu99 -ffunction-sections -fdata-sections $(1) -MT $@ -MF $(@:.o=.d) -c $< -o $@
 endef
