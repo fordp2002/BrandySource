@@ -2483,7 +2483,7 @@ index 33f6eff..3fc4dd1 100644
  #endif
  #ifdef TARGET_MINGW
 diff --git a/src/commands.c b/src/commands.c
-index 633a7d4..d0c0c2f 100644
+index 633a7d4..da7b033 100644
 --- a/src/commands.c
 +++ b/src/commands.c
 @@ -461,6 +461,7 @@ static void list_program(void) {
@@ -2517,6 +2517,65 @@ index 633a7d4..d0c0c2f 100644
  /*
  ** 'invoke_editor' invokes an editor. The Basic program current in memory
  ** is written to a temporary file and then a text editor invoked to edit
+@@ -1212,6 +1227,52 @@ void init_commands(void) {
+ 
+ /* Define NOINLINEHELP to disable this, to reduce binary size if required */
+ #ifndef NOINLINEHELP
++#ifdef TARGET_TUBE
++/*
++** 'detailed_help' shows the help on a keyword. The text is in a file, which
++** tools/make_help.py makes from the strings in the other version of this
++** function. An entry in it starts with a line of '*' and its keywords, with
++** a space before and after each one. Lines end with a carriage return
++*/
++static void detailed_help(char *cmd) {
++  char keyword[24], line[256];
++  char *text = basicvars.stringwork;
++  int32 ch, length = 0;
++  boolean found = FALSE;
++  FILE *file;
++
++  DEBUGFUNCMSGIN;
++  file = fopen("BHELP", "rb");
++  if (file == NIL) file = fopen("$.BHELP", "rb");
++  if (file == NIL) {
++    emulate_printf("The text of HELP is in the file BHELP, which is not here or in $\r\n");
++    DEBUGFUNCMSGOUT;
++    return;
++  }
++  snprintf(keyword, sizeof(keyword), " %s ", cmd);
++  *text = '\0';
++  do {
++    ch = fgetc(file);
++    if (ch != '\r' && ch != EOF) {
++      if (length < (int32)sizeof(line) - 1) line[length++] = ch;
++      continue;
++    }
++    line[length] = '\0';
++    length = 0;
++    if (line[0] == '*') {
++      if (found) break;         /* Start of the next entry */
++      found = strstr(line, keyword) != NIL;
++    } else if (found && ch != EOF) {
++      STRLCAT(text, line, MAXSTRING);
++      STRLCAT(text, "\r\n", MAXSTRING);
++    }
++  } while (ch != EOF);
++  fclose(file);                 /* Before showing anything, as Escape could be pressed then */
++  if (found) emulate_printf("%s", text);
++  else emulate_printf("\r\nNo help available for '%s'\r\n", cmd);
++  DEBUGFUNCMSGOUT;
++}
++#else
+ static void detailed_help(char *cmd) {
+   DEBUGFUNCMSGIN;
+   if        (cmd == NULL) {
+@@ -1574,4 +1635,5 @@ WIDTH");
+   emulate_printf("\r\n");
+   DEBUGFUNCMSGOUT;
+ }
++#endif /* TARGET_TUBE */
+ #endif
 diff --git a/src/common.h b/src/common.h
 index 964f24d..592e231 100644
 --- a/src/common.h

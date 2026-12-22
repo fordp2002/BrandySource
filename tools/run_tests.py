@@ -51,6 +51,7 @@ def make_files():
 	"""Makes the files for the discs, and returns what make_adfs needs to be told about each."""
 	files = [
 		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
+		f"{CPU_BUILD}/BHELP",
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
 		f"{CPU_BUILD}/tests/api,API,100000,100000",
 		f"{CPU_BUILD}/tests/clib,CLIB,8000,8000",
@@ -315,14 +316,27 @@ def test_programs(beeb):
 
 
 def test_help(beeb):
-	"""HELP explains a keyword, or says that it was left out (make HELP=no)."""
-	with open(os.path.join(CPU_BUILD, "brandy/options"), encoding="ascii") as file:
-		wanted = "Detailed help not available" if "NOINLINEHELP" in file.read() else "SWAP"
+	"""HELP explains a keyword, from the file BHELP in this directory or the root."""
 	beeb.start_brandy()
-	answer = beeb.command('HELP "SWAP"').split("\n", 1)[1]
-	expect_in('HELP "SWAP"', answer, wanted)
+	with open(os.path.join(CPU_BUILD, "BHELP"), encoding="ascii", newline="") as file:
+		entries = [entry.split("\r") for entry in file.read()[2:].rstrip("\r").split("\r* ")]
+	# The first, the longest, one with a % and one with two names. There, words are split at column 40
+	for keyword in ("ABS", "VDU", "DIM", "COLOR", "."):
+		wanted = next(entry[1:] for entry in entries if f" {keyword} " in " " + entry[0])
+		beeb.type("CLS")
+		beeb.wait_for(lambda text: text == ">")
+		beeb.type(f'HELP "{keyword}"')
+		text = beeb.wait_for(lambda text: text.endswith("\n>"))
+		expect_in(f'HELP "{keyword}"', re.sub(r"\s", "", text), re.sub(r"\s", "", "".join(wanted))[-200:])
+	expect_in("unknown", beeb.command('HELP "FRED"'), "No help available for 'FRED'")
+	beeb.command("*CDIR EMPTY")
+	beeb.command("*DIR EMPTY")
+	expect_in("in $", beeb.command('HELP "ABS"'), "magnitude")
+	beeb.command("*DIR $")
+	beeb.command("*RENAME BHELP HIDDEN")
+	expect_in("no file", beeb.command('HELP "ABS"'), "is not here")
 	beeb.type("HELP")
-	beeb.wait_for(lambda text: text.endswith("\n>"))
+	beeb.wait_for(lambda text: text.endswith("\n>") and "keywords" in text)
 	expect("after it", beeb.command("PRINT 6*7").split()[-1], "42")
 
 

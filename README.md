@@ -14,7 +14,7 @@ On Linux you need git, make, patch, Perl, Python 3 with `venv`, g++, and clang o
 To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 	make fetch     once: gets and builds what BrandySource is made from
-	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (259 KB)
+	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (231 KB)
 	make setup     once: Beebium's ARM with multiply, a 68000, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh
@@ -52,9 +52,9 @@ To use a floppy disc as well, as drive 4:
 
 	build/venv/bin/python tools/run.py build/arm2/brandy.dat --machine build/master.beebium-machine --floppy FILE
 
-`make HELP=no` leaves out the text of BASIC's `HELP` command, which makes Brandy about 28 KB smaller.
-[Why it is so big](docs/SIZE-STUDY.md) has a study of its own.
-Give the option each time, or Brandy is built again with the text.
+The text of BASIC's `HELP` command is in a file of its own, `BHELP`, which `make` puts on the disc with
+Brandy. `HELP "MODE"` looks for it in the current directory and then in `$`. Everything else works without it.
+[Why Brandy is so big](docs/SIZE-STUDY.md) has a study of its own.
 
 The program uses the ARM2's multiply instructions. Beebium's ARM is an ARM1 without them, so
 `make setup` builds its plug-in again with a setting that adds them. Loading Brandy takes

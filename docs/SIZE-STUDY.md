@@ -2,19 +2,19 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 265,200 (259 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 237,024 (231 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
 1. **The largest cause found is how the program is written, not that it is in C.** Its largest part, array arithmetic, had a separate routine for each operator and each type. Written again in C as one set of routines, and built with the same compiler, it makes Brandy 37 KB smaller on the ARM2 and 41 KB smaller on the Pi.
 2. **The repetition also hid faults.** Of 288 array sums tried, the original gets 52 wrong or stops with an error. Now all are right.
-3. **The text of `HELP` is the next largest saving**: 28 KB, which could be on the disc.
-4. **With `HELP` on the disc and two compiler options**, it would be 225 KB on the ARM2 and 190 KB on the Pi. Both were built and measured, but not tested.
+3. **The text of `HELP` was the next largest saving**: 28 KB. It is now in a file on the disc.
+4. **With two compiler options as well**, it would be about 225 KB on the ARM2 and 190 KB on the Pi. Both were built and measured, but not tested.
 5. **That is still over three times the size of Acorn's.** Part is features that Acorn's does not have. How much of the rest is more repetition has not been measured.
 
 ## Where the bytes are
 
-The ARM2 version, before array arithmetic was rewritten. Sizes come from the compiler's output and the linker's map.
+The ARM2 version, before array arithmetic was rewritten and the text of `HELP` was moved. Sizes come from the compiler's output and the linker's map.
 
 | Part | Bytes | Share |
 | --- | ---: | ---: |
@@ -81,7 +81,7 @@ It is not only arrays. `SWAP` has the same choice between types written out thre
 
 ### Text
 
-`HELP` describes every keyword, and its text is not compressed. The error messages and the names of keywords are smaller, and are needed.
+`HELP` describes every keyword. Its text was part of the program, which also had code to compare the keyword with each of 164 in turn. The text is now in the file `BHELP`, 21 KB, and a short function finds the entry. The error messages and the names of keywords are smaller, and are needed.
 
 ### Features that Acorn's BASIC does not have
 
@@ -107,28 +107,27 @@ Measured sizes are of real builds. Estimates are marked.
 | Change | ARM2 saves | Pi saves | What is lost |
 | --- | ---: | ---: | --- |
 | **Done:** one set of routines for array arithmetic | 37 KB | 41 KB | Some speed in array sums, as above |
-| 1. Keep the text of `HELP` in a file on the disc | 28 KB | 27 KB | `HELP` needs that disc. A little new code |
-| 2. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
-| 3. Compile everything for size | 4 KB | 20 KB before the rewrite | Speed. The Pi can spare it, but the ARM2 cannot |
-| **1 and 2 on the ARM2; 1 and 3 on the Pi, measured together** | **34 KB** | **34 KB** | |
-| 4. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
-| 5. Pack the file. It unpacks itself when it starts | 139 KB on disc | 113 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
-| 6. Thumb-2 code, on a Pi 2 or later only | | About 53 KB before the rewrite | A separate program for the first Pi and Zero |
+| **Done:** the text of `HELP` in a file on the disc | 28 KB | 26 KB | `HELP` needs that disc |
+| 1. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
+| 2. Compile everything for size | 4 KB | 20 KB before the rewrite | Speed. The Pi can spare it, but the ARM2 cannot |
+| 3. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
+| 4. Pack the file. It unpacks itself when it starts | 122 KB on disc | 97 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
+| 5. Thumb-2 code, on a Pi 2 or later only | | About 53 KB before the rewrite | A separate program for the first Pi and Zero |
 
-For 5, the sizes are from `gzip`. A packer simple enough for a small unpacker would do slightly worse, and the unpacker adds about 1 KB.
+For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker would do slightly worse, and the unpacker adds about 1 KB.
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side holds 200 KB, so Brandy cannot be on it. Packed, it can.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version now fits, by 1,232 bytes, with nothing else on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**
 
 ## What I suggest
 
-1. **Changes 1 and 2**, for every CPU they help. Speed does not suffer.
-2. **Change 3 for the Pi only.**
+1. **Change 1**, for the ARM2. Speed does not suffer.
+2. **Change 2 for the Pi only.**
 3. **Look for the same repetition in the rest**, beginning with assignment, expressions and the statements, and measure each piece in the same way.
-4. **Change 5**, which lets Brandy go on DFS and MMFS discs.
+4. **Change 4**, which lets Brandy go on DFS and MMFS discs.
 
 Whether all this reaches 128 KB is not known. It would mean removing about another 100 KB on the ARM2, so repetition would have to account for much of what is left.

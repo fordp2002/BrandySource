@@ -12,8 +12,8 @@
 #                   only the PC's GCC. CPU=pinative is for PiTubeDirect's Native ARM, a real
 #                   co-processor on a Raspberry Pi. It has no CoPro ROM
 #   make rom        build/arm2/copro.rom, 16 KB
-#   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
-#                   HELP=no with any of these leaves out the text of BASIC's HELP command
+#   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
+#                   text of BASIC's HELP command, for the same disc
 #   make disc       build/arm2/brandy.dat, an ADFS hard disc with Brandy on it; keeps your own files
 #   make setup      once, before the next ones: our plug-ins for Beebium, and its Python package
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
@@ -32,7 +32,6 @@ BRANDY_SRC ?= $(WORKING)/MatrixBrandy/src
 # The version of the installed Beebium
 BEEBIUM_VERSION ?= 0.27.0
 HOST ?= master
-HELP ?= yes
 # With CPU=m68k, which of the family to emulate. The same programs run on them all. With CPU=pinative, which
 # Raspberry Pi: 1 or 2.
 ifeq ($(CPU),m68kfpu)
@@ -82,12 +81,6 @@ BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel call) $(B)/
 BRANDY_FLAGS := -DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
 	-Wno-unused -Ibrandy $(ARCH_INCLUDES) -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
 
-ifeq ($(HELP),no)
-BRANDY_FLAGS += -DNOINLINEHELP
-else ifneq ($(HELP),yes)
-$(error HELP must be yes or no)
-endif
-
 ifeq ($(ROM_CPU),)
 rom:
 	$(error CPU=$(CPU) has no CoPro ROM)
@@ -95,7 +88,7 @@ else
 rom: $(B)/copro.rom
 endif
 
-brandy: $(B)/BRANDY
+brandy: $(B)/BRANDY $(B)/BHELP
 
 ifeq ($(ROM_CPU),$(CPU))
 $(B)/rom/linked: $(ROM_OBJS)
@@ -115,15 +108,19 @@ endif
 $(B)/BRANDY: $(B)/arch/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
 	$(call link_program,0x8000)
 
-# A hard disc with Brandy, the BASIC test programs and ClockSp, a well-known test of BASIC's speed
+$(B)/BHELP: $(BRANDY_SRC)/commands.c tools/make_help.py
+	@mkdir -p $(@D)
+	python3 tools/make_help.py $< $@
+
+# A hard disc with Brandy, its text for HELP, the BASIC test programs and ClockSp, a well-known test of BASIC's speed
 # that comes with Matrix Brandy
 CLOCKSP := $(BRANDY_SRC)/../tests/ClockSp
 
 disc: $(B)/brandy.dat $(if $(filter pinative, $(CPU)), $(B)/brandy.adl)
 
 # The second is a floppy disc, for a real BBC
-$(B)/brandy.dat $(B)/brandy.adl: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
-	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 \
+$(B)/brandy.dat $(B)/brandy.adl: $(B)/BRANDY $(B)/BHELP tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
+	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 $(B)/BHELP \
 		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z)) \
 		$(CLOCKSP),CLOCKSP,FFFF0E00,FFFF802B
 
