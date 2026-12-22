@@ -198,6 +198,8 @@ static int leading_zeros_64(two_words x)
 	return x.part.high != 0 ? leading_zeros(x.part.high) : 32 + leading_zeros(x.part.low);
 }
 
+extern int __div0(void);		/* What to do about a divisor of 0 */
+
 static uint64 divide(uint64 dividend, uint64 divisor, uint64 *remainder)
 {
 	two_words n;
@@ -210,7 +212,7 @@ static uint64 divide(uint64 dividend, uint64 divisor, uint64 *remainder)
 	if (divisor == 0)
 	{
 		*remainder = dividend;
-		return 0;
+		return __div0();
 	}
 	if ((n.part.high | d.part.high) == 0)
 	{
@@ -363,10 +365,4 @@ int64 __fixdfdi(double a)
 		return x.value;
 	}
 	return negative ? -x.value : x.value;
-}
-
-/* What GCC's 32-bit division routines go to when the divisor is 0. The quotient is 0. */
-int __div0(void)
-{
-	return 0;
 }

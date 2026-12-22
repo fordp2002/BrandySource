@@ -17,6 +17,7 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make -j8       build/copro.rom (16 KB, about 4.5 KB used) and build/BRANDY (288 KB)
 	make setup     once: Beebium's ARM with multiply, and its Python package
 	make test      the tests, in Beebium
+	make compare   Brandy against Acorn's BASIC IV and ARM BASIC
 	make run       a Master 128 to use: type *BRANDY
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
@@ -53,7 +54,7 @@ about four seconds.
 | `runtime` | 64-bit arithmetic for the compiler |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
-| `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial and the survey of Matrix Brandy |
+| `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |
 
 ## What does not work

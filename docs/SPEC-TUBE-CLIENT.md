@@ -89,6 +89,8 @@ The client must deal with these while a call is waiting on R2, because the host 
 - Bit 7 set: an error (section 8).
 - Bit 7 clear: a transfer of that type (section 6).
 
+A client can wait inside the interrupt for the rest of these bytes only if the Tube chip works without it. If the same processor core also emulates the chip, it must remember how far it has got and leave after each byte.
+
 ## 6. Transfers
 
 After the type the client must:

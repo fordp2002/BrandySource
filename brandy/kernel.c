@@ -13,6 +13,7 @@
 #include "common.h"
 #include "target.h"
 #include "basicdefs.h"
+#include "errors.h"
 #include "kernel.h"
 #include "swis.h"
 
@@ -73,7 +74,7 @@ static const call_name call_names[] =
 
 static _kernel_oserror last_error;
 
-static _kernel_oserror *set_error(int number, const char *message)
+static _kernel_oserror *keep_error(int number, const char *message)
 {
 	last_error.errnum = number;
 	strncpy(last_error.errmess, message, sizeof(last_error.errmess) - 1);
@@ -82,7 +83,7 @@ static _kernel_oserror *set_error(int number, const char *message)
 
 static _kernel_oserror *host_error(const mos_error *error)
 {
-	return error == NULL ? NULL : set_error(error->number, error->message);
+	return error == NULL ? NULL : keep_error(error->number, error->message);
 }
 
 _kernel_oserror *_kernel_last_oserror(void)
@@ -264,7 +265,7 @@ static _kernel_oserror *find_call(_kernel_swi_regs *r)
 			return NULL;
 		}
 	}
-	return set_error(NOT_AVAILABLE, "SWI name not known");
+	return keep_error(NOT_AVAILABLE, "SWI name not known");
 }
 
 _kernel_oserror *_kernel_swi_c(int number, _kernel_swi_regs *in, _kernel_swi_regs *out, int *carry)
@@ -428,7 +429,7 @@ _kernel_oserror *_kernel_swi_c(int number, _kernel_swi_regs *in, _kernel_swi_reg
 			{
 				if (number < OS_WriteI || number > OS_WriteI + 0xFF)
 				{
-					return set_error(NOT_AVAILABLE, "Not available on this computer");
+					return keep_error(NOT_AVAILABLE, "Not available on this computer");
 				}
 				mos->oswrch(number & 0xFF);
 			}
@@ -538,4 +539,12 @@ int tube_read_clock(char *text)
 unsigned int tube_stack_size(void)
 {
 	return mos->memory_limit - (unsigned int)stack_base - 0x8000;
+}
+
+/* Where all integer division by 0 goes. Brandy does not test for it everywhere, as other
+   processors stop the program. */
+int __div0(void)
+{
+	error(ERR_DIVZERO);
+	return 0;
 }

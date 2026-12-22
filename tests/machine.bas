@@ -21,8 +21,29 @@ SYS "OS_Byte",0,1 TO ,X%:PROCcheck("SYS",X%=1 OR X%=3,TRUE)
 SYS "OS_ReadMonotonicTime" TO T%:PROCcheck("SYS clock",T%>0,TRUE)
 PROCcheck("ADVAL",ADVAL(-1),0)
 PROCcheck("recursion",FNsum(200),20100)
+DIM a%(2),b%(2):z%=0:z=0:z%%=0:z&=0:N%=0
+ON ERROR LOCAL PROCcheck("division "+STR$N%,ERR,18):N%+=1
+WHILE N%<13:PROCdivide(N%):PROCcheck("no error "+STR$N%,0,18):N%+=1:ENDWHILE
+ON ERROR OFF
 PRINT "BAD ";bad%
 END
+DEF PROCdivide(N%)
+CASE N% OF
+WHEN 0:x%=1 DIV z%
+WHEN 1:x%=1 MOD z%
+WHEN 2:x%=5.5 DIV z%
+WHEN 3:x%=5 MOD z
+WHEN 4:x%=5.5 DIV z
+WHEN 5:x%%=1E15 DIV z%%
+WHEN 6:x%%=9876543210123:x%%=x%% MOD z%%
+WHEN 7:x%=1 DIV z&
+WHEN 8:x%=5:x% DIV=0
+WHEN 9:x%%=5:x%% MOD=0
+WHEN 10:a%()=a%() DIV 0
+WHEN 11:a%()=a%() MOD b%()
+WHEN 12:x=1/z
+ENDCASE
+ENDPROC
 DEF FNsum(N%):IF N%=0 THEN =0
 =N%+FNsum(N%-1)
 DEF PROCcheck(what$,got,wanted)

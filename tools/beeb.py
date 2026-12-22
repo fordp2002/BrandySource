@@ -19,11 +19,12 @@ EXTENSIONS = os.environ.get("BEEBIUM_EXTENSIONS", os.path.join(ROOT, "../working
 ROM = os.path.join(ROOT, "build/copro.rom")
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", arm=True, gxr=False):
+def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", arm=True, gxr=False, tube=None):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
-	turn_on_gxr() must then turn on."""
+	turn_on_gxr() must then turn on. With arm=False, tube can be one of Acorn's own co-processors: "65c102"
+	for the Master's internal one, or "aes" for the ARM Evaluation System."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
 	if machine:
@@ -34,6 +35,10 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 		command += ["--floppy", f"0:{os.path.abspath(floppy)}"]
 	if arm:
 		command += ["--extension-dir", EXTENSIONS, "--tube-aes", f"rom={ROM}:multiply=on:ram={memory}"]
+	elif tube == "65c102":
+		command += ["--tube-65c102", "at=internal-tube"]
+	elif tube == "aes":
+		command += ["--tube-aes"]
 	if host == "b":
 		command += [
 			"--fdc", "acorn-1770",
@@ -103,7 +108,7 @@ def turn_on_gxr(beeb, prompt="*"):
 class Beeb:
 	"""A BBC Micro of its own, running as fast as it can. The options are server_command()'s."""
 
-	def __init__(self, port, disc, log, arm=True, gxr=False, **options):
+	def __init__(self, port, disc, log, arm=True, gxr=False, prompt=None, **options):
 		self.log = open(log, "w")
 		self.server = subprocess.Popen(
 			server_command(port, disc, arm=arm, gxr=gxr, **options),
@@ -117,7 +122,7 @@ class Beeb:
 				with open(self.log.name, encoding="utf-8", errors="replace") as text:
 					raise RuntimeError("Beebium stopped: " + text.read()) from None
 			self.beeb.system.set_speed_multiplier(0.0)
-			prompt = "*" if arm else ">"
+			prompt = prompt or ("*" if arm else ">")
 			self.wait_for(lambda text: text.endswith(prompt))
 			if gxr:
 				turn_on_gxr(self.beeb, prompt)

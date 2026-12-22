@@ -28,7 +28,7 @@ PROCcheck("PTR=",BGET#F%,(500*7) AND 255)
 PROCcheck("EXT",EXT#F%,E%)
 CLOSE#F%
 F%=OPENUP("TESTDAT"):PTR#F%=S%:BPUT#F%,99:PTR#F%=S%:PROCcheck("update",BGET#F%,99):CLOSE#F%
-F%=OPENOUT("TESTTXT"):BPUT#F%,"line one":BPUT#F%,"line two":CLOSE#F%
+F%=OPENOUT("TESTTXT"):BPUT#F%,"line one":BPUT#F%,"line two";:CLOSE#F%
 F%=OPENIN("TESTTXT"):A$=GET$#F%:B$=GET$#F%:CLOSE#F%
 PROCcheck("text",A$="line one" AND B$="line two",TRUE)
 PROCcheck("missing",OPENIN("NOTHERE"),0)

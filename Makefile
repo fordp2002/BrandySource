@@ -61,7 +61,7 @@ else ifneq ($(HELP),yes)
 $(error HELP must be yes or no)
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin setup test run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin setup test compare run master
 .SECONDARY:
 
 all: rom brandy
@@ -118,13 +118,17 @@ $(B)/master.made: tools/make_master.py
 test: all master $(B)/tests/arith $(B)/tests/api
 	$(B)/venv/bin/python tools/run_tests.py $(TESTS)
 
+# Compares Brandy with Acorn's BASIC IV and ARM BASIC. See docs/COMPARISON.md
+compare: all master
+	$(B)/venv/bin/python tools/compare.py
+
 run: rom disc master
 	$(B)/venv/bin/python tools/run.py $(B)/brandy.dat --machine $(B)/master.beebium-machine --host $(HOST)
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
 $(B)/tests/api: BASE := 0x100000
 $(B)/tests/%: BASE ?= 0x8000
-$(B)/tests/%: $(B)/libc/crt0.o $(B)/tests/%.o $(LIB_OBJS)
+$(B)/tests/%: $(B)/libc/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(B)/runtime/div0.o
 	$(LINK) -bin -base $(BASE) -o $@ $^
 
 $(B)/tests/%.o: tests/%.c
@@ -177,7 +181,7 @@ $(patsubst %, $(B)/runtime/%.o, $(DIVIDE_PARTS)): $(B)/runtime/%.o: third_party/
 	@mkdir -p $(@D)
 	$(CC) $(ARCH) -xassembler-with-cpp -DL_$* -c $< -o $@
 
-$(B)/runtime/int64.o: runtime/int64.c
+$(B)/runtime/int64.o $(B)/runtime/div0.o: $(B)/runtime/%.o: runtime/%.c
 	@mkdir -p $(@D)
 	$(call compile,)
 
