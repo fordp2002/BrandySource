@@ -288,7 +288,7 @@ index 38ab8bd..cec760b 100644
  /*
  ** 'fileio_printstring' writes a string to a file. If the length of the
 diff --git a/src/functions.c b/src/functions.c
-index 1f59ad3..203ecf3 100644
+index 1f59ad3..34c1f5d 100644
 --- a/src/functions.c
 +++ b/src/functions.c
 @@ -425,12 +425,19 @@ static void fn_right(void) {
@@ -311,6 +311,20 @@ index 1f59ad3..203ecf3 100644
    cp = alloc_string(length);
    memcpy(cp, basicvars.stringwork, length);
    push_strtemp(length, cp);
+@@ -1523,7 +1530,13 @@ static void nextrandom(void) {
+ ** 'randomfraction' returns the pseudo-random number as float fraction
+ */
+ static float64 randomfraction(void) {
++#ifdef TARGET_TUBE
++  /* As Acorn's Basic IV and ARM Basic do it */
++  uint32 seed = lastrandom;
++  uint32 reversed = seed ^ (seed<<8) ^ (seed<<16) ^ (seed<<24) ^ 0x80808080;
++#else
+   uint32 reversed = ((lastrandom>>24)&0xFF)|((lastrandom>>8)&0xFF00)|((lastrandom<<8)&0xFF0000)|((lastrandom<<24)&0xFF000000);
++#endif
+ 
+   DEBUGFUNCMSGIN;
+   DEBUGFUNCMSGOUT;
 diff --git a/src/heap.c b/src/heap.c
 index 15f7064..f8ab4cb 100644
 --- a/src/heap.c

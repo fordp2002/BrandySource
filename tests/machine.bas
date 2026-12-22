@@ -20,6 +20,8 @@ SOUND 1,1,100,2:SOUND &11,-5,50,2
 SYS "OS_Byte",0,1 TO ,X%:PROCcheck("SYS",X%=1 OR X%=3,TRUE)
 SYS "OS_ReadMonotonicTime" TO T%:PROCcheck("SYS clock",T%>0,TRUE)
 PROCcheck("ADVAL",ADVAL(-1),0)
+X=RND(-7):REM The numbers that BASIC IV gives
+PROCcheck("RND 1",RND(1000),606):PROCcheck("RND 2",RND(1000),374):PROCcheck("RND 3",RND(1000),735)
 PROCcheck("recursion",FNsum(200),20100)
 DIM a%(2),b%(2):z%=0:z=0:z%%=0:z&=0:N%=0
 ON ERROR LOCAL PROCcheck("division "+STR$N%,ERR,18):N%+=1

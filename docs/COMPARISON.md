@@ -18,12 +18,12 @@ Beebium's trace of the Tube. The tests are in `tests/compare.txt`, and every dif
 
 | | Tests | Printed the same | Only an error's wording differs | Different | Same calls |
 |---|---|---|---|---|---|
-| BASIC IV's features, on all three | 146 | 82 | 26 | 38 | 134 |
+| BASIC IV's features, on all three | 146 | 84 | 26 | 36 | 134 |
 | BASIC V's features, on the two ARMs | 33 | 12 | 1 | 20 | 29 |
 
 | | `basic4` | `arm` | `brandy` |
 |---|---|---|---|
-| ClockSp 2.01, combined average | 5.09 MHz | 35.74 MHz | 18.37 MHz |
+| ClockSp 2.01, combined average | 5.09 MHz | 35.73 MHz | 18.36 MHz |
 
 "The same" leaves out the order of CR and LF at the end of a line: Acorn's send LF first, Brandy CR.
 "Same calls" leaves out reading and setting the clock, and what each BASIC does after an error.
@@ -34,6 +34,9 @@ Beebium's trace of the Tube. The tests are in `tests/compare.txt`, and every dif
   Brandy relies on the processor to stop the program, which an ARM2 does not do.
 - `GET$#` gave an "EOF" error if the last line of the file had no line end. This is in Brandy's
   RISC OS code, which ignored the MOS's sign that the file had ended.
+
+We also changed how Brandy makes the fraction for `RND(1)` and `RND(n)`, so that `X=RND(-7)` starts the
+same sequence as in both of Acorn's. Unmodified Matrix Brandy gives other numbers.
 
 ## Where Brandy differs from both of Acorn's
 
@@ -49,8 +52,6 @@ These come from Matrix Brandy itself and we have not changed them.
 
 **In what programs see**
 
-- `RND(1)` and `RND(n)` give other numbers from the same seed, so a program that relies on
-  `X=RND(-7)` to repeat a sequence gets a different one. `RND` alone gives the same numbers.
 - `ASN(2)` prints `NAN` and gives no error.
 - Other error numbers: `(-2)^0.5` 20, not 22; `NEXT Q%` in another variable's loop 32, not 33;
   `EVAL("2+")` 16, not 26; `PRINT &` 16, not 28.
