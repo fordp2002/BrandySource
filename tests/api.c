@@ -29,6 +29,9 @@ static mos_error exception_seen;
 #ifdef __m68k__
 static const unsigned short returns_42[] = {0x702A, 0x4E75};	/* MOVEQ #42, D0: RTS */
 static const unsigned short undefined[] = {0x4AFC, 0x4E75};	/* ILLEGAL: RTS */
+#elif defined(__x86_64__)
+static const unsigned char returns_42[] = {0xB8, 0x2A, 0, 0, 0, 0xC3};	/* mov eax, 42: ret */
+static const unsigned char undefined[] = {0x0F, 0x0B, 0xC3};	/* ud2: ret */
 #else
 static const unsigned int returns_42[] = {0xE3A0002A, 0xE1B0F00E};	/* MOV R0, #42: MOVS PC, R14 */
 static const unsigned int undefined[] = {0xEE000000, 0xE1B0F00E};	/* CDP, for a coprocessor */
@@ -77,7 +80,7 @@ static void see_exception(const mos_error *error)
 
 static void check_exceptions(void)
 {
-#ifdef __m68k__
+#ifndef __arm__
 	volatile int zero = 0;
 #endif
 	check("new code", run_code(returns_42, sizeof(returns_42)), 42);
@@ -89,13 +92,15 @@ static void check_exceptions(void)
 	}
 	check("its number", exception_seen.number, 255);
 	check("its message", strstr(exception_seen.message, "nstruction near &0") != NULL, 1);
-#ifdef __m68k__
+#ifndef __arm__
 	mos->on_exception(see_exception);
 	if (setjmp(before_exception) == 0)
 	{
 		check("division by 0", 7 / zero, 1);	/* GCC does not divide for 1 / zero */
 	}
 	check("division's number", exception_seen.number, DIVISION_BY_ZERO);
+#endif
+#ifdef __m68k__
 	/* Before the 68020 a number cannot be read at an odd address, and on no CPU can an instruction */
 	mos->on_exception(see_exception);
 	if (setjmp(before_exception) == 0)

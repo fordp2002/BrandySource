@@ -14,8 +14,13 @@ typedef union
 	double value;
 	struct
 	{
-		uint32 high;	/* Doubles have their high word first on the ARM2. */
+#ifdef __x86_64__
 		uint32 low;
+		uint32 high;
+#else
+		uint32 high;	/* Doubles have their high word first on the ARM2 and the 68000. */
+		uint32 low;
+#endif
 	} part;
 } double_words;
 

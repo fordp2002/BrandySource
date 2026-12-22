@@ -23,6 +23,8 @@ typedef unsigned int uint32;
 
 #if defined(__arm__) || defined(__m68k__)
 #define HIGH 0
+#elif defined(__ILP32__)	/* The PC's CPU as a co-processor */
+#define HIGH 1
 #else
 #define HIGH 1
 /* fdlibm's own, not the PC's. The library has these under their usual names. */

@@ -1145,7 +1145,7 @@ index 78fe028..33699a2 100644
  #include "variables.h"
  #include "miscprocs.h"
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..59618de 100644
+index 4ddd020..a9eac28 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -1325,7 +1325,7 @@ index 4ddd020..59618de 100644
          }
          break;
        case VAR_FLOAT:           /* Word-aligned floating point value */
-@@ -1874,6 +1908,89 @@ void exec_next(void) {
+@@ -1874,6 +1908,94 @@ void exec_next(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -1341,13 +1341,18 @@ index 4ddd020..59618de 100644
 +/*
 +** 'next_float' deals with a 'NEXT' for a loop with a floating point control
 +** variable, unless it cannot tell the sign of the step from the word that has
-+** the sign and exponent, which is the first one. If the value and the limit
-+** are positive and their first words differ, those say which is the larger
++** the sign and exponent. If the value and the limit are positive and those
++** words of theirs differ, they say which is the larger
 +*/
++#ifdef __x86_64__
++#define HIGH_WORD(real) (*((int32 *)&(real)+1))
++#else
++#define HIGH_WORD(real) (*(int32 *)&(real))     /* The first on the ARM2 and the 68000 */
++#endif
 +static SELDOM void next_float(stack_for *fp, byte *p) {
 +  float64 *address = fp->forvar.address.floataddr;
-+  int32 sign = *(int32 *)&fp->fortype.floatfor.floatstep;
-+  int32 limit = *(int32 *)&fp->fortype.floatfor.floatlimit;
++  int32 sign = HIGH_WORD(fp->fortype.floatfor.floatstep);
++  int32 limit = HIGH_WORD(fp->fortype.floatfor.floatlimit);
 +  int32 value;
 +  boolean again;
 +  if (sign == 0) {
@@ -1355,7 +1360,7 @@ index 4ddd020..59618de 100644
 +    return;
 +  }
 +  *address = *address+fp->fortype.floatfor.floatstep;
-+  value = *(int32 *)address;
++  value = HIGH_WORD(*address);
 +  if (value != limit && (uint32)value < 0x7FF00000 && (uint32)limit < 0x7FF00000)
 +    again = sign > 0 ? value<limit : value>limit;
 +  else {
@@ -1415,7 +1420,7 @@ index 4ddd020..59618de 100644
  /*
  ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
  */
-@@ -2259,11 +2376,13 @@ void exec_proc(void) {
+@@ -2259,11 +2381,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -1429,7 +1434,7 @@ index 4ddd020..59618de 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2834,34 @@ void exec_restore(void) {
+@@ -2715,21 +2839,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -1465,7 +1470,7 @@ index 4ddd020..59618de 100644
  }
  
  /*
-@@ -3259,7 +3391,7 @@ void exec_until(void) {
+@@ -3259,7 +3396,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -1474,7 +1479,7 @@ index 4ddd020..59618de 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3493,7 @@ void exec_while(void) {
+@@ -3361,7 +3498,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();

@@ -14,6 +14,9 @@ typedef int jmp_buf[31];
 #elif defined(__m68k__)
 /* D2 to D7, A2 to A7 and the return address */
 typedef int jmp_buf[13];
+#elif defined(__x86_64__)
+/* RBX, RBP, R12 to R15, RSP and the return address */
+typedef long long jmp_buf[8];
 #else
 /* The ARM's v1 to v6, sl, fp, sp and the return address */
 typedef int jmp_buf[10];

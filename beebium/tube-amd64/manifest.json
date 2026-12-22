@@ -1,0 +1,33 @@
+{
+	"name": "brandysource-amd64-coprocessor",
+	"version": "0.1.0",
+	"display_name": "AMD64 Co-Processor",
+	"keywords": ["AMD64", "x86-64", "native", "KVM"],
+	"short_name": "AMD64",
+	"description": "BrandySource's native co-processor: a board connected through the Tube whose CPU is the PC's own. It needs Linux's KVM.",
+	"library": "brandysource-amd64-coprocessor",
+	"attaches_to": ["tube"],
+	"cli": "tube-amd64",
+	"parameters": [
+		{
+			"key": "rom",
+			"label": "CoPro ROM",
+			"type": "filepath",
+			"description": "The path of the CoPro ROM: 16, 32 or 64 KB",
+			"required": true
+		},
+		{
+			"key": "ram",
+			"label": "Memory",
+			"type": "string",
+			"default": "64",
+			"choices": [
+				{"value": "4", "label": "4 MB", "description": "As the other co-processors have."},
+				{"value": "16", "label": "16 MB", "description": "All that a 68000 or a 26-bit ARM could have."},
+				{"value": "64", "label": "64 MB", "description": "The most that the ROM can say."}
+			],
+			"required": false,
+			"description": "How much memory it has."
+		}
+	]
+}

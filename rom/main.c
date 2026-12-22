@@ -201,6 +201,10 @@ void rom_main(void)
 		{
 			print("ARM");
 		}
+		else if (api.machine == MACHINE_X86_64)
+		{
+			print("AMD64");
+		}
 		else
 		{
 			print_decimal(api.cpu);

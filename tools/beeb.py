@@ -23,13 +23,14 @@ CPU_BUILD = os.path.join(BUILD, CPU)
 MODEL = os.environ.get("MODEL", "68030" if CPU == "m68kfpu" else "68000")
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=None, fpu=True):
+def server_command(port, disc, machine=None, floppy=None, memory=None, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=None, fpu=True):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
 	turn_on_gxr() must then turn on. With ours=False, tube can be one of Acorn's own co-processors: "65c102"
 	for the Master's internal one, or "aes" for the ARM Evaluation System.
-	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB.
+	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB:
+	if not given, 64 for amd64 and 4 for the others.
 	cpu is which co-processor of ours to have. model is which of the 68000 family, and clock is its speed
 	in MHz, 8, 16 or 50: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
 	m68kfpu has a 68882 as well, unless fpu is False."""
@@ -44,7 +45,10 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 	if ours:
 		rom = os.path.join(BUILD, cpu, "copro.rom")
 		command += ["--extension-dir", EXTENSIONS]
-		if cpu in ("m68k", "m68kfpu"):
+		memory = memory or (64 if cpu == "amd64" else 4)
+		if cpu == "amd64":
+			command += ["--tube-amd64", f"rom={rom}:ram={memory}"]
+		elif cpu in ("m68k", "m68kfpu"):
 			clock = clock or {"68020": 16, "68030": 50}.get(model, 8)
 			command += ["--tube-68000", f"rom={rom}:cpu={model}:ram={memory}:clock={clock}"]
 			if fpu and cpu == "m68kfpu":

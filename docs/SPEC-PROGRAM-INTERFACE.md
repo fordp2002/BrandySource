@@ -4,7 +4,7 @@
 
 **Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
 
-Everything here is built and tested on the ARM2 and the 68000. What section 7 says about other CPUs is a plan.
+Everything here is built and tested on the ARM2, the 68000 family and, as a trial, the PC's own x86-64. What section 7 says about other CPUs is a plan.
 
 ## 1. How a program arrives
 
@@ -106,7 +106,7 @@ void on_exception(void (*handler)(const mos_error *error));
 | ARM, 64-bit | 183 |
 | RISC-V | 243 |
 
-`abi` is 0 for the CPU's standard C calling convention. The only other value so far is 1, for APCS-26 on 26-bit ARMs.
+`abi` is 0 for the CPU's standard C calling convention. There are two other values so far: 1 for APCS-26 on 26-bit ARMs, and 2 for x32, which is x86-64 with 32-bit addresses.
 
 ## 7. `CALL` and `USR` in BASIC
 
@@ -144,7 +144,7 @@ These are errors in BASIC, and the code is not entered:
 | A 64-bit integer or a byte variable (`x%%`, `x&`, `]x`), or an array of them. They have no Archimedes type | 6 |
 | An array that has not been dimensioned | 14 |
 | More than 64 variables | 31 |
-| An address that is not a multiple of 4 (of 2 on the 68000), or is outside BASIC's workspace and what is above it | 242 |
+| An address that is not a multiple of 4 (of 2 on the 68000; any will do on x86-64), or is outside BASIC's workspace and what is above it | 242 |
 
 ### On 26-bit ARM
 
@@ -186,6 +186,24 @@ The same values are in registers, in the same order as on the ARM.
 - `USR` returns D0. It has no parameters, and ignores V.
 - A division by 0 in the code is BASIC's error 18. Any other exception ends BASIC.
 - **`!x` and `|x` may be at an odd address**, where the CPU cannot read a word. `!x` also has its low byte first, as `!` has on every CPU, while `x%` and `x%(n)` are in the CPU's own order. Both are type `&04`, so the code cannot tell which it has been given.
+
+### On x86-64
+
+| Register | At entry |
+| --- | --- |
+| EAX, EBX, ECX, EDX, ESI, EDI, R8D, R9D | `A%` to `H%` |
+| R10 | The ROM's table (`api`) |
+| R11 | The parameter list |
+| R12 | The number of parameters |
+| R13 | BASIC's string accumulator, 256 bytes |
+| RBP, R14, R15 | Undefined |
+| RSP | The stack, with the return address on it, and at least 16 KB free |
+
+- The upper half of each register is 0. The code runs in 64-bit mode, and returns with `RET`. It can change every register except RSP.
+- The table's functions are C functions with the x32 convention: values in EDI, ESI, EDX and so on, and RSP a multiple of 16 before the `CALL`. They can change R10 and R11, but keep R12 and R13. RSP is 8 more than a multiple of 16 at entry, so one `PUSH` puts it right.
+- **To report an error from `CALL`**, it returns with the overflow flag set and EAX pointing to the error: a word with its number, then the text ended by 0. Overflow is clear at entry, but arithmetic can set it, so code that has no error to report should end with `TEST EAX, EAX`, which clears it.
+- `USR` returns EAX. It has no parameters, and ignores overflow.
+- A division by 0 in the code is BASIC's error 18. Any other exception ends BASIC.
 
 ### On other CPUs
 
@@ -260,6 +278,18 @@ A program must not read the status register, and must touch no odd address with 
 | `&100` to `&1FF` | `OS_WriteI` | The character is the number's low byte | |
 
 Any other number gives error `&1E6`, `No such SWI`. Names and commands end with `&0D` or 0. The command line ends with `&0D`, not 0 as on the Archimedes, and `OS_GetEnv` does not give the time the program started.
+
+### The x86-64 platform
+
+| Item | Value |
+| --- | --- |
+| `memory_start` | `&8000` |
+| `memory_limit` | `&400000`, `&1000000` or `&4000000` for 4, 16 or 64 MB |
+| `machine`, `abi` | 62, 2 |
+| Mode at entry | 64-bit, with the highest privilege and interrupts on |
+| EDI at entry | `api` |
+
+[A co-processor with the PC's own CPU](PLAN-AMD64.md) has the board's memory map.
 
 ## 10. Checks
 

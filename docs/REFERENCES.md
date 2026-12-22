@@ -14,7 +14,7 @@ This is for people porting the CoPro ROM or building its tests. It says what Bra
 
 1. **We do not need code from PiTubeDirect.** Our Tube client is already separate from the CPU's own code. The two agree on every call.
 2. **A Tube client that waits inside an interrupt will not work with every emulated Tube chip.** Ours waits. This matters for the RP2350.
-3. **Beebium cannot run a native co-processor as it stands.** It needs a co-processor to run an exact number of cycles when asked.
+3. **Beebium has no rules for a native co-processor.** It needs a co-processor to run an exact number of cycles when asked. A plug-in can get round this: [A co-processor with the PC's own CPU](PLAN-AMD64.md).
 4. **Beebium's Tube trace can supply the record of calls that the comparison tests need.** I tried it on our ROM and it works.
 5. **Our `MUL` and `MLA` timings have not been checked on a real ARM2.** AESulator's have been checked on a real board, but that board is an ARM1.
 
@@ -72,7 +72,7 @@ For a 68000 the guide's advice is to run whole instructions, count their cycles 
 
 This means machine code of the PC itself, not emulated. Beebium's rules do not provide for it: such code has no cycle count and cannot be stopped after a given number of instructions. The guide plans to let a co-processor use its own thread, but under the same rules.
 
-There are two ways to fit one in. Neither has been tried.
+There are two ways to fit one in. [A co-processor with the PC's own CPU](PLAN-AMD64.md) combines them, and works.
 
 | | Take turns | Run freely |
 | --- | --- | --- |
@@ -110,6 +110,6 @@ Both match our [Tube client specification](SPEC-TUBE-CLIENT.md). Limits to allow
 | --- | --- |
 | Now, if comparison tests are next | Write a recorder that turns the trace into a list of calls. The byte order is in section 4 of the Tube specification |
 | At the 68000 | Start from AESulator's structure and time budget |
-| At the native PC | Choose between the two ways above |
+| At the native PC | Done, with both ways: see [its document](PLAN-AMD64.md) |
 | At the RP2350 | Keep the Tube chip out of the processor core that runs the client, or change the client to leave after each byte |
 | Whenever Beebium is upgraded | Build our plug-in again. Our patch still applies to 0.28.1, but has not been built or run there |

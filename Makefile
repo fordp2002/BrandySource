@@ -8,7 +8,8 @@
 #                   arch: CPU=m68k is for the 68000, and needs the compiler that
 #                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010, MODEL=68020 or MODEL=68030
 #                   tests or runs the same programs on one of those. CPU=m68kfpu is for a 68030
-#                   with a 68882 floating point unit
+#                   with a 68882 floating point unit. CPU=amd64 is for the PC's own CPU, and needs
+#                   only the PC's GCC
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
@@ -17,6 +18,7 @@
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
 #   make test-68000 tests the 68000 plug-in for Beebium. This needs the 68000 compiler, which
 #                   tools/build_gcc_m68k.sh builds
+#   make test-amd64 tests what is special about the co-processor that is the PC's own CPU
 #   make compare    compares Brandy on each CPU with Acorn's BASIC IV and ARM BASIC. See
 #                   docs/COMPARISON.md. This too needs the 68000 compiler
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
@@ -46,7 +48,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 setup test test-68000 compare run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 setup test test-68000 test-amd64 compare run master
 .SECONDARY:
 .DEFAULT_GOAL := all
 
@@ -122,9 +124,9 @@ patch:
 	git -C $(WORKING)/MatrixBrandy diff $$(sed -n 's/^BRANDY_COMMIT=//p' tools/fetch.sh) \
 		--output=$(CURDIR)/patches/MatrixBrandy.patch -- src
 
-# What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, and Beebium's
-# Python package
-setup: plugin plugin-68000 $(SHARED)/venv/.done
+# What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, the PC's
+# own CPU if it is of the right kind, and Beebium's Python package
+setup: plugin plugin-68000 $(if $(filter x86_64, $(shell uname -m)), plugin-amd64) $(SHARED)/venv/.done
 
 plugin:
 	tools/build_plugin.sh $(BEEBIUM_VERSION) $(WORKING) $(SHARED)/plugin
@@ -135,6 +137,10 @@ PLUGIN_68000 := $(MAKE) -C beebium/tube-68000 SOURCE=$(CURDIR)/$(SHARED)/plugin/
 
 plugin-68000: plugin
 	$(PLUGIN_68000)
+
+plugin-amd64: plugin
+	$(MAKE) -C beebium/tube-amd64 SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
+		B=$(CURDIR)/$(SHARED)/plugin/tube-amd64 OUTPUT=$(abspath $(WORKING))/beebium-extensions
 
 $(SHARED)/venv/.done:
 	python3 -m venv $(SHARED)/venv
@@ -155,6 +161,10 @@ test-68000: plugin-68000
 	$(MAKE) CPU=m68k rom
 	$(PLUGIN_68000) test ROM=$(CURDIR)/$(SHARED)/m68k/copro.rom
 	$(PYTHON) tools/test_68000.py $(SHARED)/plugin/tube-68000/test.rom $(SHARED)/plugin/tube-68000/test.log
+
+test-amd64: plugin-amd64 master
+	$(MAKE) CPU=amd64 all
+	CPU=amd64 $(SHARED)/venv/bin/python tools/test_amd64.py
 
 compare: master
 	$(MAKE) CPU=arm2 all
@@ -218,5 +228,8 @@ $(patsubst %, $(B)/brandy/%.o, assign evaluate lvalue mainstate stack statement)
 $(B)/brandy/%.o: $(BRANDY_SRC)/%.c
 	@mkdir -p $(@D)
 	$(call compile,$(BRANDY_FLAGS))
+
+# The options for the compiler are there
+$(ROM_OBJS) $(LIB_OBJS) $(BRANDY_OBJS) $(C_TESTS:=.o) $(B)/arch/crt0.o: arch/$(CPU)/arch.mk
 
 -include $(wildcard $(B)/*/*.d)

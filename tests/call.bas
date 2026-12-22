@@ -1,12 +1,14 @@
-REM call.bas - CALL and USR to machine code, for the ARM2 and for the 68000
+REM call.bas - CALL and USR to machine code, for the ARM2, the 68000 and a PC's CPU
 REM Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026
 REM Licence: GPL-3.0
 bad%=0
 ON ERROR PRINT REPORT$;" at line ";ERL:PRINT "BAD 99":END
 DIM code% 2000,out% 200,mem% 100
-REM Each CPU's code is in its own units: words for the ARM, and 16 bits for the 68000. The program's header
-REM says which CPU this is.
+REM Each CPU's code is in its own units: words for the ARM, 16 bits for the 68000 and bytes for a PC's CPU.
+REM The program's header says which CPU this is.
 arm%=?&800C=40:cpu$="68000":unit%=2:IF arm% cpu$="arm":unit%=4
+amd64%=?&800C=62:IF amd64% cpu$="amd64":unit%=1
+low_first%=arm% OR amd64%
 P%=code%
 REPEAT
 READ for$,name$,units%
@@ -136,6 +138,56 @@ DATA 68000,divide,3
 DATA &80FC,&0,&4E75
 DATA 68000,trap,11
 DATA &41FA,&C,&2008,&91C8,&5A48,&4E4C,&4E75,&4E4F,&5355,&4348,&0
+REM The same for the PC's CPU, in bytes
+DATA amd64,registers,65
+DATA &67,&41,&89,&1,&67,&41,&89,&59,&4,&67,&41,&89,&49,&8,&67,&41
+DATA &89,&51,&C,&67,&41,&89,&71,&10,&67,&41,&89,&79,&14,&67,&45,&89
+DATA &41,&18,&67,&45,&89,&49,&1C,&67,&45,&89,&51,&20,&67,&45,&89,&59
+DATA &24,&67,&45,&89,&61,&28,&67,&45,&89,&69,&2C,&B8,&2A,&0,&0,&0
+DATA &C3
+DATA amd64,list,12
+DATA &89,&C7,&44,&89,&DE,&43,&8D,&C,&24,&F3,&A5,&C3
+DATA amd64,follow,10
+DATA &41,&8B,&13,&8B,&12,&89,&C0,&89,&10,&C3
+DATA amd64,double,12
+DATA &41,&8B,&13,&8B,&2,&1,&C0,&89,&2,&85,&C0,&C3
+DATA amd64,negate,8
+DATA &41,&8B,&13,&80,&72,&7,&80,&C3
+DATA amd64,sum,43
+DATA &41,&8B,&13,&8B,&12,&83,&C2,&4,&83,&7A,&FC,&0,&75,&F7,&8B,&32
+DATA &83,&C2,&4,&89,&D7,&89,&F1,&31,&C0,&3,&7,&83,&C7,&4,&FF,&C9
+DATA &75,&F7,&89,&F1,&89,&D7,&F3,&AB,&85,&C0,&C3
+DATA amd64,negateall,33
+DATA &41,&8B,&13,&8B,&12,&83,&C2,&4,&83,&7A,&FC,&0,&75,&F7,&8B,&A
+DATA &83,&C2,&4,&80,&72,&7,&80,&83,&C2,&8,&FF,&C9,&75,&F5,&85,&C0
+DATA &C3
+DATA amd64,byte,8
+DATA &41,&8B,&13,&FE,&2,&85,&C0,&C3
+DATA amd64,shorten,9
+DATA &41,&8B,&13,&FE,&4A,&4,&85,&C0,&C3
+DATA amd64,fill,23
+DATA &41,&8B,&13,&C6,&42,&4,&C8,&44,&89,&2A,&44,&89,&EF,&B0,&41,&B9
+DATA &C8,&0,&0,&0,&F3,&AA,&C3
+DATA amd64,swap,23
+DATA &41,&8B,&13,&41,&8B,&7B,&8,&8B,&2,&87,&7,&89,&2,&8A,&42,&4
+DATA &86,&47,&4,&88,&42,&4,&C3
+DATA amd64,ends,44
+DATA &41,&8B,&13,&8B,&12,&83,&C2,&4,&83,&7A,&FC,&0,&75,&F7,&8B,&A
+DATA &83,&C2,&4,&FF,&C9,&8D,&3C,&89,&1,&D7,&8B,&2,&87,&7,&89,&2
+DATA &8A,&42,&4,&86,&47,&4,&88,&42,&4,&85,&C0,&C3
+DATA amd64,fail,20
+DATA &8D,&5,&5,&0,&0,&0,&B1,&7F,&FE,&C1,&C3,&4D,&0,&0,&0,&4F
+DATA &6F,&70,&73,&0
+DATA amd64,stray,10
+DATA &B8,&1,&0,&0,&0,&B1,&7F,&FE,&C1,&C3
+DATA amd64,write,16
+DATA &55,&BF,&2A,&0,&0,&0,&41,&8B,&42,&18,&FF,&D0,&5D,&85,&C0,&C3
+DATA amd64,wreck,42
+DATA &31,&DB,&31,&C9,&31,&D2,&31,&F6,&31,&FF,&31,&ED,&45,&31,&C0,&45
+DATA &31,&C9,&45,&31,&D2,&45,&31,&DB,&45,&31,&E4,&45,&31,&ED,&45,&31
+DATA &F6,&45,&31,&FF,&B8,&7,&0,&0,&0,&C3
+DATA amd64,divide,5
+DATA &31,&C9,&F7,&F1,&C3
 DATA end,end,0
 REM Registers and USR
 A%=1:B%=-2:C%=3:D%=4:E%=5:F%=6:G%=7:H%=out%
@@ -192,7 +244,7 @@ P%=POS:CALL write%:PROCcheck("oswrch",POS,P%+1):PRINT
 PROCcheck("USR's V",USR(fail%)>code%,TRUE):CALL stray%
 FOR N%=1 TO 13:READ want%:PROCfails(N%,want%):NEXT
 DATA 77,242,242,242,242,19,19,6,6,6,14,31,16
-IF NOT arm% FOR N%=14 TO 16:READ want%:PROCfails(N%,want%):NEXT
+IF NOT arm% FOR N%=14 TO 16+amd64%:READ want%:PROCfails(N%,want%):NEXT
 DATA 18,18,254
 PROCcheck("FN in the list",FNagain(3),8)
 PRINT "BAD ";bad%
@@ -212,7 +264,7 @@ ON ERROR LOCAL PROCcheck("error "+STR$N%,ERR,want%):IF N%=1 PROCcheck("message",
 CASE N% OF
 WHEN 1:CALL fail%
 WHEN 2:CALL &1000
-WHEN 3:CALL code%+1
+WHEN 3:IF amd64% CALL &7FFF ELSE CALL code%+1
 WHEN 4:CALL &FFF4,x%
 WHEN 5:x%=USR(&7000000)
 WHEN 6:CALL list%,long$
@@ -234,11 +286,13 @@ IF got<>wanted PRINT what$;": got ";got;" not ";wanted:bad%+=1
 ENDPROC
 DEF PROCstore(value%)
 IF for$=cpu$ THEN
-IF arm% !P%=value% ELSE ?P%=value% DIV 256:P%?1=value%
+IF arm% !P%=value%
+IF amd64% ?P%=value%
+IF unit%=2 ?P%=value% DIV 256:P%?1=value%
 P%+=unit%
 ENDIF
 ENDPROC
 REM A word that machine code or BASIC itself stored. ! has the low byte first on every CPU.
 DEF FNword(P%)
-IF arm% THEN =!P%
+IF low_first% THEN =!P%
 =?P%<<24 OR P%?1<<16 OR P%?2<<8 OR P%?3

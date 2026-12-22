@@ -31,9 +31,9 @@ OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030"}.get(CPU
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
-HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0)}[CPU]
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2)}[CPU]
 # The least and the most memory it can have, in MB
-MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16)}[CPU]
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64)}[CPU]
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
@@ -63,7 +63,7 @@ def make_files():
 	order, machine, abi = HEADER
 	for name, words in (
 		("FOREIGN", (0x4C, 0, 0, 0, 0)),
-		("WRONGCPU", (0, 0x72506F43, 1, 62, 0)),
+		("WRONGCPU", (0, 0x72506F43, 1, 243, 0)),
 		("TOONEW", (0, 0x72506F43, 9999, machine, abi)),
 	):
 		program = os.path.join(OUTPUT, name)
@@ -493,7 +493,7 @@ def run(name):
 
 def main(names):
 	every = [name[5:] for name in globals() if name.startswith("test_")]
-	if CPU == "arm2":
+	if CPU in ("arm2", "amd64"):
 		every.remove("trap")
 	if CPU != "m68kfpu":
 		every.remove("without_fpu")
