@@ -40,6 +40,9 @@ endif
 .PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 setup test test-68000 compare run master
 .SECONDARY:
 
+# The test programs in C
+C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath)
+
 include arch/$(CPU)/arch.mk
 
 ifeq ($(BRANDY_READY),no)
@@ -127,7 +130,7 @@ $(SHARED)/master.made: tools/make_master.py
 	$(PYTHON) tools/make_master.py $(SHARED)/master.beebium-machine
 	touch $@
 
-test: all master $(B)/tests/arith $(B)/tests/api $(EXTRA_TESTS)
+test: all master $(C_TESTS) $(EXTRA_TESTS)
 	$(PYTHON) tools/run_tests.py $(TESTS)
 
 test-68000: plugin-68000
@@ -142,10 +145,13 @@ run: rom disc master
 	$(PYTHON) tools/run.py $(B)/brandy.dat --machine $(SHARED)/master.beebium-machine --host $(HOST)
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
+$(C_TESTS): BASE := 0x8000
 $(B)/tests/api: BASE := $(API_BASE)
-$(B)/tests/arith: BASE := 0x8000
-$(B)/tests/arith $(B)/tests/api: $(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
+$(C_TESTS): $(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(BASE))
+
+# These call the library even for what the compiler could do itself
+$(B)/tests/clib.o $(B)/tests/clibmath.o: FLAGS += -fno-builtin
 
 $(B)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)

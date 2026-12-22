@@ -627,6 +627,9 @@ LSYM(Lml_u):
 	bicle	xh, xh, #0x7fffffff
 	RETLDM	"r4, r5, r6" le
 
+	@ The top 12 bits of lr are already in xl. Only the rest is left over.
+	mov	lr, lr, lsl #12
+
 	@ Find out proper shift value.
 LSYM(Lml_r):
 	mvn	r4, r4, asr #19

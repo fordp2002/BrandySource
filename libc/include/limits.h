@@ -9,8 +9,14 @@
 #define COPRO_LIMITS_H
 
 #define CHAR_BIT 8
+/* A plain char has a sign on the 68000, but not on the ARM */
+#ifdef __CHAR_UNSIGNED__
 #define CHAR_MIN 0
 #define CHAR_MAX 255
+#else
+#define CHAR_MIN (-128)
+#define CHAR_MAX 127
+#endif
 #define UCHAR_MAX 255
 #define SHRT_MAX 32767
 #define INT_MAX 2147483647

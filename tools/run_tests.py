@@ -47,6 +47,8 @@ def make_disc(path):
 	files += [
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
 		f"{CPU_BUILD}/tests/api,API,100000,100000",
+		f"{CPU_BUILD}/tests/clib,CLIB,8000,8000",
+		f"{CPU_BUILD}/tests/clibmath,CLIBMATH,8000,8000",
 	]
 	if os.path.exists(f"{CPU_BUILD}/tests/trap"):
 		files.append(f"{CPU_BUILD}/tests/trap,TRAP,8000,8000")
@@ -127,6 +129,30 @@ def test_floppy_api(beeb):
 	"""api.c on a floppy disc, from which each byte comes with an interrupt."""
 	beeb.type("DIR :4")
 	test_api(beeb)
+
+
+def test_clib(beeb):
+	"""clib.c: the C library's strings, memory, conversions, files and so on."""
+	beeb.type("CLIB")
+	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M) and text.endswith("*"), 60)
+	expect_in("clib", text, "BAD 0\n*")
+	beeb.type('*RUN CLIB AGAIN "TWO WORDS" X')
+	expect_in("clib again", beeb.wait_for(lambda text: re.search(r"^AGAIN \d+$", text, re.M)), "AGAIN 0")
+	beeb.type("CLIB ABORT")
+	beeb.wait_for("Program stopped: abort()\n*")
+
+
+def test_floppy_clib(beeb):
+	"""clib.c on a floppy disc."""
+	beeb.type("DIR :4")
+	test_clib(beeb)
+
+
+def test_clibmath(beeb):
+	"""The library's mathematical functions give what they give on a PC, to the last bit."""
+	beeb.type("CLIBMATH")
+	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), 100)
+	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath.txt").splitlines())
 
 
 def test_trap(beeb):
@@ -389,6 +415,7 @@ OPTIONS = {
 	"model_b_graphics": {"host": "b", "gxr": True},
 	"model_b_circles": {"host": "b", "gxr": True},
 	"floppy": {"floppy": os.path.join(OUTPUT, "floppy.adl")},
+	"floppy_clib": {"floppy": os.path.join(OUTPUT, "floppy_clib.adl")},
 	"floppy_api": {"floppy": os.path.join(OUTPUT, "floppy_api.adl")},
 }
 

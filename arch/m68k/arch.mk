@@ -14,8 +14,10 @@ ARCH := -m68000 -msoft-float
 ROM_SIZE := 16384
 API_BASE := 0x100000
 
-# GCC's own library has all the arithmetic
-RUNTIME_OBJS := $(shell $(CC) $(ARCH) -print-libgcc-file-name)
+# GCC's own library has all the arithmetic, but some of its floating point is wrong. Our corrected copy of
+# that comes first, so it is used instead. The ROM needs only whole numbers.
+LIBGCC := $(shell $(CC) $(ARCH) -print-libgcc-file-name)
+RUNTIME_OBJS := $(B)/runtime/double.o $(B)/runtime/float.o $(LIBGCC)
 DIV0_OBJ :=
 
 # The calls by TRAP #12, and their test, which is all in machine code
@@ -24,14 +26,14 @@ EXTRA_TESTS := $(B)/tests/trap
 
 # There is no Brandy for this CPU yet
 BRANDY_READY := no
-TESTS ?= api model_b_api floppy_api arith trap
+TESTS ?= api model_b_api floppy_api arith trap clib floppy_clib clibmath
 
 define compile
 $(CC) $(FLAGS) -std=gnu99 -ffunction-sections -fdata-sections $(1) -MT $@ -MF $(@:.o=.d) -c $< -o $@
 endef
 
 define link_rom
-$(LINK) -T arch/m68k/rom.ld -Map $@.map -o $@.elf $(filter %.o %.a, $^) $(RUNTIME_OBJS)
+$(LINK) -T arch/m68k/rom.ld -Map $@.map -o $@.elf $(filter %.o %.a, $^) $(LIBGCC)
 $(OBJCOPY) -O binary $@.elf $@
 endef
 
@@ -40,8 +42,12 @@ $(LINK) -T arch/m68k/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filte
 $(OBJCOPY) -O binary $@.elf $@
 endef
 
+$(B)/runtime/%.o: third_party/libgcc/lb1sf68.S
+	@mkdir -p $(@D)
+	$(CC) $(ARCH) -xassembler-with-cpp -DL_$* -c $< -o $@
+
 $(B)/rom/linked: arch/m68k/rom.ld
-$(B)/tests/arith $(B)/tests/api $(B)/tests/trap: arch/m68k/program.ld
+$(C_TESTS) $(EXTRA_TESTS): arch/m68k/program.ld
 
 $(B)/tests/trap: $(B)/tests/trap.o
 	$(call link_program,0x8000)
