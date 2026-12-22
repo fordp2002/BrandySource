@@ -26,14 +26,14 @@ import sys
 import make_adfs
 import run_tests
 import tube_trace
-from beeb import BEEBIUM, Beeb, free_port
+from beeb import BEEBIUM, CPU_BUILD, Beeb, free_port
 
 ARM_BASIC_DISC = os.path.join(BEEBIUM, "../share/beebium/discs/library/acorn-aes-disc-3-basic-and-utilities-2.adl")
 CLOCKSP = os.path.join(run_tests.BUILD, "../../working/MatrixBrandy/tests/ClockSp")
 OUTPUT = os.path.join(run_tests.BUILD, "compare")
 MACHINES = {
-	"basic4": {"arm": False, "tube": "65c102"},
-	"arm": {"arm": False, "tube": "aes", "prompt": "A*"},
+	"basic4": {"ours": False, "tube": "65c102"},
+	"arm": {"ours": False, "tube": "aes", "prompt": "A*"},
 	"brandy": {},
 }
 FIRST = 1000
@@ -98,7 +98,7 @@ def start(which, name, files):
 	if os.path.exists(stem + ".dat"):
 		os.remove(stem + ".dat")
 	if which == "brandy":
-		files = files + [f"{run_tests.BUILD}/BRANDY,BRANDY,8000,8000"]
+		files = files + [f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"]
 	elif which == "arm":
 		with open(stem + ".ab", "wb") as file:
 			file.write(arm_basic())

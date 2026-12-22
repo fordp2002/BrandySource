@@ -24,10 +24,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import graphics
 import make_adfs
-from beeb import ROOT, Beeb, TimedOut, free_port
+from beeb import BUILD, CPU_BUILD, ROOT, Beeb, TimedOut, free_port
 
-BUILD = os.path.join(ROOT, "build")
-OUTPUT = os.path.join(BUILD, "test")
+OUTPUT = os.path.join(CPU_BUILD, "test")
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
@@ -42,9 +41,9 @@ def make_disc(path):
 	if os.path.exists(path):
 		os.remove(path)		# Or make_adfs would keep what the last test saved
 	files = [
-		f"{BUILD}/BRANDY,BRANDY,8000,8000",
-		f"{BUILD}/tests/arith,ARITH,8000,8000",
-		f"{BUILD}/tests/api,API,100000,100000",
+		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
+		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
+		f"{CPU_BUILD}/tests/api,API,100000,100000",
 	]
 	for name in sorted(os.listdir(TESTS)):
 		stem, extension = os.path.splitext(name)
@@ -175,7 +174,7 @@ def test_disc(beeb):
 	path = os.path.join(OUTPUT, "disc.dat")
 	with open(path, "rb") as file:
 		before = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
-	make_adfs.main([path, f"{BUILD}/BRANDY,BRANDY,8000,8000"])
+	make_adfs.main([path, f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"])
 	with open(path, "rb") as file:
 		after = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
 	expect("files kept", [item.key() for item in after], [item.key() for item in before])
@@ -208,7 +207,7 @@ def test_programs(beeb):
 
 def test_help(beeb):
 	"""HELP explains a keyword, or says that it was left out (make HELP=no)."""
-	with open(os.path.join(BUILD, "brandy/options"), encoding="ascii") as file:
+	with open(os.path.join(CPU_BUILD, "brandy/options"), encoding="ascii") as file:
 		wanted = "Detailed help not available" if "NOINLINEHELP" in file.read() else "SWAP"
 	beeb.start_brandy()
 	answer = beeb.command('HELP "SWAP"').split("\n", 1)[1]
@@ -322,7 +321,7 @@ def test_model_b_circles(beeb):
 
 def compare_graphics(beeb, test, letter="G", chosen=graphics.SCENES, different=(), **options):
 	"""Compares Brandy's pictures with those of BASIC on another machine, which has the options given."""
-	basic = start(test + "-basic", arm=False, **options)
+	basic = start(test + "-basic", ours=False, **options)
 	try:
 		beeb.start_brandy()
 		beeb.type(f'CHAIN "{letter}BRANDY"')

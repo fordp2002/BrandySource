@@ -12,6 +12,7 @@
 	},
 	"C_Cpp.default.includePath": [
 		"${workspaceFolder}/include",
+		"${workspaceFolder}/arch/arm2",
 		"${workspaceFolder}/libc/include",
 		"${workspaceFolder}/libc",
 		"${workspaceFolder}/brandy"

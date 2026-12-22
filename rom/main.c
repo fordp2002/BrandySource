@@ -6,14 +6,13 @@
  */
 
 #include "tube.h"
+#include "machine.h"
 
 #define COMMAND_LENGTH 255
 
 /* These are cleared each time the ROM restarts. What must survive is in initialised data. */
 static char command[COMMAND_LENGTH + 1];
 static unsigned char banner_shown = 0xFF;	/* 0xFF until the banner has been sent */
-
-#define MEMORY_START 0x8000	/* What is below is the ROM's */
 
 static const mos_error *api_oscli(const char *line);
 static const mos_error *api_osbyte(int a, int *x, int *y, int *carry);
@@ -39,8 +38,8 @@ static mos_api api =
 	tube_osgbpb,
 	tube_osfind,
 	MEMORY_START,
-	MACHINE_ARM,
-	ABI_APCS_26
+	THIS_MACHINE,
+	THIS_ABI
 };
 
 static void print(const char *s)
@@ -64,25 +63,36 @@ static void print_hex(unsigned int value)
 	}
 }
 
+/* For numbers below 100,000. The ROM has no division. */
+static void print_decimal(unsigned int value)
+{
+	static const unsigned int units[] =
+	{
+		10000, 1000, 100, 10, 1
+	};
+	int started = 0;
+	int n;
+	for (n = 0; n < 5; n++)
+	{
+		int digit = '0';
+		while (value >= units[n])
+		{
+			value -= units[n];
+			digit++;
+		}
+		if (digit != '0' || started || n == 4)
+		{
+			tube_oswrch(digit);
+			started = 1;
+		}
+	}
+}
+
 static void print_error(const mos_error *error)
 {
 	print("\n");
 	print(error->message);
 	print("\n");
-}
-
-/* Finds the end of RAM, 2 or 4 MB, by whether the third megabyte remembers what it is told. */
-static unsigned int find_memory_limit(void)
-{
-	volatile unsigned int *third = (volatile unsigned int *)0x200000;
-	unsigned int old = *third;
-	int present;
-	*third = 0x55AA1234;
-	present = *third == 0x55AA1234;
-	*third = 0xAA55EDCB;
-	present = present && *third == 0xAA55EDCB;
-	*third = old;
-	return present ? 0x400000 : 0x200000;
 }
 
 /* Enters the code the host has just sent, where the host said. Returns only if it is not for us. */
@@ -144,11 +154,7 @@ void exception(int kind, unsigned int address)
 {
 	static const char *const names[] =
 	{
-		"Undefined instruction",
-		"Unknown SWI",
-		"Prefetch abort",
-		"Data abort",
-		"Address exception"
+		EXCEPTION_NAMES
 	};
 	print("\n");
 	print(names[kind]);
@@ -166,7 +172,9 @@ void rom_main(void)
 	{
 		banner_shown = 0;
 		command[0] = '\r';
-		tube_start(api.memory_limit == 0x400000 ? "\n\rUniversal CoPro ARM 4096K\n\n\r" : "\n\rUniversal CoPro ARM 2048K\n\n\r", &enter);
+		print("\nUniversal CoPro " MACHINE_NAME " ");
+		print_decimal(api.memory_limit / 1024);
+		tube_start("K\n\n\r", &enter);
 		if (enter)
 		{
 			enter_code();	/* The host's own language, so that it does not suit us is no surprise */

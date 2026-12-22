@@ -14,8 +14,8 @@
  */
 
 #include "tube.h"
+#include "machine.h"
 
-#define TUBE_REGISTER(n) (*(volatile unsigned char *)(0x01000000 + 4 * (n)))
 #define TUBE_STATUS(r) TUBE_REGISTER(2 * (r) - 2)
 #define TUBE_DATA(r) TUBE_REGISTER(2 * (r) - 1)
 #define DATA_AVAILABLE 0x80
@@ -23,7 +23,7 @@
 
 volatile unsigned char escape_flag;
 volatile unsigned int transfer_address;
-unsigned int call_context[10];
+unsigned int call_context[CONTEXT_WORDS];
 
 static volatile unsigned char call_active;
 static volatile unsigned char error_pending;

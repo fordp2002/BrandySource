@@ -16,14 +16,17 @@ ROOT = os.path.dirname(HERE)
 BEEBIUM = os.environ.get("BEEBIUM", "/opt/beebium/bin")
 HOSTS = {"master": "beebium-master-128", "b": "beebium-model-b"}
 EXTENSIONS = os.environ.get("BEEBIUM_EXTENSIONS", os.path.join(ROOT, "../working/beebium-extensions"))
-ROM = os.path.join(ROOT, "build/copro.rom")
+BUILD = os.path.join(ROOT, "build")
+CPU = os.environ.get("CPU", "arm2")		# Which co-processor of ours: a directory in arch
+CPU_BUILD = os.path.join(BUILD, CPU)
+ROM = os.path.join(CPU_BUILD, "copro.rom")
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", arm=True, gxr=False, tube=None):
+def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
-	turn_on_gxr() must then turn on. With arm=False, tube can be one of Acorn's own co-processors: "65c102"
+	turn_on_gxr() must then turn on. With ours=False, tube can be one of Acorn's own co-processors: "65c102"
 	for the Master's internal one, or "aes" for the ARM Evaluation System."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
@@ -33,7 +36,7 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 		command += ["--acorn-scsi", "--scsi-hdd", f"scsi-id=0:image={os.path.abspath(disc)}"]
 	if floppy:
 		command += ["--floppy", f"0:{os.path.abspath(floppy)}"]
-	if arm:
+	if ours:
 		command += ["--extension-dir", EXTENSIONS, "--tube-aes", f"rom={ROM}:multiply=on:ram={memory}"]
 	elif tube == "65c102":
 		command += ["--tube-65c102", "at=internal-tube"]
@@ -108,10 +111,10 @@ def turn_on_gxr(beeb, prompt="*"):
 class Beeb:
 	"""A BBC Micro of its own, running as fast as it can. The options are server_command()'s."""
 
-	def __init__(self, port, disc, log, arm=True, gxr=False, prompt=None, **options):
+	def __init__(self, port, disc, log, ours=True, gxr=False, prompt=None, **options):
 		self.log = open(log, "w")
 		self.server = subprocess.Popen(
-			server_command(port, disc, arm=arm, gxr=gxr, **options),
+			server_command(port, disc, ours=ours, gxr=gxr, **options),
 			stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
 		try:
 			try:
@@ -122,7 +125,7 @@ class Beeb:
 				with open(self.log.name, encoding="utf-8", errors="replace") as text:
 					raise RuntimeError("Beebium stopped: " + text.read()) from None
 			self.beeb.system.set_speed_multiplier(0.0)
-			prompt = prompt or ("*" if arm else ">")
+			prompt = prompt or ("*" if ours else ">")
 			self.wait_for(lambda text: text.endswith(prompt))
 			if gxr:
 				turn_on_gxr(self.beeb, prompt)

@@ -16,16 +16,20 @@ import sys
 
 from beeb import BEEBIUM, HOSTS, Beeb, free_port
 
+# BASIC's, or the operating system's when the Master is already set for a hard disc, as it has none here
+PROMPTS = (">", "*")
+
 
 def main(machine):
 	if not os.path.exists(machine):
 		subprocess.check_call([os.path.join(BEEBIUM, HOSTS["master"]), "create-machine", "--output", machine])
-	beeb = Beeb(free_port(), None, machine.removesuffix(".beebium-machine") + ".log", machine=machine, arm=False)
+	beeb = Beeb(free_port(), None, machine.removesuffix(".beebium-machine") + ".log", machine=machine, ours=False,
+		prompt=PROMPTS)
 	try:
 		for setting, shown in (("HARD", "Hard"), ("DIR", "Directory")):
 			beeb.type("*CONFIGURE " + setting)
 			beeb.type("*STATUS " + setting)
-			beeb.wait_for(lambda text: text.endswith(f"*STATUS {setting}\n{shown}\n>"))
+			beeb.wait_for(lambda text: text.endswith(tuple(f"*STATUS {setting}\n{shown}\n{prompt}" for prompt in PROMPTS)))
 	finally:
 		beeb.close()
 

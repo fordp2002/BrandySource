@@ -14,7 +14,7 @@ On Linux you need git, make, patch, Perl, Python 3 with `venv`, g++, and clang o
 To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 	make fetch     once: gets and builds what BrandySource is made from
-	make -j8       build/copro.rom (16 KB, about 4.5 KB used) and build/BRANDY (288 KB)
+	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (288 KB)
 	make setup     once: Beebium's ARM with multiply, and its Python package
 	make test      the tests, in Beebium
 	make compare   Brandy against Acorn's BASIC IV and ARM BASIC
@@ -27,15 +27,15 @@ give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
 with Beebium. The ROM needs `*GXR` and then BREAK before it does anything, and this is done for you,
 but CTRL-BREAK turns it off again. To be without it, run `tools/run.py` yourself with `--no-gxr`.
 
-Brandy and the test programs are on an ADFS hard disc, `build/brandy.dat`, which is there as soon as
+Brandy and the test programs are on an ADFS hard disc, `build/arm2/brandy.dat`, which is there as soon as
 the machine starts. What you save goes on it too, and stays when a new Brandy is put on it, except
 for files with the same names as those that `make` puts there. Stop the emulator before you build,
-and copy the file and `build/brandy.dsc` if you want to be sure of your programs. `build/master.beebium-machine`
+and copy the file and `build/arm2/brandy.dsc` if you want to be sure of your programs. `build/master.beebium-machine`
 is the Master itself, whose battery-backed settings are kept from one run to the next.
 
 To use a floppy disc as well, as drive 4:
 
-	build/venv/bin/python tools/run.py build/brandy.dat --machine build/master.beebium-machine --floppy FILE
+	build/venv/bin/python tools/run.py build/arm2/brandy.dat --machine build/master.beebium-machine --floppy FILE
 
 `make HELP=no` leaves out the text of BASIC's `HELP` command, which makes Brandy about 29 KB smaller.
 Give the option each time, or Brandy is built again with the text.
@@ -51,7 +51,7 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls |
-| `runtime` | 64-bit arithmetic for the compiler |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2` is the only one so far |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |

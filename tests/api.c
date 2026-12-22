@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "mosapi.h"
+#include "machine.h"
 
 #define NOT_LOADED_HERE 0x100000
 
@@ -39,8 +40,8 @@ static void check_table(void)
 	check("version", mos->version, 2);
 	check("size", mos->size, sizeof(mos_api));
 	check("memory_start", mos->memory_start, 0x8000);
-	check("machine", mos->machine, MACHINE_ARM);
-	check("abi", mos->abi, ABI_APCS_26);
+	check("machine", mos->machine, THIS_MACHINE);
+	check("abi", mos->abi, THIS_ABI);
 	check("loaded high", (unsigned int)check_table >= NOT_LOADED_HERE, 1);
 	check("command line", strncmp(mos->command_line, "API HERE\r", 9), 0);
 }

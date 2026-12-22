@@ -16,7 +16,7 @@
 			"request": "launch",
 			"program": "${workspaceFolder}/tools/run.py",
 			"args": [
-				"build/brandy.dat",
+				"build/arm2/brandy.dat",
 				"--machine",
 				"build/master.beebium-machine"
 			],
