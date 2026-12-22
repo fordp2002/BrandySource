@@ -1,0 +1,41 @@
+/*
+ * Tube.hpp - connects the emulated Raspberry Pi to Beebium's Tube socket
+ *
+ * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
+ * Licence: GPL-3.0
+ *
+ * PiTubeDirect has its own Tube, so this takes the place of Beebium's.
+ */
+
+#pragma once
+
+#include "Pi.hpp"
+
+#include <beebium/tube/Coprocessor.hpp>
+#include <beebium/tube/TubeHostBackend.hpp>
+
+class Tube : public beebium::Coprocessor, public beebium::TubeHostBackend
+{
+public:
+	Tube(const Settings &settings, const std::vector<uint8_t> &kernel);
+
+	uint8_t host_read(uint8_t offset) override;
+	uint8_t host_peek(uint8_t offset) const override;
+	void host_write(uint8_t offset, uint8_t value) override;
+	bool hirq() const override;
+
+	void run_until(uint64_t host_cycle) override;
+	void pause() override;
+	void resume() override;
+	bool is_paused() const override;
+	void reset() override;		/* Of both */
+	beebium::BoardTiming board_timing() const override;
+
+private:
+	Pi pi_;
+	int64_t instructions_per_cycle_;	/* Of the BBC's, half a microsecond */
+	bool is_first_call_ = true;		/* Since a reset */
+	bool was_used_ = false;			/* Since the last reset */
+	uint64_t time_ = 0;			/* How far the Pi has run, in the BBC's cycles */
+	bool paused_ = false;
+};

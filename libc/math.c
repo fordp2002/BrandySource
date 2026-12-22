@@ -14,7 +14,7 @@ typedef union
 	double value;
 	struct
 	{
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__ARM_EABI__)
 		uint32 low;
 		uint32 high;
 #else
@@ -100,7 +100,8 @@ double ceil(double x)
 
 double trunc(double x)
 {
-	return x < 0.0 ? -floor(-x) : floor(x);
+	/* Not x < 0.0, which is not so of the smallest numbers on a CPU that takes them as 0. floor() does not. */
+	return copysign(1.0, x) < 0.0 ? -floor(-x) : floor(x);
 }
 
 double modf(double x, double *whole)

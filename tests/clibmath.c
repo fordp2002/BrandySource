@@ -21,9 +21,9 @@
 
 typedef unsigned int uint32;
 
-#if defined(__arm__) || defined(__m68k__)
+#if (defined(__arm__) && !defined(__ARM_EABI__)) || defined(__m68k__)
 #define HIGH 0
-#elif defined(__ILP32__)	/* The PC's CPU as a co-processor */
+#elif defined(__ILP32__) || defined(__ARM_EABI__)	/* The PC's CPU as a co-processor, and the Pi's */
 #define HIGH 1
 #else
 #define HIGH 1

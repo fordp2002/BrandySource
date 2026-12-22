@@ -27,13 +27,16 @@ import graphics
 import make_adfs
 from beeb import BUILD, CPU, CPU_BUILD, MODEL, ROOT, Beeb, TimedOut, free_port
 
-OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030"}.get(CPU, "68000") else f"test-{MODEL}")
+OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030", "pinative": "1"}.get(CPU, "68000") else f"test-{MODEL}")
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
-HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2)}[CPU]
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2), "pinative": ("<", 40, 0)}[CPU]
 # The least and the most memory it can have, in MB
-MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64)}[CPU]
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200)}[CPU]
+PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
+# The first Raspberry Pi takes the smallest numbers as 0, so its results are in files of their own
+FLUSH = "-flush" if CPU == "pinative" and MODEL == "1" else ""
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
@@ -113,13 +116,15 @@ def test_arith(beeb):
 	"""The compiler's arithmetic and printf() give what they give on a PC."""
 	beeb.type("ARITH")
 	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"), 100)
-	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read("arith.txt").splitlines())
+	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read(f"arith{FLUSH}.txt").splitlines())
 
 
 def test_api(beeb):
 	"""api.c: the ROM's calls, their errors, and refusing programs that are not for it."""
 	beeb.type("API HERE")
 	expect_in("api", beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 100), "BAD 0")
+	if CPU == "pinative":
+		return		# Its supervisor enters whatever it is given
 	beeb.type("FOREIGN")
 	beeb.wait_for("Not a program for this co-processor")
 	beeb.type("TOONEW")
@@ -142,11 +147,11 @@ def test_clib(beeb):
 	"""clib.c: the C library's strings, memory, conversions, files and so on."""
 	beeb.type("CLIB")
 	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M) and text.endswith("*"), 60)
-	expect_in("clib", text, "BAD 0\n*")
+	expect_in("clib", text, "BAD 0\n" + PROMPT)
 	beeb.type('*RUN CLIB AGAIN "TWO WORDS" X')
 	expect_in("clib again", beeb.wait_for(lambda text: re.search(r"^AGAIN \d+$", text, re.M)), "AGAIN 0")
 	beeb.type("CLIB ABORT")
-	beeb.wait_for("Program stopped: abort()\n*")
+	beeb.wait_for("Program stopped: abort()\n" + PROMPT)
 
 
 def test_floppy_clib(beeb):
@@ -160,7 +165,7 @@ def test_clibmath(beeb):
 	functions are rounded better than the library's."""
 	beeb.type("CLIBMATH")
 	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), 100)
-	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath-fpu.txt" if CPU == "m68kfpu" else "clibmath.txt").splitlines())
+	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath-fpu.txt" if CPU == "m68kfpu" else f"clibmath{FLUSH}.txt").splitlines())
 
 
 def test_without_fpu(beeb):
@@ -339,11 +344,20 @@ def test_escape(beeb):
 	expect("after it", beeb.command("PRINT 6*7").split()[-1], "42")
 
 
+def test_errors(beeb):
+	"""Neither Brandy nor the supervisor keeps some memory for each error that a program traps."""
+	beeb.start_brandy()
+	beeb.type("10 ON ERROR N%+=1:GOTO 20")
+	beeb.type("20 IF N%<300 THEN OSCLI \"NOTHERE\"")
+	beeb.type("30 PRINT \"DONE \";N%:END")
+	expect_in("errors", beeb.command("RUN", 60), "\nDONE 300")
+
+
 def test_quit(beeb):
-	"""QUIT goes back to the ROM, and Brandy can be started again."""
+	"""QUIT goes back to the supervisor, and Brandy can be started again."""
 	beeb.start_brandy()
 	beeb.type("QUIT")
-	beeb.wait_for(lambda text: text.endswith("\n*"))
+	beeb.wait_for(lambda text: text.endswith("\n" + PROMPT))
 	beeb.type("FX 0")
 	expect_in("*FX 0", beeb.wait_for(lambda text: "OS 3.20" in text), "OS 3.20")
 	beeb.type("BRANDY")
@@ -493,8 +507,10 @@ def run(name):
 
 def main(names):
 	every = [name[5:] for name in globals() if name.startswith("test_")]
-	if CPU in ("arm2", "amd64"):
+	if CPU not in ("m68k", "m68kfpu"):
 		every.remove("trap")
+	if MEMORY_SIZES[0] == MEMORY_SIZES[1]:
+		every.remove("least_memory")
 	if CPU != "m68kfpu":
 		every.remove("without_fpu")
 	unknown = set(names) - set(every)

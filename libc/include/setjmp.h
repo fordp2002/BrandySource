@@ -17,6 +17,9 @@ typedef int jmp_buf[13];
 #elif defined(__x86_64__)
 /* RBX, RBP, R12 to R15, RSP and the return address */
 typedef long long jmp_buf[8];
+#elif defined(__ARM_EABI__)
+/* R4 to R11, the stack pointer, the return address and D8 to D15 */
+typedef int jmp_buf[26];
 #else
 /* The ARM's v1 to v6, sl, fp, sp and the return address */
 typedef int jmp_buf[10];

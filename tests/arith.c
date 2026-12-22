@@ -29,7 +29,7 @@ static uint32 next(void)
 
 /* Doubles have their high word first on the ARM2, and on the 68000, which has the high byte of all else
    first too */
-#if defined(__arm__) || defined(__m68k__)
+#if (defined(__arm__) && !defined(__ARM_EABI__)) || defined(__m68k__)
 #define HIGH 0
 #else
 #define HIGH 1

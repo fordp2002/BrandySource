@@ -12,7 +12,7 @@ This is for people porting the CoPro ROM or building its tests. It says what Bra
 
 ## Main points
 
-1. **We do not need code from PiTubeDirect.** Our Tube client is already separate from the CPU's own code. The two agree on every call.
+1. **We do not need code from PiTubeDirect**, and Brandy runs on its Native ARM without changing it: see [its document](PITUBEDIRECT.md). Our Tube client is already separate from the CPU's own code. The two agree on every call.
 2. **A Tube client that waits inside an interrupt will not work with every emulated Tube chip.** Ours waits. This matters for the RP2350.
 3. **Beebium has no rules for a native co-processor.** It needs a co-processor to run an exact number of cycles when asked. A plug-in can get round this: [A co-processor with the PC's own CPU](PLAN-AMD64.md).
 4. **Beebium's Tube trace can supply the record of calls that the comparison tests need.** I tried it on our ROM and it works.

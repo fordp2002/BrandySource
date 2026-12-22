@@ -9,7 +9,8 @@
 #                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010, MODEL=68020 or MODEL=68030
 #                   tests or runs the same programs on one of those. CPU=m68kfpu is for a 68030
 #                   with a 68882 floating point unit. CPU=amd64 is for the PC's own CPU, and needs
-#                   only the PC's GCC
+#                   only the PC's GCC. CPU=pinative is for PiTubeDirect's Native ARM, a real
+#                   co-processor on a Raspberry Pi. It has no CoPro ROM
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
@@ -32,9 +33,12 @@ BRANDY_SRC ?= $(WORKING)/MatrixBrandy/src
 BEEBIUM_VERSION ?= 0.27.0
 HOST ?= master
 HELP ?= yes
-# With CPU=m68k, which of the family to emulate. The same programs run on them all.
+# With CPU=m68k, which of the family to emulate. The same programs run on them all. With CPU=pinative, which
+# Raspberry Pi: 1 or 2.
 ifeq ($(CPU),m68kfpu)
 MODEL ?= 68030
+else ifeq ($(CPU),pinative)
+MODEL ?= 1
 else
 MODEL ?= 68000
 endif
@@ -48,7 +52,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 setup test test-68000 test-amd64 compare run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi setup test test-68000 test-amd64 test-pi compare run master
 .SECONDARY:
 .DEFAULT_GOAL := all
 
@@ -61,7 +65,7 @@ ARCH_INCLUDES := -Iarch/$(CPU)
 
 include arch/$(CPU)/arch.mk
 
-all: rom brandy
+all: $(if $(ROM_CPU), rom) brandy
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
@@ -84,7 +88,12 @@ else ifneq ($(HELP),yes)
 $(error HELP must be yes or no)
 endif
 
+ifeq ($(ROM_CPU),)
+rom:
+	$(error CPU=$(CPU) has no CoPro ROM)
+else
 rom: $(B)/copro.rom
+endif
 
 brandy: $(B)/BRANDY
 
@@ -96,7 +105,7 @@ $(B)/copro.rom: $(B)/rom/linked
 	test $$(stat -c %s $<) -le $(ROM_SIZE)
 	cp $< $@
 	truncate -s $(ROM_SIZE) $@
-else
+else ifneq ($(ROM_CPU),)
 $(B)/copro.rom: FORCE
 	$(MAKE) CPU=$(ROM_CPU) rom
 	@mkdir -p $(@D)
@@ -110,9 +119,10 @@ $(B)/BRANDY: $(B)/arch/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
 # that comes with Matrix Brandy
 CLOCKSP := $(BRANDY_SRC)/../tests/ClockSp
 
-disc: $(B)/brandy.dat
+disc: $(B)/brandy.dat $(if $(filter pinative, $(CPU)), $(B)/brandy.adl)
 
-$(B)/brandy.dat: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
+# The second is a floppy disc, for a real BBC
+$(B)/brandy.dat $(B)/brandy.adl: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
 	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 \
 		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z)) \
 		$(CLOCKSP),CLOCKSP,FFFF0E00,FFFF802B
@@ -124,9 +134,9 @@ patch:
 	git -C $(WORKING)/MatrixBrandy diff $$(sed -n 's/^BRANDY_COMMIT=//p' tools/fetch.sh) \
 		--output=$(CURDIR)/patches/MatrixBrandy.patch -- src
 
-# What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, the PC's
-# own CPU if it is of the right kind, and Beebium's Python package
-setup: plugin plugin-68000 $(if $(filter x86_64, $(shell uname -m)), plugin-amd64) $(SHARED)/venv/.done
+# What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, a Raspberry
+# Pi, the PC's own CPU if it is of the right kind, and Beebium's Python package
+setup: plugin plugin-68000 plugin-pi $(if $(filter x86_64, $(shell uname -m)), plugin-amd64) $(SHARED)/venv/.done
 
 plugin:
 	tools/build_plugin.sh $(BEEBIUM_VERSION) $(WORKING) $(SHARED)/plugin
@@ -141,6 +151,11 @@ plugin-68000: plugin
 plugin-amd64: plugin
 	$(MAKE) -C beebium/tube-amd64 SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
 		B=$(CURDIR)/$(SHARED)/plugin/tube-amd64 OUTPUT=$(abspath $(WORKING))/beebium-extensions
+
+plugin-pi: plugin
+	$(MAKE) -C beebium/tube-pi SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
+		UNICORN=$(abspath $(WORKING))/unicorn/unicorn \
+		B=$(CURDIR)/$(SHARED)/plugin/tube-pi OUTPUT=$(abspath $(WORKING))/beebium-extensions
 
 $(SHARED)/venv/.done:
 	python3 -m venv $(SHARED)/venv
@@ -166,13 +181,18 @@ test-amd64: plugin-amd64 master
 	$(MAKE) CPU=amd64 all
 	CPU=amd64 $(SHARED)/venv/bin/python tools/test_amd64.py
 
+test-pi: plugin-pi master
+	$(MAKE) CPU=pinative all
+	CPU=pinative MODEL=1 $(SHARED)/venv/bin/python tools/test_pi.py
+	CPU=pinative MODEL=2 $(SHARED)/venv/bin/python tools/test_pi.py
+
 compare: master
 	$(MAKE) CPU=arm2 all
 	$(MAKE) CPU=m68k all
 	$(MAKE) CPU=m68kfpu all
 	$(PYTHON) tools/compare.py
 
-run: rom disc master
+run: all disc master
 	$(PYTHON) tools/run.py $(B)/brandy.dat --machine $(SHARED)/master.beebium-machine --host $(HOST)
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.

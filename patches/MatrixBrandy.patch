@@ -1,5 +1,5 @@
 diff --git a/src/assign.c b/src/assign.c
-index 4166b2c..284f514 100644
+index 4166b2c..0848801 100644
 --- a/src/assign.c
 +++ b/src/assign.c
 @@ -33,6 +33,11 @@
@@ -42,7 +42,23 @@ index 4166b2c..284f514 100644
    byte assignop;
    int32 value;
    int64 value64;
-@@ -3301,6 +3315,48 @@ void assign_staticvar(void) {
+@@ -3261,13 +3275,12 @@ void assign_staticvar(void) {
+     }
+   } else {      /* Other static variables */
+     fvalue = pop_anynumfp();
+-    value64 = (int64)fvalue;
+-    if ((value64 > MAXINTVAL) || (value64 < MININTVAL)) {
++    if (!(fvalue < MAXINTVAL+1.0 && fvalue > MININTVAL-1.0)) {  /* C does not say what a conversion out of range gives */
+       DEBUGFUNCMSGOUT;
+       error(ERR_RANGE);
+       return;
+     }
+-    value = (int32)value64;
++    value = (int32)fvalue;
+     if (assignop=='=') {
+       basicvars.staticvars[varindex].varentry.varinteger = value;
+     } else if (assignop==BASTOKEN_PLUSAB) {
+@@ -3301,6 +3314,48 @@ void assign_staticvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -52,8 +68,8 @@ index 4166b2c..284f514 100644
 +** is not already an integer of up to 32 bits
 +*/
 +static SELDOM int32 pop_static(void) {
-+  int64 value = (int64)pop_anynumfp();
-+  if (value > MAXINTVAL || value < MININTVAL) error(ERR_RANGE);
++  float64 value = pop_anynumfp();
++  if (!(value < MAXINTVAL+1.0 && value > MININTVAL-1.0)) error(ERR_RANGE);
 +  return (int32)value;
 +}
 +
@@ -91,7 +107,7 @@ index 4166b2c..284f514 100644
  /*
  ** 'assign_intvar' handles assignments to integer variables.
  ** There is no need for this function to check the assignment operator
-@@ -3308,7 +3364,7 @@ void assign_staticvar(void) {
+@@ -3308,7 +3363,7 @@ void assign_staticvar(void) {
  ** was seen (when it was dealt with by 'exec_assignment'). The same
  ** goes for the end of statement check.
  */
@@ -100,7 +116,7 @@ index 4166b2c..284f514 100644
    byte assignop;
    int32 value = 0;
    int64 value64 = 0;
-@@ -3358,6 +3414,22 @@ void assign_intvar(void) {
+@@ -3358,6 +3413,22 @@ void assign_intvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -123,7 +139,7 @@ index 4166b2c..284f514 100644
  void assign_uint8var(void) {
    byte assignop;
    int32 value = 0;
-@@ -3455,7 +3527,7 @@ void assign_int64var(void) {
+@@ -3455,7 +3526,7 @@ void assign_int64var(void) {
  ** 'assign_floatvar' handles assignments to floating point variables
  ** See 'assign_intval' for general comments
  */
@@ -132,7 +148,7 @@ index 4166b2c..284f514 100644
    byte assignop;
    static float64 value;
    float64 *fp;
-@@ -3487,6 +3559,25 @@ void assign_floatvar(void) {
+@@ -3487,6 +3558,25 @@ void assign_floatvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -271,6 +287,46 @@ index 964f24d..592e231 100644
  extern float80 powl(long double x, long double y);
  extern float80 fabsl(long double x);
  #endif
+diff --git a/src/convert.c b/src/convert.c
+index 9d46762..12503fd 100644
+--- a/src/convert.c
++++ b/src/convert.c
+@@ -147,7 +147,7 @@ char *tonumber(char *cp, boolean *isinteger, int32 *intvalue, int64 *int64value,
+       static float64 fltdiv;
+       if (isint) {
+         isint = FALSE;
+-        fpvalue = TOFLOAT(value);
++        fpvalue = TOFLOAT(value64);
+       }
+       fltdiv = 1.0;
+       cp++;
+@@ -168,7 +168,7 @@ char *tonumber(char *cp, boolean *isinteger, int32 *intvalue, int64 *int64value,
+       boolean negexp;
+       if (isint) {
+         isint = FALSE;
+-        fpvalue = value;
++        fpvalue = TOFLOAT(value64);
+       }
+       exponent = 0;
+       cp++;
+@@ -250,7 +250,7 @@ char *todecimal(char *cp, boolean *isinteger, int32 *intvalue, int64 *int64value
+     static float64 fltdiv;
+     if (isint) {
+       isint = FALSE;
+-      fpvalue = TOFLOAT(value);
++      fpvalue = TOFLOAT(value64);
+     }
+     fltdiv = 1.0;
+     cp++;
+@@ -271,7 +271,7 @@ char *todecimal(char *cp, boolean *isinteger, int32 *intvalue, int64 *int64value
+     boolean negexp;
+     if (isint) {
+       isint = FALSE;
+-      fpvalue = value;
++      fpvalue = TOFLOAT(value64);
+     }
+     exponent = 0;
+     cp++;
 diff --git a/src/editor.c b/src/editor.c
 index ef5c68c..8161cc3 100644
 --- a/src/editor.c
@@ -371,7 +427,7 @@ index 2067588..47e436b 100644
      basicvars.error_line = 0;
    else {
 diff --git a/src/evaluate.c b/src/evaluate.c
-index ace36f5..ad3311a 100644
+index ace36f5..26c0493 100644
 --- a/src/evaluate.c
 +++ b/src/evaluate.c
 @@ -37,6 +37,11 @@
@@ -650,7 +706,8 @@ index ace36f5..ad3311a 100644
 +#endif
 +  core_eval_iv_op(OP_ADD);
 +}
-+
+ 
+-static void eval_ivminus(void) { core_eval_iv_op(OP_SUB); }
 +static void eval_fvplus(void) {
 +#ifdef TARGET_TUBE
 +  stack_float *left = fast_two_floats();
@@ -661,8 +718,7 @@ index ace36f5..ad3311a 100644
 +#endif
 +  core_eval_fv_op(OP_ADD);
 +}
- 
--static void eval_ivminus(void) { core_eval_iv_op(OP_SUB); }
++
 +static void eval_ivminus(void) {
 +#ifdef TARGET_TUBE
 +  int32 left, right;
@@ -709,7 +765,32 @@ index ace36f5..ad3311a 100644
  static void eval_fvdiv(void) { core_eval_fv_op(OP_DIV); }
  
  static void eval_ivmod(void) { core_eval_iv_op(OP_MOD); }
-@@ -4473,6 +4591,73 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4233,6 +4351,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
+ static void eval_fvintdiv(void) { core_eval_fv_op(OP_INTDIV); }
+ 
+ 
++/*
++** 'skip_space' deals with the space that the tokeniser leaves before a
++** '?' or '!', where that follows an operator or a function
++*/
++static void skip_space(void) {
++  basicvars.current++;
++  (*factor_table[*basicvars.current])();
++}
++
+ /*
+ ** 'factor_table' is a table of functions indexed by token type used
+ ** to deal with factors in an expression.
+@@ -4248,7 +4375,7 @@ void (*factor_table[256])(void) = {
+   do_intconst,  do_floatzero,  do_floatone,   do_floatconst,/* 14..17 */
+   do_stringcon, do_qstringcon, do_int64const, bad_token,    /* 18..1B */
+   bad_token,    bad_token,     bad_token,     bad_token,    /* 1C..1F */
+-  bad_token,    do_getword,    bad_syntax,    bad_syntax,   /* 20..23 */
++  skip_space,   do_getword,    bad_syntax,    bad_syntax,   /* 20..23 */
+   do_getstring, bad_syntax,    bad_syntax,    bad_syntax,   /* 24..27 */
+   do_brackets,  bad_syntax,    bad_syntax,    do_unaryplus, /* 28..2B */
+   bad_syntax,   do_unaryminus, bad_syntax,    bad_syntax,   /* 2C..2F */
+@@ -4473,6 +4600,73 @@ static void (*opfunctions [21][18])(void) = {
    want_number},
  };
  
@@ -783,7 +864,7 @@ index ace36f5..ad3311a 100644
  /*
  ** 'expression' is the main function called when evaluating an expression
  ** and also the heart of the expression code. It contains the program's
-@@ -4507,7 +4692,7 @@ void expression(void) {
+@@ -4507,7 +4701,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -792,7 +873,7 @@ index ace36f5..ad3311a 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4522,7 +4707,7 @@ void expression(void) {
+@@ -4522,7 +4716,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -801,7 +882,7 @@ index ace36f5..ad3311a 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4535,54 +4720,7 @@ void expression(void) {
+@@ -4535,54 +4729,7 @@ void expression(void) {
  #endif
      return;
    }
@@ -1129,7 +1210,7 @@ index 7646aab..4eaee33 100644
    return tmp ? -1 : 0;                                  /* Return previous Escape state */
  }
 diff --git a/src/lvalue.c b/src/lvalue.c
-index 78fe028..33699a2 100644
+index 78fe028..db370b7 100644
 --- a/src/lvalue.c
 +++ b/src/lvalue.c
 @@ -29,6 +29,11 @@
@@ -1144,8 +1225,33 @@ index 78fe028..33699a2 100644
  #include "errors.h"
  #include "variables.h"
  #include "miscprocs.h"
+@@ -484,6 +489,15 @@ static void do_unaryind(lvalue *destination) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++/*
++** 'skip_space' deals with the space that the tokeniser leaves before a
++** '?' or '!', as in 'READ ?X'
++*/
++static void skip_space(lvalue *destination) {
++  basicvars.current++;
++  (*lvalue_table[*basicvars.current])(destination);
++}
++
+ /*
+ ** lvalue_table is a table of functions called to create an lvalue
+ ** structure for the different types of variable and so forth. It
+@@ -498,7 +512,7 @@ static void (*lvalue_table[256])(lvalue *) = {
+   bad_token,      bad_token,      bad_token,     bad_token,     /* 14..17 */
+   bad_token,      bad_token,      bad_token,     bad_token,     /* 18..1B */
+   bad_token,      bad_token,      bad_token,     bad_token,     /* 1C..1F */
+-  bad_token,      do_unaryind,    bad_token,     bad_token,     /* 20..23 */
++  skip_space,     do_unaryind,    bad_token,     bad_token,     /* 20..23 */
+   do_unaryind,    bad_token,      bad_token,     bad_syntax,    /* 24..27 */
+   bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 28..2B */
+   bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 2C..2F */
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..a9eac28 100644
+index 4ddd020..376542e 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -1344,7 +1450,7 @@ index 4ddd020..a9eac28 100644
 +** the sign and exponent. If the value and the limit are positive and those
 +** words of theirs differ, they say which is the larger
 +*/
-+#ifdef __x86_64__
++#if defined(__x86_64__) || defined(__ARM_EABI__)
 +#define HIGH_WORD(real) (*((int32 *)&(real)+1))
 +#else
 +#define HIGH_WORD(real) (*(int32 *)&(real))     /* The first on the ARM2 and the 68000 */
@@ -1420,7 +1526,55 @@ index 4ddd020..a9eac28 100644
  /*
  ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
  */
-@@ -2259,11 +2381,13 @@ void exec_proc(void) {
+@@ -2135,7 +2257,7 @@ void exec_oscli(void) {
+   basicstring descriptor;
+   lvalue response, linecount;
+   boolean tofile;
+-  char *oscli_string;
++  static char *oscli_string = NULL;     /* Kept so that it can be freed if the command ends in an error */
+   char respname[FNAMESIZE];
+   int count, n;
+   FILE *respfile, *respfh;
+@@ -2150,6 +2272,7 @@ void exec_oscli(void) {
+     error(ERR_TYPESTR);
+     return;
+   }
++  free(oscli_string);
+   oscli_string=malloc(MAXSTRING);
+   if(oscli_string == NULL) {
+     error(ERR_OSFULL, __LINE__, "mainstate");
+@@ -2160,7 +2283,6 @@ void exec_oscli(void) {
+     basicvars.current++;
+     get_lvalue(&response);
+     if (response.typeinfo != VAR_STRARRAY) {
+-      if(oscli_string) free(oscli_string);
+       DEBUGFUNCMSGOUT;
+       error(ERR_STRARRAY);
+       return;
+@@ -2182,6 +2304,7 @@ void exec_oscli(void) {
+   if (!tofile) {        /* Response not wanted - Run command and go home */
+     mos_oscli(oscli_string, NIL, NULL);
+     free(oscli_string);
++    oscli_string = NULL;
+     DEBUGFUNCMSGOUT;
+     return;
+   }
+@@ -2190,13 +2313,13 @@ void exec_oscli(void) {
+ */
+   respfh=secure_tmpnam(respname);
+   if (!respfh) {
+-    free(oscli_string);
+     DEBUGFUNCMSGOUT;
+     error (ERR_OSCLIFAIL, strerror (errno));
+     return;
+   }
+   mos_oscli(oscli_string, respname, respfh);
+   free(oscli_string);
++  oscli_string = NULL;
+   respfile = fopen(respname, "rb");
+   if (respfile == 0) return;
+   ap = *response.address.arrayaddr;
+@@ -2259,11 +2382,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -1434,7 +1588,7 @@ index 4ddd020..a9eac28 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2839,34 @@ void exec_restore(void) {
+@@ -2715,21 +2840,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -1470,7 +1624,7 @@ index 4ddd020..a9eac28 100644
  }
  
  /*
-@@ -3259,7 +3396,7 @@ void exec_until(void) {
+@@ -3259,7 +3397,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -1479,7 +1633,7 @@ index 4ddd020..a9eac28 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3498,7 @@ void exec_while(void) {
+@@ -3361,7 +3499,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();
@@ -1889,7 +2043,7 @@ index b1222f2..b8ee99f 100644
    DEBUGFUNCMSGOUT;
  }
 diff --git a/src/target.h b/src/target.h
-index 8aae47a..32f46cf 100644
+index 8aae47a..7587fb9 100644
 --- a/src/target.h
 +++ b/src/target.h
 @@ -83,7 +83,11 @@ typedef unsigned char uint8;            /* Type for unsigned 8-bit integer varia
@@ -1904,7 +2058,15 @@ index 8aae47a..32f46cf 100644
  typedef long long int int64;            /* Type for 64-bit integer variables */
  typedef unsigned long long int uint64;  /* 64-bit unsigned integer */
  typedef long int nativeint;             /* 32 or 64-bit depending on architecture */
-@@ -140,6 +144,8 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+@@ -133,13 +137,15 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #elif defined(__arm__)
+ #if defined(__APCS_26__)
+ #define CPUTYPE "ARM-26bit"
+-#elif defined(__APCS_32__)
++#elif defined(__APCS_32__) || defined(__ARM_EABI__)
+ #define CPUTYPE "ARM-32bit"
+ #else
+ #define CPUTYPE "ARM-unknown"
  #endif
  #elif defined(__aarch64__)
  #define CPUTYPE "ARM-64bit"

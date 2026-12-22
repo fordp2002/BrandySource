@@ -332,7 +332,7 @@ static void split_double(double value, int *negative, int *exponent, unsigned lo
 	uint32 high;
 	uint32 low;
 	bits.value = value;
-#if defined(__arm__) || defined(__m68k__)
+#if (defined(__arm__) && !defined(__ARM_EABI__)) || defined(__m68k__)
 	high = bits.word[0];	/* Doubles have their high word first on the ARM2 and the 68000. */
 	low = bits.word[1];
 #else

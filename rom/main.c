@@ -177,7 +177,7 @@ void exception(int kind, unsigned int address)
 		*message++ = "0123456789ABCDEF"[(address >> shift) & 15];
 	}
 	*message = '\0';
-	error.number = kind == EXCEPTION_DIVIDE ? DIVISION_BY_ZERO : 255;
+	error.number = kind == EXCEPTION_DIVIDE ? DIVISION_BY_ZERO : CPU_EXCEPTION;
 	exception_handler = 0;	/* It may cause another */
 	if (handler != 0)
 	{

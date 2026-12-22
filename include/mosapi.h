@@ -41,7 +41,7 @@ typedef struct
 #define MACHINE_X86_64 62
 #define MACHINE_ARM64 183
 #define MACHINE_RISCV 243
-#define ABI_STANDARD 0	/* The usual one for the CPU */
+#define ABI_STANDARD 0	/* The usual one for the CPU. For an ARM, 32-bit and with a VFP */
 #define ABI_APCS_26 1	/* 26-bit ARM */
 #define ABI_X32 2	/* x86-64 with 32-bit addresses */
 
@@ -68,7 +68,8 @@ typedef struct
 #define FEATURE_MMU 2
 #define FEATURE_CACHE 4	/* Which may hold old instructions, so new_code matters */
 
-#define DIVISION_BY_ZERO 18	/* The number of that exception, BASIC's for the error. Others have 255. */
+#define DIVISION_BY_ZERO 18	/* The number of that exception, BASIC's for the error */
+#define CPU_EXCEPTION 255	/* The number of the CPU's others */
 
 #define MOS_API_VERSION 3
 
@@ -102,12 +103,13 @@ typedef struct
 	unsigned int machine;
 	unsigned int abi;
 	/* From version 3 */
-	unsigned int cpu;	/* The exact one: 2 for an ARM2, or 68000, 68010 and so on. 64 for an x86-64 */
+	unsigned int cpu;	/* The exact one: 2 for an ARM2, and 6 to 8 for the Pis' ARMv6 to ARMv8; 68000, 68010 and so on; 64 for an x86-64 */
 	unsigned int features;
 	/* To be called after writing instructions to memory, and before running them */
 	void (*new_code)(void *address, unsigned int length);
 	/* When an instruction cannot be obeyed, handler is called with a description, on the ROM's stack.
-	   If it returns, or is NULL, the ROM prints that and ends the program. */
+	   If it returns, or is NULL, the ROM prints that and ends the program. It is also called if the host is late
+	   with an error, after the call that caused it has returned, which can be so on PiTubeDirect. */
 	void (*on_exception)(void (*handler)(const mos_error *error));
 } mos_api;
 

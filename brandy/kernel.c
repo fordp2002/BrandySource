@@ -545,13 +545,22 @@ int __div0(void)
 	return 0;
 }
 
-/* On the 68000 it is an exception */
+/* On the 68000 a division by zero is an exception. On PiTubeDirect so is an error from the BBC which came too late
+   to be the result of a call. The program cannot go on after any other. */
 static void handle_exception(const mos_error *exception)
 {
+	if (exception->number == CPU_EXCEPTION)
+	{
+		return;
+	}
+	tube_catch_exceptions();	/* The next one too */
 	if (exception->number == DIVISION_BY_ZERO)
 	{
-		tube_catch_exceptions();	/* The next one too */
 		error(ERR_DIVZERO);
+	}
+	else
+	{
+		error(ERR_CMDFAIL, host_error(exception)->errmess);
 	}
 }
 

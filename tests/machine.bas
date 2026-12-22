@@ -23,6 +23,14 @@ PROCcheck("ADVAL",ADVAL(-1),0)
 X=RND(-7):REM The numbers that BASIC IV gives
 PROCcheck("RND 1",RND(1000),606):PROCcheck("RND 2",RND(1000),374):PROCcheck("RND 3",RND(1000),735)
 PROCcheck("recursion",FNsum(200),20100)
+REM A space before ? and !, and numbers of more than 32 bits with a fraction or an exponent
+DIM m% 7:?m%=7:m%?1=3:m%!4=1234
+PROCcheck("AND ?",6 AND ?m%,6):PROCcheck("= ?",?m%=7 AND ?(m%+1)=3,TRUE):PROCcheck("+ !",1+ !(m%+4),1235)
+PROCcheck("- ?",- ?m%,-7):PROCcheck("NOT ?",NOT ?m%,-8):PROCcheck("ABS ?",ABS ?m%,7):PROCcheck("EVAL ?",EVAL("6 AND ?m%"),6)
+RESTORE +1:READ ?m%, ?(m%+1):SWAP ?m%, ?(m%+1):PROCcheck("READ ?",?m%*256+m%?1,17218)
+DATA 66,67
+PROCcheck("fraction",3000000000.5-3E9,0.5):PROCcheck("negative",-3000000000.5+3E9,-0.5)
+PROCcheck("exponent",3000000000E2,3E11):PROCcheck("VAL",VAL("4294967297.5"),4294967296+1.5)
 DIM a%(2),b%(2):z%=0:z=0:z%%=0:z&=0:N%=0
 ON ERROR LOCAL PROCcheck("division "+STR$N%,ERR,18):N%+=1
 WHILE N%<13:PROCdivide(N%):PROCcheck("no error "+STR$N%,0,18):N%+=1:ENDWHILE

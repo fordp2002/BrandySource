@@ -1,0 +1,52 @@
+{
+	"name": "brandysource-pi-coprocessor",
+	"version": "0.1.0",
+	"display_name": "PiTubeDirect Native ARM Co-Processor",
+	"keywords": ["ARM", "Raspberry Pi", "PiTubeDirect", "native"],
+	"short_name": "PiTubeDirect",
+	"description": "An emulated Raspberry Pi that runs PiTubeDirect's released kernel, for testing programs for its Native ARM co-processor.",
+	"library": "brandysource-pi-coprocessor",
+	"attaches_to": ["tube"],
+	"cli": "tube-pi",
+	"parameters": [
+		{
+			"key": "kernel",
+			"label": "Kernel",
+			"type": "filepath",
+			"description": "The path of PiTubeDirect's kernel.img for a Pi 1, or kernel7.img for a Pi 2",
+			"required": true
+		},
+		{
+			"key": "model",
+			"label": "Raspberry Pi",
+			"type": "string",
+			"default": "1",
+			"choices": [
+				{"value": "1", "label": "Pi 1 or Zero", "description": "An ARM1176."},
+				{"value": "2", "label": "Pi 2", "description": "A Cortex-A7."}
+			],
+			"required": false,
+			"description": "Which one it is. The kernel must be for it."
+		},
+		{
+			"key": "speed",
+			"label": "Speed",
+			"type": "string",
+			"default": "100",
+			"required": false,
+			"description": "Millions of instructions in a second, from 10 to 1000."
+		},
+		{
+			"key": "check",
+			"label": "Check alignment",
+			"type": "string",
+			"default": "off",
+			"choices": [
+				{"value": "off", "label": "Off", "description": "Faster."},
+				{"value": "on", "label": "On", "description": "Reports uses of memory that a real CPU would refuse."}
+			],
+			"required": false,
+			"description": "Whether to look for addresses that a real CPU would refuse."
+		}
+	]
+}

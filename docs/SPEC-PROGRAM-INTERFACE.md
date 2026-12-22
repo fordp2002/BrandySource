@@ -70,7 +70,7 @@ A platform must leave at least 256 KB free for BASIC programs after the ROM, Bra
 | `memory_start` | `unsigned int` | The first address that a program may use | 2 |
 | `machine` | `unsigned int` | The kind of CPU (section 6) | 2 |
 | `abi` | `unsigned int` | The calling convention (section 6) | 2 |
-| `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2, or 68000, 68010, 68020, 68030 or 68040 | 3 |
+| `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2; 6, 7 or 8 for a Raspberry Pi's ARMv6, ARMv7 or ARMv8; or 68000, 68010, 68020, 68030 or 68040 | 3 |
 | `features` | `unsigned int` | What else the CPU has: 1 for a floating point unit, 2 for an MMU, 4 for caches. Add them together | 3 |
 | `new_code` | Function | `void new_code(void *address, unsigned int length)`. To be called after writing instructions to memory and before running them, as a cache may hold what was there before. The instruction cache of a 68020 or 68030 is on when a program starts | 3 |
 | `on_exception` | Function | See below | 3 |
@@ -85,6 +85,7 @@ void on_exception(void (*handler)(const mos_error *error));
 
 - `handler` is called with a description of the exception. The number is 18 for a division by 0 and 255 for any other. Not every CPU has an exception for division by 0: the ARM has no instruction to divide.
 - It runs on the ROM's stack, with interrupts on. It cannot return to the program, but can use `longjmp()`. If it returns, the ROM does as it would have without it.
+- PiTubeDirect can also be late with an error from the BBC, when no call is under way to return it. `handler` is then called with that error, whose number is the BBC's.
 - It is called once. The program must call `on_exception` again to be told of the next. `NULL` cancels it.
 - It ends with the program.
 
@@ -165,6 +166,17 @@ These are errors in BASIC, and the code is not entered:
 - `USR` returns R0. It has no parameters, and ignores V.
 - R14 does not point to the Archimedes' table of BASIC's own values and routines. Those are the inside of Acorn's interpreter. Machine code that uses them will not work.
 - There are no SWIs. Machine code that calls the operating system must use the table in R8.
+
+### On 32-bit ARM, for PiTubeDirect
+
+The registers are those of the 26-bit ARM, with these differences:
+
+- The code returns with `MOV PC, R14` or `BX R14`. `MOVS PC, R14` is not possible: the flags are no longer in R14.
+- **To report an error from `CALL`**, it returns with V set and R0 pointing to the error, as before. `MSR CPSR_f, #&10000000` sets V. It is clear at entry, but `CMP`, `ADDS` and `SUBS` can set it. `CMP R0, R0` clears it.
+- **Reals have their low word first**, the other way round from the ARM2.
+- R13 is a multiple of 8, and must be so when the code calls one of the table's functions. They keep R4 to R11, and can change the floating point registers S0 to S31, of which the code need save none.
+- PiTubeDirect has SWIs like the Archimedes', which the code can use. An error in one never returns to the code, unless it uses the X form.
+- An instruction that the CPU cannot obey stops the Pi until BREAK. That includes most of the code written for an Archimedes that puts flags in R15.
 
 ### On the 68000 family
 
@@ -278,6 +290,18 @@ A program must not read the status register, and must touch no odd address with 
 | `&100` to `&1FF` | `OS_WriteI` | The character is the number's low byte | |
 
 Any other number gives error `&1E6`, `No such SWI`. Names and commands end with `&0D` or 0. The command line ends with `&0D`, not 0 as on the Archimedes, and `OS_GetEnv` does not give the time the program started.
+
+### PiTubeDirect
+
+| Item | Value |
+| --- | --- |
+| `memory_start` | `&8000` |
+| `memory_limit` | A little below `&C800000`, for 200 MB |
+| `machine`, `abi` | 40, 0 |
+| Mode at entry | User, 32-bit |
+| At entry | As PiTubeDirect enters any program |
+
+There is no ROM of ours here. [Each program has a layer of its own](PITUBEDIRECT.md) that makes the table from PiTubeDirect's SWIs, so a program for our ROM will not run, nor one of these on our ROM.
 
 ### The x86-64 platform
 

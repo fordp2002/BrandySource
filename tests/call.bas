@@ -7,12 +7,14 @@ DIM code% 2000,out% 200,mem% 100
 REM Each CPU's code is in its own units: words for the ARM, 16 bits for the 68000 and bytes for a PC's CPU.
 REM The program's header says which CPU this is.
 arm%=?&800C=40:cpu$="68000":unit%=2:IF arm% cpu$="arm":unit%=4
+REM PiTubeDirect's Native ARM is an ARM without the 26-bit forms of these instructions
+native%=arm% AND ?&8010=0
 amd64%=?&800C=62:IF amd64% cpu$="amd64":unit%=1
 low_first%=arm% OR amd64%
 P%=code%
 REPEAT
 READ for$,name$,units%
-IF for$=cpu$ THEN
+IF for$=cpu$ OR (native% AND for$="arm32") THEN
 CASE name$ OF
 WHEN "registers":registers%=P%
 WHEN "list":list%=P%
@@ -95,6 +97,17 @@ DATA arm,wreck,14
 DATA &E3A01000,&E3A02000,&E3A03000,&E3A04000,&E3A05000,&E3A06000
 DATA &E3A07000,&E3A08000,&E3A09000,&E3A0A000,&E3A0B000,&E3A0C000
 DATA &E3A00007,&E1B0F00E
+REM Some again for PiTubeDirect: an ARM without the 26-bit forms, and with a real's low word first
+DATA arm32,negate,5
+DATA &E5991000,&E5910004,&E2200102,&E5810004,&E1A0F00E
+DATA arm32,negateall,13
+DATA &E5991000,&E5911000,&E4912004,&E3520000,&1AFFFFFC,&E4912004
+DATA &E5910004,&E2200102,&E5810004,&E2811008,&E2522001,&1AFFFFF9
+DATA &E1A0F00E
+DATA arm32,fail,6
+DATA &E28F0004,&E328F201,&E1A0F00E,&0000004D,&73706F4F,&00000000
+DATA arm32,write,6
+DATA &E92D4010,&E3A0002A,&E1A0E00F,&E598F018,&E1500000,&E8BD8010
 REM The same for the 68000, and:
 REM divide: divides by 0
 REM trap: calls OS_CLI with a bad command, and returns the ROM's error
@@ -266,7 +279,7 @@ WHEN 1:CALL fail%
 WHEN 2:CALL &1000
 WHEN 3:IF amd64% CALL &7FFF ELSE CALL code%+1
 WHEN 4:CALL &FFF4,x%
-WHEN 5:x%=USR(&7000000)
+WHEN 5:x%=USR(&70000000)
 WHEN 6:CALL list%,long$
 WHEN 7:s$(2)=long$:CALL list%,s$()
 WHEN 8:CALL list%,b&
@@ -285,7 +298,8 @@ DEF PROCcheck(what$,got,wanted)
 IF got<>wanted PRINT what$;": got ";got;" not ";wanted:bad%+=1
 ENDPROC
 DEF PROCstore(value%)
-IF for$=cpu$ THEN
+IF for$=cpu$ OR (native% AND for$="arm32") THEN
+IF native% AND value%=&E1B0F00E value%=&E1A0F00E
 IF arm% !P%=value%
 IF amd64% ?P%=value%
 IF unit%=2 ?P%=value% DIV 256:P%?1=value%

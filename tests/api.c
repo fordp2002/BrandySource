@@ -22,8 +22,10 @@ extern const mos_api *mos;
 
 static int bad;
 
+#ifndef __ARM_EABI__
 static jmp_buf before_exception;
 static mos_error exception_seen;
+#endif
 
 /* Machine code: a function that returns 42, and an instruction that no CPU of the kind has */
 #ifdef __m68k__
@@ -32,6 +34,8 @@ static const unsigned short undefined[] = {0x4AFC, 0x4E75};	/* ILLEGAL: RTS */
 #elif defined(__x86_64__)
 static const unsigned char returns_42[] = {0xB8, 0x2A, 0, 0, 0, 0xC3};	/* mov eax, 42: ret */
 static const unsigned char undefined[] = {0x0F, 0x0B, 0xC3};	/* ud2: ret */
+#elif defined(__ARM_EABI__)
+static const unsigned int returns_42[] = {0xE3A0002A, 0xE12FFF1E};	/* MOV R0, #42: BX R14 */
 #else
 static const unsigned int returns_42[] = {0xE3A0002A, 0xE1B0F00E};	/* MOV R0, #42: MOVS PC, R14 */
 static const unsigned int undefined[] = {0xEE000000, 0xE1B0F00E};	/* CDP, for a coprocessor */
@@ -72,6 +76,7 @@ static int run_code(const void *code, unsigned int length)
 	return ((int (*)(void))copy)();
 }
 
+#ifndef __ARM_EABI__		/* PiTubeDirect's supervisor stops until BREAK is pressed */
 static void see_exception(const mos_error *error)
 {
 	exception_seen = *error;
@@ -126,6 +131,7 @@ static void check_exceptions(void)
 	check("code after exceptions", run_code(returns_42, sizeof(returns_42)), 42);
 	mos->on_exception(NULL);
 }
+#endif
 
 static void check_osbyte(void)
 {
@@ -312,18 +318,24 @@ static void check_foreign(void)
 	int carry;
 	int x = 255;
 	check("no such command", number(mos->oscli("NOSUCH")), 254);
+#ifndef __ARM_EABI__		/* PiTubeDirect's enters whatever it is given */
 	check("other processor", number(mos->oscli("FOREIGN")), 254);
 	check("wrong cpu", number(mos->oscli("WRONGCPU")), 254);
 	check("too new", number(mos->oscli("TOONEW")), 254);
+#endif
 	check("which rom", number(mos->osbyte(187, &x, &y, &carry)), -1);	/* The ROM that holds BASIC */
-	check("osbyte 142", number(mos->osbyte(142, &x, &y, &carry)), 254);
+	check("osbyte 142", number(mos->osbyte(142, &x, &y, &carry)), THIS_ABI == ABI_STANDARD && THIS_MACHINE == MACHINE_ARM ? 249 : 254);
 }
 
 int main(int argc, char *argv[])
 {
 	check("argc", argc, 2);
 	check_table();
+#ifdef __ARM_EABI__
+	check("new code", run_code(returns_42, sizeof(returns_42)), 42);
+#else
 	check_exceptions();
+#endif
 	check_osbyte();
 	check_osword();
 	check_events();
