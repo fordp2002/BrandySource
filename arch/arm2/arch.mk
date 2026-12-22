@@ -26,10 +26,12 @@ FAST_FLAGS := -O2
 ROM_SIZE := 16384
 API_BASE := 0x100000
 
-DOUBLE_PARTS := negdf2 addsubdf3 muldivdf3 cmpdf2 unorddf2 fixdfsi fixunsdfsi truncdfsf2
+# double.s does the usual cases of doubles, and leaves the rest to GCC's routines, which are renamed for it
+DOUBLE_PARTS := negdf2 addsubdf3 muldivdf3 unorddf2 fixdfsi fixunsdfsi truncdfsf2
 SINGLE_PARTS := negsf2 addsubsf3 muldivsf3 cmpsf2 unordsf2 fixsfsi fixunssfsi
 DIVIDE_PARTS := udivsi3 umodsi3 divsi3 modsi3
-RUNTIME_OBJS := $(patsubst %, $(B)/runtime/%.o, int64 $(DOUBLE_PARTS) $(SINGLE_PARTS) $(DIVIDE_PARTS))
+RUNTIME_OBJS := $(patsubst %, $(B)/runtime/%.o, double int64 $(DOUBLE_PARTS) $(SINGLE_PARTS) $(DIVIDE_PARTS))
+RENAMED := $(foreach name, add sub mul div, -D__$(name)df3=__$(name)df3_any)
 DIV0_OBJ := $(B)/runtime/div0.o
 
 # When it optimises, the compiler does not set up the register it uses to reach the local variables
@@ -55,7 +57,7 @@ $(B)/runtime/%.S: third_party/libgcc/%.S third_party/libgcc/aof-convert.pl
 	perl third_party/libgcc/aof-convert.pl $< $@
 
 $(patsubst %, $(B)/runtime/%.o, $(DOUBLE_PARTS)): $(B)/runtime/%.o: $(B)/runtime/ieee754-df.S
-	$(CC) $(ARCH) -xassembler-with-cpp -DL_$* -c $< -o $@
+	$(CC) $(ARCH) -xassembler-with-cpp -DL_$* $(RENAMED) -c $< -o $@
 
 $(patsubst %, $(B)/runtime/%.o, $(SINGLE_PARTS)): $(B)/runtime/%.o: $(B)/runtime/ieee754-sf.S
 	$(CC) $(ARCH) -xassembler-with-cpp -DL_$* -c $< -o $@
@@ -67,3 +69,7 @@ $(patsubst %, $(B)/runtime/%.o, $(DIVIDE_PARTS)): $(B)/runtime/%.o: third_party/
 $(B)/runtime/int64.o $(DIV0_OBJ): $(B)/runtime/%.o: arch/arm2/runtime/%.c
 	@mkdir -p $(@D)
 	$(call compile,)
+
+$(B)/runtime/double.o: arch/arm2/runtime/double.s
+	@mkdir -p $(@D)
+	$(CC) $(ARCH) -c $< -o $@

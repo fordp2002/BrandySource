@@ -34,6 +34,7 @@ MASTER = os.path.join(BUILD, "master.beebium-machine")
 HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0)}[CPU]
 # The least and the most memory it can have, in MB
 MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16)}[CPU]
+DISC_FILES = []		# Made once, as several tests make discs from them at the same time
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
 
@@ -42,9 +43,8 @@ def read(name):
 		return file.read()
 
 
-def make_disc(path):
-	if os.path.exists(path):
-		os.remove(path)		# Or make_adfs would keep what the last test saved
+def make_files():
+	"""Makes the files for the discs, and returns what make_adfs needs to be told about each."""
 	files = [
 		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
@@ -80,7 +80,13 @@ def make_disc(path):
 		with open(text, "w", encoding="ascii", newline="") as file:
 			file.write("".join(line + end for line in graphics.program(chosen, brandy)))
 		files.append(text)
-	make_adfs.main([path] + files)
+	return files
+
+
+def make_disc(path):
+	if os.path.exists(path):
+		os.remove(path)		# Or make_adfs would keep what the last test saved
+	make_adfs.main([path] + DISC_FILES)
 
 
 def start(name, **options):
@@ -482,6 +488,7 @@ def main(names):
 	if unknown:
 		raise SystemExit(f"No such test: {', '.join(sorted(unknown))}. There are: {', '.join(every)}")
 	os.makedirs(OUTPUT, exist_ok=True)
+	DISC_FILES.extend(make_files())
 	failed = 0
 	with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
 		for name, problem, seconds in pool.map(run, names or every):

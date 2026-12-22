@@ -1145,7 +1145,7 @@ index 78fe028..33699a2 100644
  #include "variables.h"
  #include "miscprocs.h"
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..cc226fd 100644
+index 4ddd020..59618de 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -1325,37 +1325,60 @@ index 4ddd020..cc226fd 100644
          }
          break;
        case VAR_FLOAT:           /* Word-aligned floating point value */
-@@ -1874,6 +1908,60 @@ void exec_next(void) {
+@@ -1874,6 +1908,89 @@ void exec_next(void) {
    DEBUGFUNCMSGOUT;
  }
  
 +#ifdef TARGET_TUBE
 +/*
-+** 'next_float' deals with a 'NEXT' for a loop with a floating point control
-+** variable, except that it returns FALSE if it cannot tell the sign of the
-+** step from the word that has the sign and exponent, which is the first one
++** 'next_traced' goes back to the start of a loop when branches are traced
 +*/
-+static SELDOM boolean next_float(stack_for *fp, byte *p) {
++static SELDOM void next_traced(stack_for *fp, byte *p) {
++  trace_branch(p, fp->foraddr);
++  basicvars.current = fp->foraddr;
++}
++
++/*
++** 'next_float' deals with a 'NEXT' for a loop with a floating point control
++** variable, unless it cannot tell the sign of the step from the word that has
++** the sign and exponent, which is the first one. If the value and the limit
++** are positive and their first words differ, those say which is the larger
++*/
++static SELDOM void next_float(stack_for *fp, byte *p) {
 +  float64 *address = fp->forvar.address.floataddr;
 +  int32 sign = *(int32 *)&fp->fortype.floatfor.floatstep;
-+  float64 value;
-+  if (sign == 0) return FALSE;
-+  value = *address+fp->fortype.floatfor.floatstep;
-+  *address = value;
-+  if (sign > 0 ? value<=fp->fortype.floatfor.floatlimit : value>=fp->fortype.floatfor.floatlimit) {
-+    if (basicvars.traces.branches) trace_branch(p, fp->foraddr);
-+    p = fp->foraddr;
-+  } else {
-+    basicvars.stacktop.bytesp+=ALIGNSIZE(stack_for);
++  int32 limit = *(int32 *)&fp->fortype.floatfor.floatlimit;
++  int32 value;
++  boolean again;
++  if (sign == 0) {
++    exec_next_any();
++    return;
 +  }
-+  basicvars.current = p;
-+  return TRUE;
++  *address = *address+fp->fortype.floatfor.floatstep;
++  value = *(int32 *)address;
++  if (value != limit && (uint32)value < 0x7FF00000 && (uint32)limit < 0x7FF00000)
++    again = sign > 0 ? value<limit : value>limit;
++  else {
++    again = sign > 0 ? *address<=fp->fortype.floatfor.floatlimit : *address>=fp->fortype.floatfor.floatlimit;
++  }
++  if (!again) {
++    basicvars.stacktop.bytesp+=ALIGNSIZE(stack_for);
++    basicvars.current = p;
++  }
++  else if (basicvars.traces.branches) {
++    next_traced(fp, p);
++  }
++  else {
++    basicvars.current = fp->foraddr;
++  }
 +}
 +#endif
 +
 +/*
 +** 'exec_next' deals with a 'NEXT' for one loop with an integer or floating
-+** point control variable, and leaves anything else to 'exec_next_any'
++** point control variable, and leaves anything else to 'exec_next_any'. Each
++** function it calls is the last thing it does, so that the compiler has no
++** registers to save
 +*/
 +void exec_next(void) {
 +#ifdef TARGET_TUBE
@@ -1365,20 +1388,26 @@ index 4ddd020..cc226fd 100644
 +    int32 *address = fp->forvar.address.intaddr;
 +    if (*p == BASTOKEN_STATICVAR && &basicvars.staticvars[*(p+1)].varentry.varinteger == address) p+=2;
 +    if (ateol[*p]) {
-+      int32 step = fp->simplefor ? 1 : fp->fortype.intfor.intstep;
++      int32 step = fp->fortype.intfor.intstep;
 +      int32 value = *address+step;
 +      *address = value;
-+      if (step>0 ? value<=fp->fortype.intfor.intlimit : value>=fp->fortype.intfor.intlimit) {
-+        if (basicvars.traces.branches) trace_branch(p, fp->foraddr);
-+        p = fp->foraddr;
-+      } else {
-+        basicvars.stacktop.bytesp+=ALIGNSIZE(stack_for);
++      if (step>0 ? value>fp->fortype.intfor.intlimit : value<fp->fortype.intfor.intlimit) {
++        basicvars.stacktop.bytesp = (byte *)fp+ALIGNSIZE(stack_for);
++        basicvars.current = p;
++        return;
 +      }
-+      basicvars.current = p;
++      if (basicvars.traces.branches) {
++        next_traced(fp, p);
++        return;
++      }
++      basicvars.current = fp->foraddr;
 +      return;
 +    }
 +  }
-+  if (fp->itemtype == STACK_FLOATFOR && fp->forvar.typeinfo == VAR_FLOAT && ateol[*p] && next_float(fp, p)) return;
++  else if (fp->itemtype == STACK_FLOATFOR && fp->forvar.typeinfo == VAR_FLOAT && ateol[*p]) {
++    next_float(fp, p);
++    return;
++  }
 +#endif
 +  exec_next_any();
 +}
@@ -1386,7 +1415,7 @@ index 4ddd020..cc226fd 100644
  /*
  ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
  */
-@@ -2259,11 +2347,13 @@ void exec_proc(void) {
+@@ -2259,11 +2376,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -1400,7 +1429,7 @@ index 4ddd020..cc226fd 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2805,34 @@ void exec_restore(void) {
+@@ -2715,21 +2834,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -1436,7 +1465,7 @@ index 4ddd020..cc226fd 100644
  }
  
  /*
-@@ -3259,7 +3362,7 @@ void exec_until(void) {
+@@ -3259,7 +3391,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -1445,7 +1474,7 @@ index 4ddd020..cc226fd 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3464,7 @@ void exec_while(void) {
+@@ -3361,7 +3493,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();
@@ -1814,27 +1843,46 @@ index 121ec16..da43588 100644
    if (basicvars.debug_flags.stack) fprintf(stderr, "Saving GOSUB return block at %p\n", basicvars.stacktop.gosubsp);
  #endif
 diff --git a/src/statement.c b/src/statement.c
-index b1222f2..186c980 100644
+index b1222f2..b8ee99f 100644
 --- a/src/statement.c
 +++ b/src/statement.c
-@@ -471,6 +471,7 @@ static void exec_statements(byte *lp) {
+@@ -462,6 +462,9 @@ void exec_fnstatements(byte *lp) {
+ ** or the main program
+ */
+ static void exec_statements(byte *lp) {
++#ifdef TARGET_TUBE
++  volatile unsigned char *escape_flag = tube_escape_flag;
++#endif
+   basicvars.current = lp;
+ 
+   DEBUGFUNCMSGIN;
+@@ -471,7 +474,12 @@ static void exec_statements(byte *lp) {
        while(TRUE) sleep(10); /* Stop processing while threads are stopped */
      }
  #endif
-+    POLL_ESCAPE;
++#ifdef TARGET_TUBE
++    if (*escape_flag || basicvars.escape) {
++      basicvars.escape = TRUE;
++#else
      if (basicvars.escape) {
++#endif
        DEBUGFUNCMSGOUT;
        error(ERR_ESCAPE);
-@@ -478,6 +479,9 @@ static void exec_statements(byte *lp) {
-     }
+       return;
+@@ -479,7 +487,13 @@ static void exec_statements(byte *lp) {
  #ifdef DEBUG
      if (basicvars.debug_flags.tokens) fprintf(stderr, "Dispatching statement with token &%X at &%llX\n", *basicvars.current, (uint64)(size_t)basicvars.current);
-+#endif
-+#ifdef TARGET_TUBE
-+    if (*basicvars.current == ':') basicvars.current++; /* Saves dispatching it */
  #endif
++#ifdef TARGET_TUBE
++    lp = basicvars.current;
++    if (*lp == ':') basicvars.current = ++lp;   /* Saves dispatching it */
++    (*statements[*lp])();       /* Dispatch a statement */
++#else
      (*statements[*basicvars.current])();        /* Dispatch a statement */
++#endif
    } while (TRUE);
+   DEBUGFUNCMSGOUT;
+ }
 diff --git a/src/target.h b/src/target.h
 index 8aae47a..32f46cf 100644
 --- a/src/target.h

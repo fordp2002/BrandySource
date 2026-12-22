@@ -157,6 +157,12 @@
 1570 FOR x=1 TO -1 STEP -0.25:PROCw("real",STR$(x)):NEXT x:PROCw("real",STR$(x))
 1580 FOR x=1 TO 4:FOR y=x TO 2 STEP -1:PROCw("real",STR$(x*10+y)):NEXT:NEXT:PROCw("real",STR$(x)+STR$(y))
 1590 FOR x=1 TO 1E-300 STEP -1:PROCw("real",STR$(x)):NEXT:PROCw("real",STR$(x))
+1591 FOR x=1 TO 1+1E-8 STEP 1E-9:PROCw("limit",STR$((x-1)*1E9)):NEXT:PROCw("limit",STR$((x-1)*1E9))
+1592 FOR x=1+1E-8 TO 1 STEP -3E-9:PROCw("limit",STR$((x-1)*1E9)):NEXT:PROCw("limit",STR$((x-1)*1E9))
+1593 FOR x=-3 TO -1 STEP 0.5:PROCw("limit",STR$(x)):NEXT:FOR x=-1 TO -3 STEP -0.5:PROCw("limit",STR$(x)):NEXT:PROCw("limit",STR$(x))
+1594 FOR x=-1 TO 0 STEP 0.5:PROCw("limit",STR$(x)):NEXT:FOR x=1 TO 0 STEP -0.5:PROCw("limit",STR$(x)):NEXT:PROCw("limit",STR$(x))
+1595 FOR x=1E300 TO 5E300 STEP 1E300:PROCw("limit",STR$(x)):NEXT:FOR x=3 TO 9 STEP 3:PROCw("limit",STR$(x)):NEXT:PROCw("limit",STR$(x))
+1596 FOR I%=0 TO 11:x=ABS(V(I%)):PROCw("sqr",STR$(SQR(x))):PROCw("sqr",STR$(SQR(x*x))):NEXT
 1600 FOR b&=250 TO 254:PROCw("byte",STR$(b&)):NEXT:PROCw("byte",STR$(b&))
 1610 FOR b&=20 TO 5 STEP -4:PROCw("byte",STR$(b&)):NEXT b&:PROCw("byte",STR$(b&)):FOR b&=253 TO 255:PROCw("byte",STR$(b&)):NEXT
 1620 FOR l%%=9000000000 TO 9000000002:PROCw("long",STR$(l%%)):NEXT:PROCw("long",STR$(l%%))

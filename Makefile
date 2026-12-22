@@ -176,6 +176,9 @@ $(B)/libc/%.o: libc/%.c
 	@mkdir -p $(@D)
 	$(call compile,-fno-builtin -Iinclude -Ilibc/include)
 
+# Each CPU has its own square root, which leaves unusual numbers to this one
+$(B)/fdlibm/e_sqrt.o: FLAGS += -D__ieee754_sqrt=__ieee754_sqrt_any
+
 $(B)/fdlibm/%.o: third_party/fdlibm/%.c
 	@mkdir -p $(@D)
 	$(call compile,-w -Ilibc/include)

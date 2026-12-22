@@ -31,30 +31,30 @@ ClockSp 2.01 gives the speed of a BBC Micro that would run BASIC II as fast. A r
 
 | In MHz | `basic4` | `arm` | `brandy` | `br68000` |
 |---|---|---|---|---|
-| Real `REPEAT` loop | 4.62 | 23.56 | 21.02 | 5.85 |
-| Integer `REPEAT` loop | 4.58 | 17.96 | 15.62 | 4.97 |
-| Real `FOR` loop | 4.30 | 28.60 | 16.51 | 4.12 |
-| Integer `FOR` loop | 4.49 | 24.38 | 13.08 | 4.45 |
-| Trigonometry and logarithms | 8.74 | 110.96 | 47.77 | 9.05 |
-| Strings | 5.31 | 28.75 | 20.04 | 4.57 |
-| Procedures | 4.34 | 26.48 | 18.00 | 5.70 |
-| `GOSUB` | 4.25 | 16.12 | 20.97 | 6.81 |
-| **Combined average** | **5.09** | **35.74** | **23.18** | **6.03** |
+| Real `REPEAT` loop | 4.62 | 23.56 | 23.03 | 5.85 |
+| Integer `REPEAT` loop | 4.58 | 17.96 | 15.93 | 5.08 |
+| Real `FOR` loop | 4.30 | 28.60 | 25.22 | 4.69 |
+| Integer `FOR` loop | 4.49 | 24.38 | 15.47 | 4.68 |
+| Trigonometry and logarithms | 8.74 | 110.96 | 65.52 | 10.58 |
+| Strings | 5.31 | 28.75 | 20.60 | 4.57 |
+| Procedures | 4.34 | 26.48 | 19.25 | 5.96 |
+| `GOSUB` | 4.25 | 16.12 | 22.55 | 7.14 |
+| **Combined average** | **5.09** | **35.74** | **27.50** | **6.31** |
 
-The average on our other co-processors is 11.99 for the 68000 at 16 MHz, 6.27 for a 68010 at 8 MHz, and for a 68020
-10.95 at 8 MHz and 21.89 at 16 MHz, but the emulator's timing of the 68020 is only approximate.
+The average on our other co-processors is 12.46 for the 68000 at 16 MHz, 6.54 for a 68010 at 8 MHz, and for a 68020
+11.37 at 8 MHz and 22.72 at 16 MHz, but the emulator's timing of the 68020 is only approximate.
 
-Brandy was made faster on 22 December 2026. The averages before were:
+Brandy was made faster on 22 December 2026, in two rounds. The averages were:
 
-| Co-processor | Before | Now |
-|---|---|---|
-| ARM2 | 18.45 | 23.18 |
-| 68000, 8 MHz | 3.24 | 6.03 |
-| 68000, 16 MHz | 6.48 | 11.99 |
-| 68010, 8 MHz | 3.36 | 6.27 |
-| 68020, 16 MHz | 12.33 | 21.89 |
+| Co-processor | Before | After the first | Now |
+|---|---|---|---|
+| ARM2 | 18.45 | 23.18 | 27.50 |
+| 68000, 8 MHz | 3.24 | 6.03 | 6.31 |
+| 68000, 16 MHz | 6.48 | 11.99 | 12.46 |
+| 68010, 8 MHz | 3.36 | 6.27 | 6.54 |
+| 68020, 16 MHz | 12.33 | 21.89 | 22.72 |
 
-What was done:
+What was done in the first round:
 
 - **Whole numbers stay whole.** Each `A%=` turned its value into a real number and back, and all other arithmetic had
   64 bits. Values that fit in 32 bits are now kept in them (`brandy/fast.h`).
@@ -64,6 +64,16 @@ What was done:
   bit at a time. Multiplying takes about a quarter of the time, and dividing half.
 - **The ARM2's main parts are compiled for speed**, which makes Brandy 4 KB larger. The same on the 68000 made it 47 KB
   larger and no faster.
+
+And in the second, for trigonometry and `FOR`:
+
+- **The ARM2 has its own arithmetic for doubles** (`arch/arm2/runtime/double.s`), with GCC's for unusual numbers. Adding takes
+  about half as long as with GCC's. Multiplying needs 9 of the ARM2's `MUL` rather than 16, and takes a quarter less.
+- **Square roots are in machine code** on both CPUs. They take about a third as long on the ARM2, and a sixth on the 68000.
+- **The 68000 leaves out the three smallest of the 16 products** in a multiplication unless they could change the result,
+  and does more kinds of sum without GCC's routines.
+- **`NEXT` saves no registers** for a whole-number loop, and compares most real numbers as whole ones. The loop that starts
+  each statement is shorter.
 
 Results did not change. `tests/numbers.bas` makes over 19,000 of them with numbers of every size, and they must be what
 Brandy gave before.

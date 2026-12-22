@@ -39,7 +39,9 @@
 | double __muldf3(double a, double b)
 |
 | a is the words a3 to a0, with its top bit at bit 4 of a3. b is b3 to b0, with its top bit at bit 15 of b3.
-| The 16 products are added up in columns, lowest first.
+| The products are added up in columns, lowest first. The three lowest, a0 b0, a0 b1 and a1 b0, are left
+| out. They can add at most 2 to the word below the result, which matters only if that is about halfway, and
+| they are added then.
 __muldf3:
 	movem.l	%d2-%d7, -(%sp)
 	movem.l	28(%sp), %d0-%d3
@@ -78,27 +80,16 @@ __muldf3:
 	or.w	%d6, %d2
 	and.w	#0xF800, %d3
 
-	move.w	%d1, %d6
-	mulu.w	%d3, %d6		| a0 b0
 	moveq	#0, %d7
-	move.w	%d6, %a0
-	next_word
-	swap	%d3
-	add_product %d1, %d3		| a0 b1
-	swap	%d3
+	moveq	#0, %d5
+	move.w	%d0, %d6
+	mulu.w	%d3, %d6		| a2 b0
+	add_product %d1, %d2		| a0 b2
 	swap	%d1
-	add_product %d1, %d3		| a1 b0
-	move.w	%d6, %d5		| The lowest words matter only if not 0. They are kept in the top
-	swap	%d5			| half of D5, as its bottom half has to be 0
-	next_word
-	add_product %d0, %d3		| a2 b0
 	swap	%d3
 	add_product %d1, %d3		| a1 b1
 	swap	%d1
-	add_product %d1, %d2		| a0 b2
-	swap	%d5
-	or.w	%d6, %d5
-	swap	%d5
+	move.w	%d6, %a0
 	next_word
 	add_product %d0, %d3		| a2 b1
 	swap	%d2
@@ -136,7 +127,7 @@ __muldf3:
 
 	| The result is %d6:%d1, with its top bit at bit 20 or 19 of D6
 	move.w	(%sp)+, %d4
-	move.w	%a1, %d0
+	move.w	%a1, %d0		| Its top bit is half of the lowest bit of the result
 	btst	#20, %d6
 	jne	1f
 	add.w	%d0, %d0
@@ -148,20 +139,15 @@ __muldf3:
 	jcs	multiply_any
 	cmp.w	#LARGEST + 1, %d4
 	jhi	multiply_any
-	add.w	%d0, %d0
-	jcc	3f
-	jne	2f
-	swap	%d5
-	move.w	%a0, %d0
-	or.w	%d0, %d5
-	jne	2f
-	btst	#0, %d1
-	jeq	3f
-2:
+	cmp.w	#0x7FFC, %d0
+	jcs	multiply_end
+	cmp.w	#0x8000, %d0
+	jls	multiply_halfway
+multiply_up:
 	addq.l	#1, %d1
-	jcc	3f
+	jcc	multiply_end
 	addq.l	#1, %d6
-3:
+multiply_end:
 	btst	#0, %d4
 	jeq	4f
 	add.w	#0x7FFF, %d4		| Moves the sign to bit 15
@@ -173,6 +159,44 @@ __muldf3:
 	movem.l	(%sp)+, %d2-%d7
 	rts
 
+| D3 has b0 in its top half and b1 in the other. a1 is at 32(%sp), and a0 at 34(%sp).
+multiply_halfway:
+	cmp.w	%a1, %d0
+	sne	%d2			| Whether the result was moved left
+	move.w	34(%sp), %d5
+	mulu.w	%d3, %d5		| a0 b1
+	swap	%d3
+	move.w	34(%sp), %d7
+	mulu.w	%d3, %d7		| a0 b0
+	move.w	32(%sp), %d0
+	mulu.w	%d3, %d0		| a1 b0
+	move.w	%d7, %d3
+	clr.w	%d7
+	swap	%d7
+	add.l	%d7, %d5
+	add.l	%d0, %d5
+	moveq	#0, %d0
+	addx.w	%d0, %d0
+	or.w	%d5, %d3		| Not 0 if there is anything in the lowest 32 bits
+	move.w	%d0, %d5
+	swap	%d5
+	move.w	%a1, %d0		| The two words below the result, as they were
+	swap	%d0
+	move.w	%a0, %d0
+	add.l	%d0, %d5
+	tst.b	%d2
+	jeq	1f
+	add.l	%d5, %d5
+1:
+	cmp.l	#0x80000000, %d5
+	jcs	multiply_end
+	jhi	multiply_up
+	tst.w	%d3
+	jne	multiply_up
+	btst	#0, %d1
+	jne	multiply_up
+	jra	multiply_end
+
 multiply_any:
 	movem.l	(%sp)+, %d2-%d7
 	jra	__muldf3_any
@@ -183,9 +207,9 @@ multiply_any:
 |
 | b3 alone gives a digit that is right or up to 2 too much. b2 finds almost all of that, and it is at most 1
 | too much for the rest.
-	.macro	divide_digit result
+	.macro	divide_digit n, result
 	divu.w	%d7, %d0
-	jvs	divide_any
+	jvs	digit_full\n
 	move.w	%d0, %d4
 	swap	%d1
 	move.w	%d1, %d0
@@ -193,12 +217,12 @@ multiply_any:
 	move.w	%d2, %d5
 	mulu.w	%d4, %d5
 	sub.l	%d5, %d0
-	jcc	2f
-1:
+	jcc	digit_right\n
+digit_less\n:
 	subq.w	#1, %d4
 	add.l	%d2, %d0
-	jcc	1b
-2:
+	jcc	digit_less\n
+digit_right\n:
 	move.w	%d4, %d5
 	mulu.w	%d3, %d5
 	move.w	%a1, %d6
@@ -218,7 +242,32 @@ multiply_any:
 	add.l	%d3, %d1
 	addx.l	%d2, %d0
 4:
+digit_end\n:
 	move.w	%d4, \result
+	.endm
+
+| b3 goes 65536 times into what it divides, so the digit is at most 65535
+	.macro	full_digit n
+digit_full\n:
+	move.w	#0xFFFF, %d4
+	add.w	%d7, %d0		| The remainder
+	scs	%d6
+	swap	%d0
+	swap	%d1
+	move.w	%d1, %d0
+	clr.w	%d1
+	move.w	%d2, %d5
+	mulu.w	%d4, %d5
+	sub.l	%d5, %d0
+	jcs	1f
+	tst.b	%d6
+	jeq	digit_right\n
+	jsr	digit_rest		| More than 32 bits remain, so the digit is right
+	jra	digit_end\n
+1:
+	tst.b	%d6
+	jne	digit_right\n
+	jra	digit_less\n
 	.endm
 
 | double __divdf3(double a, double b)
@@ -269,10 +318,10 @@ __divdf3:
 	bset	#20, %d0
 	add.l	%d1, %d1
 	addx.l	%d0, %d0
-	divide_digit (%sp)
-	divide_digit 2(%sp)
-	divide_digit 4(%sp)
-	divide_digit 6(%sp)
+	divide_digit 0, (%sp)
+	divide_digit 1, 2(%sp)
+	divide_digit 2, 4(%sp)
+	divide_digit 3, 6(%sp)
 	or.l	%d1, %d0		| Not 0 if there is a remainder
 	movem.l	(%sp), %d2-%d3
 	move.w	8(%sp), %d4
@@ -311,10 +360,186 @@ __divdf3:
 	movem.l	(%sp)+, %d2-%d7
 	rts
 
+	full_digit 0
+	full_digit 1
+	full_digit 2
+	full_digit 3
+
+| Takes b1 and b0 times the digit from what remains
+digit_rest:
+	move.w	%d4, %d5
+	mulu.w	%d3, %d5
+	move.w	%a1, %d6
+	mulu.w	%d4, %d6
+	swap	%d5
+	add.w	%d6, %d5
+	jcc	1f
+	add.l	#0x10000, %d6
+1:
+	clr.w	%d6
+	swap	%d6
+	swap	%d5
+	sub.l	%d5, %d1
+	subx.l	%d6, %d0
+	rts
+
 divide_any:
 	lea	10(%sp), %sp
 	movem.l	(%sp)+, %d2-%d7
 	jra	__divdf3_any
+
+| double __ieee754_sqrt(double x)
+|
+| x, moved left so that its top bit is bit 63 or 62, is x1:x0. The root of x1 gives 16 bits of the root, and
+| dividing what remains by twice that gives 16 more. S is those 32. Dividing again gives F, the 32 bits below
+| S, which can be 2 too small or 4 too large. If F is too near to halfway to say which way to round, it is
+| left to fdlibm's.
+	.globl	__ieee754_sqrt
+__ieee754_sqrt:
+	movem.l	%d2-%d7, -(%sp)
+	movem.l	28(%sp), %d0-%d1
+	move.l	%d0, %d7
+	swap	%d7
+	sub.w	#0x10, %d7
+	cmp.w	#0x7FE0, %d7
+	jcc	root_any		| Negative, infinity, NaN, 0 or very small
+	ror.l	#5, %d0			| Left 11 places
+	swap	%d0
+	and.w	#0xF800, %d0
+	bset	#31, %d0
+	ror.l	#5, %d1
+	swap	%d1
+	move.w	%d1, %d2
+	and.w	#0x07FF, %d2
+	or.w	%d2, %d0
+	and.w	#0xF800, %d1
+	btst	#4, %d7
+	jne	1f
+	lsr.l	#1, %d0
+	roxr.l	#1, %d1
+1:
+	| Newton's method, (x1 / r + r) / 2, from a table of roots that are right to 8 bits. It is never too small.
+	move.l	%d0, %d3
+	swap	%d3
+	lsr.w	#8, %d3
+	add.w	%d3, %d3
+	lea	roots - 128(%pc), %a0
+	move.w	(%a0, %d3.w), %d2
+	move.l	%d0, %d3
+	divu.w	%d2, %d3
+	jvs	root_any
+	add.w	%d2, %d3
+	roxr.w	#1, %d3
+	move.w	%d3, %d4
+	mulu.w	%d4, %d4
+	sub.l	%d4, %d0
+	jcc	3f
+2:
+	subq.w	#1, %d3
+	moveq	#0, %d4
+	move.w	%d3, %d4
+	add.l	%d4, %d0
+	add.l	%d4, %d0
+	addq.l	#1, %d0
+	jmi	2b
+3:
+	| D3 has the root of x1, and D0 has what remains, of up to 17 bits. Half of that and the next word is
+	| divided, so that it fits.
+	move.l	%d1, %d2
+	swap	%d2
+	lsr.l	#1, %d0
+	roxr.w	#1, %d2
+	swap	%d0
+	move.w	%d2, %d0
+	divu.w	%d3, %d0
+	jvs	root_any
+	roxr.w	#1, %d1			| X still has the bit that came out of D2
+	move.w	%d0, %d4
+	move.w	%d1, %d0
+	swap	%d3
+	move.w	%d4, %d3		| S
+	move.w	%d4, %d5
+	mulu.w	%d5, %d5
+	lsr.l	#1, %d5
+	sub.l	%d5, %d0		| Half of x - S * S
+	jcc	5f
+4:
+	subq.l	#1, %d3
+	add.l	%d3, %d0
+	jcc	4b
+	jra	6f
+5:
+	jne	6f
+	moveq	#0, %d6
+	jra	root_end		| S is the root, or so near that it rounds to it
+6:
+	move.l	%d3, %d5
+	swap	%d5
+	divu.w	%d5, %d0
+	jvs	root_any
+	move.w	%d0, %d6
+	clr.w	%d0
+	move.w	%d3, %d4
+	mulu.w	%d6, %d4
+	sub.l	%d4, %d0
+	jcc	8f
+7:
+	subq.w	#1, %d6
+	add.l	%d3, %d0
+	jcc	7b
+8:
+	divu.w	%d5, %d0
+	jvs	root_any
+	swap	%d6
+	move.w	%d0, %d6		| F
+	sub.w	#0x0400 - 8, %d0
+	and.w	#0x07FF, %d0
+	cmp.w	#16, %d0
+	jcs	root_any
+	add.l	#0x0400, %d6
+	jcc	root_end
+	addq.l	#1, %d3
+root_end:
+	ror.l	#8, %d3			| S:F right 11 places
+	ror.l	#3, %d3
+	move.l	%d3, %d0
+	and.l	#0x001FFFFF, %d0
+	move.l	%d3, %d1
+	eor.l	%d0, %d1
+	lsr.l	#8, %d6
+	lsr.l	#3, %d6
+	or.l	%d6, %d1
+	add.w	#0x3FE0, %d7
+	lsr.w	#1, %d7
+	and.w	#0x7FF0, %d7
+	swap	%d7
+	clr.w	%d7
+	add.l	%d7, %d0
+	movem.l	(%sp)+, %d2-%d7
+	rts
+
+root_any:
+	movem.l	(%sp)+, %d2-%d7
+	jra	__ieee754_sqrt_any
+
+| 256 times the roots of 64.5 * 256 to 255.5 * 256
+roots:
+	.word	32896, 33150, 33402, 33652, 33900, 34147, 34392, 34635, 34876, 35116, 35354, 35590
+	.word	35825, 36059, 36291, 36521, 36750, 36978, 37204, 37429, 37652, 37874, 38095, 38315
+	.word	38533, 38750, 38966, 39181, 39394, 39606, 39818, 40028, 40237, 40445, 40652, 40857
+	.word	41062, 41266, 41469, 41671, 41871, 42071, 42270, 42468, 42665, 42861, 43057, 43251
+	.word	43445, 43637, 43829, 44020, 44210, 44400, 44588, 44776, 44963, 45149, 45334, 45519
+	.word	45703, 45886, 46069, 46250, 46431, 46612, 46791, 46970, 47149, 47326, 47503, 47679
+	.word	47855, 48030, 48204, 48378, 48551, 48723, 48895, 49067, 49237, 49407, 49577, 49746
+	.word	49914, 50082, 50249, 50416, 50582, 50747, 50912, 51077, 51241, 51404, 51567, 51730
+	.word	51892, 52053, 52214, 52374, 52534, 52694, 52853, 53011, 53169, 53327, 53484, 53640
+	.word	53797, 53952, 54108, 54262, 54417, 54571, 54724, 54877, 55030, 55182, 55334, 55485
+	.word	55636, 55787, 55937, 56087, 56236, 56385, 56534, 56682, 56830, 56977, 57124, 57271
+	.word	57417, 57563, 57709, 57854, 57999, 58143, 58287, 58431, 58574, 58717, 58860, 59002
+	.word	59144, 59286, 59427, 59568, 59709, 59849, 59989, 60129, 60268, 60407, 60546, 60684
+	.word	60822, 60960, 61098, 61235, 61372, 61508, 61644, 61780, 61916, 62051, 62186, 62321
+	.word	62456, 62590, 62724, 62857, 62991, 63124, 63256, 63389, 63521, 63653, 63785, 63916
+	.word	64047, 64178, 64309, 64439, 64569, 64699, 64828, 64957, 65086, 65215, 65344, 65472
 
 | double __subdf3(double a, double b), double __adddf3(double a, double b)
 __subdf3:
@@ -458,9 +683,21 @@ subtract:
 	jne	2f
 	move.l	%d1, %d7
 	or.l	%d6, %d7
-	jne	add_any			| Nearly all of it went
+	jne	3f
 	movem.l	(%sp)+, %d2-%d7		| 0, and %d0:%d1 is that
 	rts
+3:
+	swap	%d0
+	swap	%d1
+	move.w	%d1, %d0
+	swap	%d6
+	move.w	%d6, %d1
+	clr.w	%d6
+	sub.w	#0x100, %d4
+2:
+	cmp.l	#0x10, %d0
+	jcs	3b
+	jra	2f
 1:
 	lsl.l	#8, %d0
 	rol.l	#8, %d1
