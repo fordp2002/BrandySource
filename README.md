@@ -14,7 +14,7 @@ On Linux you need git, make, patch, Perl, Python 3 with `venv`, g++, and clang o
 To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 	make fetch     once: gets and builds what BrandySource is made from
-	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (231 KB)
+	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (213 KB)
 	make setup     once: Beebium's ARM with multiply, a 68000, the others' plug-ins, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh

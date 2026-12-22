@@ -136,6 +136,7 @@ fetch:
 	tools/fetch.sh $(WORKING) $(BEEBIUM_VERSION)
 
 patch:
+	git -C $(WORKING)/MatrixBrandy add --intent-to-add src	# Or new files would be left out
 	git -C $(WORKING)/MatrixBrandy diff $$(sed -n 's/^BRANDY_COMMIT=//p' tools/fetch.sh) \
 		--output=$(CURDIR)/patches/MatrixBrandy.patch -- src
 
