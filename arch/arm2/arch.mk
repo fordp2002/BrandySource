@@ -21,7 +21,8 @@ TOOLS ?= $(WORKING)/gcc-apcs26/install/bin
 CC := $(TOOLS)/gcc
 LINK := $(TOOLS)/drlink
 
-ARCH := -mcpu=arm2 -mapcs-26 -msoft-float -mno-apcs-stack-check
+# Without -mno-apcs-frame each function would keep a record of its caller, which only a debugger uses
+ARCH := -mcpu=arm2 -mapcs-26 -msoft-float -mno-apcs-stack-check -mno-apcs-frame
 FAST_FLAGS := -O2
 ROM_SIZE := 16384
 API_BASE := 0x100000

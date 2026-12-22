@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 232,864 (227 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 226,716 (221 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
@@ -114,7 +114,7 @@ The CPU cannot do real arithmetic, so the program brings its own. With a 68882 o
 
 This is a small part. Two costs could be measured:
 
-- Each function begins and ends with instructions that only a debugger needs: 7 KB.
+- Each function began and ended with instructions that only a debugger needs: 7 KB. They are now left out.
 - The six busiest files are compiled for speed: 4 KB. On the Pi, with a newer compiler, the same choice cost 8 KB, so it is no longer made there.
 
 Unused functions are only about 3 KB on the Pi, whose linker removes them. The ARM2's linker does not. Debugging code is already left out.
@@ -128,7 +128,7 @@ Measured sizes are of real builds. Estimates are marked.
 | **Done:** one set of routines for array arithmetic | 37 KB | 41 KB | Some speed in array sums, as above |
 | **Done:** the text of `HELP` in a file on the disc | 28 KB | 26 KB | `HELP` needs that disc |
 | **Done:** the smaller patterns | 5 KB | 6 KB | Nothing but a little speed when comparing different types |
-| 1. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
+| 1. Leave out the instructions for debuggers. **Done** | 6 KB | None: it has none | Nothing. Most tests of speed are 3 to 8% quicker |
 | 2. Compile everything for size. **Done for the Pi** | 4 KB | 8 KB | Speed: very little on the Pi, but the ARM2 cannot spare it |
 | 3. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
 | 4. Pack the file. It unpacks itself when it starts | 122 KB on disc | 97 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
@@ -160,7 +160,7 @@ So a string there can have 16,384 characters, not 65,536. A longer line in a fil
 - `OSCLI` takes memory for the length of its command. It took 64 KB each time.
 - Brandy now looks at how much stack is left before each call of an `FN`. It used to count the calls, which allowed none at all with 512 KB. A call takes from under 200 bytes to about 500.
 
-The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 173 KB free, and the 68000's about 199 KB.
+The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 179 KB free, and the 68000's about 199 KB.
 
 ## Compiling Brandy as one unit
 
@@ -177,7 +177,7 @@ These are from before the smaller patterns were dealt with. The last passes ever
 
 ## What I suggest
 
-1. **Change 1**, for the ARM2. Speed does not suffer.
+1. **Change 1**, for the ARM2. Done.
 2. **Change 2 for the Pi only.** Done.
 3. **Look for the same repetition in the rest.** Mostly done. Perhaps 4 or 5 KB is left.
 4. **Change 4**, which lets Brandy go on DFS and MMFS discs.
