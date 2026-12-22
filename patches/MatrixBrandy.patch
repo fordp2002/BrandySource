@@ -94,6 +94,23 @@ index 633a7d4..d0c0c2f 100644
  /*
  ** 'invoke_editor' invokes an editor. The Basic program current in memory
  ** is written to a temporary file and then a text editor invoked to edit
+diff --git a/src/common.h b/src/common.h
+index 964f24d..592e231 100644
+--- a/src/common.h
++++ b/src/common.h
+@@ -91,8 +91,11 @@ typedef unsigned char boolean;
+ #define TOSTRING(x) ((char *)(x))
+ #define TOINTADDR(x) ((int32 *)(x))
+ 
++#ifdef TARGET_TUBE
++#define powl(x,y) pow((x),(y))          /* A float80 is a double here */
++#define fabsl(x) fabs(x)
++#elif defined(TARGET_RISCOS)
+ /* These exist in the RISC OS UnixLib but are missing from the headers */
+-#ifdef TARGET_RISCOS
+ extern float80 powl(long double x, long double y);
+ extern float80 fabsl(long double x);
+ #endif
 diff --git a/src/editor.c b/src/editor.c
 index ef5c68c..8161cc3 100644
 --- a/src/editor.c
@@ -750,10 +767,51 @@ index b1222f2..fbe7ae6 100644
        DEBUGFUNCMSGOUT;
        error(ERR_ESCAPE);
 diff --git a/src/target.h b/src/target.h
-index 8aae47a..7494739 100644
+index 8aae47a..32f46cf 100644
 --- a/src/target.h
 +++ b/src/target.h
-@@ -177,8 +177,20 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+@@ -83,7 +83,11 @@ typedef unsigned char uint8;            /* Type for unsigned 8-bit integer varia
+ typedef int int32;                      /* Type for 32-bit integer variables in Basic */
+ typedef unsigned int uint32;            /* 32-bit unsigned integer */
+ typedef double float64;                 /* Type for 64-bit floating point variables in Basic */
++#ifdef TARGET_TUBE
++typedef double float80;                 /* No other type is quick enough without floating point hardware */
++#else
+ typedef long double float80;            /* High precision float for internal intermediary calculations */
++#endif
+ typedef long long int int64;            /* Type for 64-bit integer variables */
+ typedef unsigned long long int uint64;  /* 64-bit unsigned integer */
+ typedef long int nativeint;             /* 32 or 64-bit depending on architecture */
+@@ -140,6 +144,8 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #endif
+ #elif defined(__aarch64__)
+ #define CPUTYPE "ARM-64bit"
++#elif defined(__mc68000__)
++#define CPUTYPE "68000"
+ #else
+ #define CPUTYPE "Unknown"
+ #endif
+@@ -155,9 +161,10 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #define FMT_SZD "%u"
+ #endif /* LP64 */
+ 
+-#ifdef __riscos
++#if defined(__riscos) || defined(TARGET_TUBE)
+ #define TARGET_RISCOS
+ #define BRANDY_OS "RISC OS"
++#ifdef __riscos
+ #undef CPUTYPE
+ #ifdef __ARM_ARCH_2__
+ #define CPUTYPE "ARMv2-26bit"
+@@ -168,6 +175,7 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #else
+ #define CPUTYPE "UnixLib"
+ #endif /* __TARGET_SCL__ */
++#endif /* __riscos */
+ // OSVERSION returned by OS call
+ // This could be changed...
+ #define LEGACY_OSVERSION 0xA0
+@@ -177,8 +185,20 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
  #define DIR_SEPS ".:"
  #define DIR_SEP  '.'
  #define NOTEKGFX 1
