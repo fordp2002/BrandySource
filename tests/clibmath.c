@@ -9,6 +9,11 @@
  * clibmath.txt there:
  *
  *   gcc -O0 -w -fno-builtin -D__LITTLE_ENDIAN tests/clibmath.c third_party/fdlibm/?_*.c -lm
+ *
+ * A 68882 has its own functions, so clibmath-fpu.txt is made in another way: see rounded.c.
+ *
+ *   gcc -O0 -w -fno-builtin -D__LITTLE_ENDIAN -DLIKE_68882 tests/clibmath.c tests/rounded.c \
+ *       third_party/fdlibm/{e_atan2,e_pow,s_copysign,s_scalbn}.c -lquadmath -lm
  */
 
 #include <math.h>
@@ -241,14 +246,30 @@ static void add_parts(double x)
 }
 
 /* Arithmetic in single precision */
+#ifdef LIKE_68882
+/* The 68882's single multiplication and division have their result's 24 bits even if it is too small to have
+   so many in memory, where it is rounded again */
+static float single(double exact)
+{
+	int exponent;
+	float bits = frexp(exact, &exponent);
+	return ldexp(bits, exponent);
+}
+#endif
+
 static void add_singles(double x, double y)
 {
 	volatile float a = x;
 	volatile float b = y;
 	volatile float sum = a + b;
 	volatile float difference = a - b;
+#ifdef LIKE_68882
+	volatile float product = single((double)a * b);
+	volatile float ratio = single((double)a / b);
+#else
 	volatile float product = a * b;
 	volatile float ratio = a / b;
+#endif
 	add_double(sum);
 	add_double(difference);
 	add_double(product);

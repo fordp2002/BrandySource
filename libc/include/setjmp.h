@@ -8,7 +8,10 @@
 #ifndef COPRO_SETJMP_H
 #define COPRO_SETJMP_H
 
-#ifdef __m68k__
+#ifdef __HAVE_68881__
+/* As for the 68000 below, and FP2 to FP7 */
+typedef int jmp_buf[31];
+#elif defined(__m68k__)
 /* D2 to D7, A2 to A7 and the return address */
 typedef int jmp_buf[13];
 #else

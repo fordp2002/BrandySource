@@ -25,7 +25,7 @@ INCLUDES := -isystem $(MOIRA) -I$(CORE)/include -I$(CORE)/extension-api/include
 
 MOIRA_PARTS := Moira MoiraCore68000 MoiraCore68010 MoiraCore68020 MoiraDebugger Cache/Cache FPU/MFloat80 \
 	FPU/FpuEnv FPU/FpuEnvMath FPU/FpuFormats FPU/FPU MMU/MMU030 MMU/MMU040
-OBJS := $(patsubst %, $(B)/%.o, Board Tube Debug) $(patsubst %, $(B)/moira/%.o, $(MOIRA_PARTS)) $(B)/TubeUla.o
+OBJS := $(patsubst %, $(B)/%.o, Board FpuTime Tube Debug) $(patsubst %, $(B)/moira/%.o, $(MOIRA_PARTS)) $(B)/TubeUla.o
 LINK := -L$(BEEBIUM_LIB) -Wl,-rpath,$(BEEBIUM_LIB) -Wl,--no-as-needed -lbeebium_extension_api -Wl,--as-needed
 
 .PHONY: all test

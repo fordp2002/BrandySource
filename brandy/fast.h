@@ -32,10 +32,23 @@ FAST void fast_check_ateol(void)
 }
 
 #ifdef __m68k__
-/* The number after a token, lowest byte first. The 68000 is slow at shifts by more than 8. */
+/* The number after a token, lowest byte first. The 68000 is slow at shifts by more than 8,
+   and cannot read four bytes at any address. */
 FAST int32 fast_offset(const byte *token)
 {
 	int32 value;
+#ifdef __HAVE_68881__
+	__asm__
+	(
+		"move.l	1(%1), %0\n\t"
+		"rol.w	#8, %0\n\t"
+		"swap	%0\n\t"
+		"rol.w	#8, %0"
+		: "=d" (value)
+		: "a" (token), "m" (*(const byte (*)[5])token)
+		: "cc"
+	);
+#else
 	__asm__
 	(
 		"move.b	4(%1), %0\n\t"
@@ -49,6 +62,7 @@ FAST int32 fast_offset(const byte *token)
 		: "a" (token), "m" (*(const byte (*)[5])token)
 		: "cc"
 	);
+#endif
 	return value;
 }
 

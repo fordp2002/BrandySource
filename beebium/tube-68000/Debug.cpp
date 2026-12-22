@@ -7,6 +7,7 @@
 
 #include "Debug.hpp"
 
+#include <bit>
 #include <stdexcept>
 
 /* The registers, in the order that they are shown */
@@ -22,7 +23,11 @@ enum
 	REGISTER_SFC,
 	REGISTER_DFC,
 	REGISTER_CACR,
-	REGISTER_CAAR
+	REGISTER_CAAR,
+	REGISTER_FP0,
+	REGISTER_FPCR = REGISTER_FP0 + 8,
+	REGISTER_FPSR,
+	REGISTER_FPIAR
 };
 
 static beebium::cpu::CpuDescriptor describe(const Board &board)
@@ -56,6 +61,17 @@ static beebium::cpu::CpuDescriptor describe(const Board &board)
 	{
 		cpu.registers.push_back({"CACR", 32, RegisterRole::None, {}});
 		cpu.registers.push_back({"CAAR", 32, RegisterRole::None, {}});
+	}
+	if (board.has_fpu())
+	{
+		/* They have 80 bits. These are shown, and can be set, as 64-bit numbers. */
+		for (int n = 0; n < 8; n++)
+		{
+			cpu.registers.push_back({"FP" + std::to_string(n), 64, RegisterRole::None, {}});
+		}
+		cpu.registers.push_back({"FPCR", 32, RegisterRole::None, {}});
+		cpu.registers.push_back({"FPSR", 32, RegisterRole::None, {}});
+		cpu.registers.push_back({"FPIAR", 32, RegisterRole::None, {}});
 	}
 	cpu.signals = {"IRQ", "NMI"};
 	return cpu;
@@ -113,6 +129,18 @@ uint64_t Debug::register_value(size_t index) const
 		{
 			return board_.getCAAR();
 		}
+		case REGISTER_FPCR:
+		{
+			return board_.fpu.getFPCR();
+		}
+		case REGISTER_FPSR:
+		{
+			return board_.fpu.getFPSR();
+		}
+		case REGISTER_FPIAR:
+		{
+			return board_.fpu.getFPIAR();
+		}
 		default:
 		{
 			break;
@@ -121,6 +149,10 @@ uint64_t Debug::register_value(size_t index) const
 	if (index < REGISTER_A0)
 	{
 		return board_.getD(int(index));
+	}
+	if (index >= REGISTER_FP0 && index < REGISTER_FPCR)
+	{
+		return std::bit_cast<uint64_t>(double(board_.fpu.fpr[index - REGISTER_FP0].toLongDouble()));
 	}
 	return index < REGISTER_PC ? board_.getA(int(index - REGISTER_A0)) : 0;
 }
@@ -175,6 +207,21 @@ void Debug::set_register_value(size_t index, uint64_t value)
 			board_.setCAAR(word);
 			break;
 		}
+		case REGISTER_FPCR:
+		{
+			board_.fpu.setFPCR(word);
+			break;
+		}
+		case REGISTER_FPSR:
+		{
+			board_.fpu.setFPSR(word);
+			break;
+		}
+		case REGISTER_FPIAR:
+		{
+			board_.fpu.setFPIAR(word);
+			break;
+		}
 		default:
 		{
 			if (index < REGISTER_A0)
@@ -184,6 +231,10 @@ void Debug::set_register_value(size_t index, uint64_t value)
 			else if (index < REGISTER_PC)
 			{
 				board_.setA(int(index - REGISTER_A0), word);
+			}
+			else if (index >= REGISTER_FP0 && index < REGISTER_FPCR)
+			{
+				board_.fpu.fpr[index - REGISTER_FP0] = moira::MFloat80::fromLongDouble(std::bit_cast<double>(value));
 			}
 			break;
 		}

@@ -472,12 +472,35 @@ static void check_sorting(void)
 
 static jmp_buf place;
 
+static double use_doubles(double a)
+{
+	double b = a + 1.0;
+	double c = b * 3.0;
+	double d = c - a;
+	double e = d * b;
+	double f = e + c;
+	double g = f * d;
+	int n;
+	for (n = 0; n < 5; n++)
+	{
+		a += b * c;
+		b -= d * e;
+		c += f;
+		d *= 0.5;
+		e += g;
+		f -= a;
+		g += 1.0;
+	}
+	return a + b + c + d + e + f + g;
+}
+
 static int jump(int depth, int value)
 {
 	if (depth == 1)
 	{
 		longjmp(place, value);
 	}
+	use_doubles(depth);
 	return depth == 0 ? 0 : jump(depth - 1, value) + depth;
 }
 
@@ -488,6 +511,12 @@ static void check_jumps(int a, int b)
 	int d = a * 3;
 	int e = b * 5;
 	int f = a - b;
+	double s = a / 2.0;
+	double t = b / 4.0;
+	double u = c / 8.0;
+	double v = d / 16.0;
+	double w = e / 32.0;
+	double x = f / 64.0;
 	char *p = "p";
 	char *q = "q";
 	char *r = "r";
@@ -508,6 +537,8 @@ static void check_jumps(int a, int b)
 	check("longjmp of 0", value, 1);
 	check("times", times, 3);
 	check("numbers kept", a + 10 * b + 100 * c + 1000 * d + 10000 * e + 100000 * f, 1 + 20 + 300 + 3000 + 100000 - 100000);
+	check("doubles kept", s * 64.0 + t * 128.0 + u * 256.0 + v * 512.0 + w * 1024.0 + x * 2048.0,
+		a * 32 + b * 32 + c * 32 + d * 32 + e * 32 + f * 32);
 	check("addresses kept", *p * 10000 + *q * 100 + *r, 'p' * 10000 + 'q' * 100 + 'r');
 }
 

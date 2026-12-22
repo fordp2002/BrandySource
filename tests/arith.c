@@ -172,9 +172,13 @@ static void test(int operation, int kind)
 			{
 				float f = (float)(a * 1e-9);
 				float g = (float)next_double(0);
-				add_double((double)(f + g));
-				add_double((double)(f * g));
-				add_double((double)(f / g));
+				/* A floating point unit can keep more bits until the result goes to memory */
+				volatile float sum = f + g;
+				volatile float product = f * g;
+				volatile float ratio = f / g;
+				add_double((double)sum);
+				add_double((double)product);
+				add_double((double)ratio);
 				add_word((f < g) + 2 * (f == g));
 			}
 			break;

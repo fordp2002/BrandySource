@@ -18,12 +18,13 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make setup     once: Beebium's ARM with multiply, a 68000, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh
-	make compare   Brandy on both CPUs against Acorn's BASIC IV and ARM BASIC; needs that compiler too
+	make compare   Brandy on each CPU against Acorn's BASIC IV and ARM BASIC; needs that compiler too
 	make run       a Master 128 to use: type *BRANDY
 
 For the 68000, build its compiler once with `tools/build_gcc_m68k.sh ../working`, then add `CPU=m68k`,
-as in `make CPU=m68k run`. Its files are in `build/m68k`. `make compare` always runs both.
-Add `MODEL=68010` or `MODEL=68020` as well for one of those, which run the same programs.
+as in `make CPU=m68k run`. Its files are in `build/m68k`. `make compare` always runs them all.
+Add `MODEL=68010`, `MODEL=68020` or `MODEL=68030` as well for one of those, which run the same programs.
+`CPU=m68kfpu` is Brandy for a 68030 with a 68882 floating point unit, both at 50 MHz, as in `make CPU=m68kfpu run`.
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
@@ -56,8 +57,8 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls |
-| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, and `arch/m68k` for the 68000 |
-| `beebium/tube-68000` | A 68000, 68010 or 68020 co-processor for Beebium. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, and `arch/m68kfpu` for one of its family with a 68882 |
+| `beebium/tube-68000` | A 68000, 68010, 68020 or 68030 co-processor for Beebium, with a 68882 if you like. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |

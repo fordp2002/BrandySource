@@ -45,8 +45,10 @@ ONLY_SPEED = {
 	"br68010": {"cpu": "m68k", "model": "68010"},
 	"br68020-8": {"cpu": "m68k", "model": "68020", "clock": 8},
 	"br68020-16": {"cpu": "m68k", "model": "68020", "clock": 16},
+	"br68030": {"cpu": "m68k", "model": "68030"},
+	"br68882": {"cpu": "m68kfpu", "model": "68030"},
 }
-OURS = ("brandy", "br68000")
+OURS = ("brandy", "br68000", "br68882")
 # This prints PAGE, which comes after Brandy itself, and that is not the same size on both
 MAY_DIFFER = {"HIMEM PAGE order"}
 FIRST = 1000
@@ -228,13 +230,13 @@ def compare(tests, results, report):
 
 
 def unlike_ours(tests, results, report):
-	"""Returns in how many tests our two print anything different, or make different calls."""
+	"""Returns in how many tests ours print anything different, or make different calls."""
 	count = 0
 	for number, (name, statements) in enumerate(tests):
-		first, second = ((parts[number][0], made(parts[number][1])) for parts in results.values())
-		if first != second and name not in MAY_DIFFER:
+		done = {which: (parts[number][0], made(parts[number][1])) for which, parts in results.items()}
+		if any(this != done[OURS[0]] for this in done.values()) and name not in MAY_DIFFER:
 			count += 1
-			report.write(f"\n{name}: OUR TWO DIFFER\n  {first}\n  {second}\n")
+			report.write(f"\n{name}: OURS DIFFER\n" + "".join(f"  {which:7} {this}\n" for which, this in done.items()))
 	return count
 
 
@@ -244,27 +246,27 @@ def main(path=os.path.join(OUTPUT, "report.txt")):
 	definitions = sections["defs"]
 	parts = (
 		("all", "BASIC IV's features", sections["all"], definitions, list(MACHINES)),
-		("v", "BASIC V's features", sections["basic v"], definitions + sections["defs basic v"], ["arm", *OURS]),
+		("v", "BASIC V's features", sections["basic v"], definitions + sections["defs basic v"], ["arm", "brandy", "br68000"]),
 	)
 	unlike = 0
 	with concurrent.futures.ThreadPoolExecutor(run_tests.AT_ONCE) as pool:
 		running = {}
 		for key, title, tests, lines, machines in parts:
 			program = make_program(tests, lines)
-			running[key] = {which: pool.submit(run, which, program, key, len(tests)) for which in machines}
+			running[key] = {which: pool.submit(run, which, program, key, len(tests)) for which in dict.fromkeys((*machines, *OURS))}
 		speeds = {which: pool.submit(speed, which) for which in (*MACHINES, *ONLY_SPEED)}
 		with open(path, "w", encoding="utf-8") as report:
 			for key, title, tests, lines, machines in parts:
 				report.write(f"\n=== {title} ===\n")
-				counts = compare(tests, {which: job.result() for which, job in running[key].items()}, report)
+				counts = compare(tests, {which: running[key][which].result() for which in machines}, report)
 				summary = ", ".join(f"{count} {kind}" for kind, count in counts.items())
 				print(f"{title}: {len(tests)} tests on {', '.join(machines)}: {summary}")
 				unlike += unlike_ours(tests, {which: running[key][which].result() for which in OURS}, report)
 		print("ClockSp: " + ", ".join(f"{which} {job.result()} MHz" for which, job in speeds.items()))
 	print(f"The differences are in {os.path.relpath(path)}")
 	if unlike:
-		raise SystemExit(f"Brandy does {unlike} of the tests differently on our two co-processors")
-	print("Brandy does the same on our two co-processors")
+		raise SystemExit(f"Brandy does {unlike} of the tests differently on our co-processors")
+	print("Brandy does the same on our co-processors")
 
 
 if __name__ == "__main__":

@@ -24,8 +24,8 @@ def check(what, got, wanted):
 		raise SystemExit(f"FAILED {what}: {got!r}, not {wanted!r}")
 
 
-def try_settings(rom, log, model, ram, clock):
-	beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:cpu={model}:ram={ram}:clock={clock}", prompt="BASIC")
+def try_settings(rom, log, model, ram, clock, fpu=0):
+	beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:cpu={model}:ram={ram}:clock={clock}:fpu={fpu}", prompt="BASIC")
 	try:
 		check("title", TITLE in beeb.text(), True)
 		beeb.type("HELLO")
@@ -43,9 +43,10 @@ def try_settings(rom, log, model, ram, clock):
 			registers = {r.name: r.value for r in stub.GetCpuState(debugger_pb2.Empty()).registers}
 			check("PC in the ROM", registers["PC"] >> 16, 0xFFFF)
 			check("A5", registers["A5"], 0xFFFE0000)
+			check("FPU's registers", ("FP0" in registers, "FPCR" in registers), (fpu != 0, fpu != 0))
 			regions = {r.name: (r.base_address, r.size) for r in
 				stub.GetMemoryRegions(debugger_pb2.GetMemoryRegionsRequest()).regions}
-			top = 0xFFF80000 if model == "68020" else 0xF80000 if ram == 16 else 0x380000
+			top = 0xFFF80000 if model >= "68020" else 0xF80000 if ram == 16 else 0x380000
 			check("regions", regions, {"ram": (0, ram << 20), "tube": (top + 0x60000, 8), "rom": (top + 0x70000, 0x4000)})
 			language = stub.PeekMemory(debugger_pb2.PeekMemoryRequest(address=0x8000, length=0x4000)).data
 			with open(os.path.join(BEEBIUM, "../share/beebium/roms/bbc-basic_2.rom"), "rb") as file:
@@ -68,14 +69,15 @@ def try_settings(rom, log, model, ram, clock):
 			cycles = (host.cycle_count - start[0], debugger.cycle_count - start[1])
 			host.run()
 			check("clock", abs(cycles[1] / cycles[0] - clock / 2) < 0.001, True)
-			print(f"ok   {model}, {ram} MB, {clock} MHz, at {cycles[0] / 2e6 / taken:.0f} times a BBC's speed")
+			print(f"ok   {model}{' and 68882' if fpu else ''}, {ram} MB, {clock} MHz, at {cycles[0] / 2e6 / taken:.0f} times a BBC's speed")
 	finally:
 		beeb.close()
 
 
 def main(rom, log):
-	for model, ram, clock in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16), ("68020", 16, 16)):
-		try_settings(rom, log, model, ram, clock)
+	for settings in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16), ("68020", 16, 16),
+			("68030", 4, 50), ("68030", 16, 50, 68882)):
+		try_settings(rom, log, *settings)
 
 
 if __name__ == "__main__":

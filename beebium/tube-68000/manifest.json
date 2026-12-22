@@ -24,7 +24,8 @@
 			"choices": [
 				{"value": "68000", "label": "68000", "description": "The first of the family."},
 				{"value": "68010", "label": "68010", "description": "A little faster, and leaves more on the stack for an exception."},
-				{"value": "68020", "label": "68020", "description": "32 bits wide, with an instruction cache. Its timing is approximate."}
+				{"value": "68020", "label": "68020", "description": "32 bits wide, with an instruction cache. Its timing is approximate."},
+				{"value": "68030", "label": "68030", "description": "A 68020 with more on the chip. Its timing is approximate."}
 			],
 			"required": false,
 			"description": "Which member of the 68000 family."
@@ -36,10 +37,23 @@
 			"default": "8",
 			"choices": [
 				{"value": "8", "label": "8 MHz", "description": "A usual speed when Acorn made second processors."},
-				{"value": "16", "label": "16 MHz", "description": "About the speed of the FPGA board."}
+				{"value": "16", "label": "16 MHz", "description": "About the speed of the FPGA board."},
+				{"value": "50", "label": "50 MHz", "description": "The fastest 68030, with memory that never makes it wait."}
 			],
 			"required": false,
 			"description": "The speed of the CPU."
+		},
+		{
+			"key": "fpu",
+			"label": "Floating point unit",
+			"type": "string",
+			"default": "0",
+			"choices": [
+				{"value": "0", "label": "None", "description": "As the 68000 has to be."},
+				{"value": "68882", "label": "68882", "description": "For a 68020 or 68030, at the same clock speed. Its timing is approximate."}
+			],
+			"required": false,
+			"description": "A chip for arithmetic, for programs that use it."
 		},
 		{
 			"key": "ram",
@@ -48,8 +62,8 @@
 			"default": "4",
 			"choices": [
 				{"value": "1", "label": "1 MB", "description": "As on the FPGA board."},
-				{"value": "4", "label": "4 MB", "description": "Up to the Tube at &3E0000. A 68020 can use it all."},
-				{"value": "16", "label": "16 MB", "description": "All that a 68000 can have: up to the Tube at &FE0000. A 68020 can use it all."}
+				{"value": "4", "label": "4 MB", "description": "Up to the Tube at &3E0000. A 68020 or 68030 can use it all."},
+				{"value": "16", "label": "16 MB", "description": "All that a 68000 can have: up to the Tube at &FE0000. A 68020 or 68030 can use it all."}
 			],
 			"required": false,
 			"description": "How much memory it has."

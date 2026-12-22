@@ -1,5 +1,5 @@
 /*
- * Board.hpp - a 68000 and its memory, as on hoglet's CoPro6502 FPGA board
+ * Board.hpp - one of the 68000 family and its memory, as on hoglet's CoPro6502 FPGA board
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "FpuTime.hpp"
 #include "Moira.h"
 
 #include <array>
@@ -20,8 +21,9 @@
 
 struct Settings
 {
-	std::string cpu = "68000";	/* Or 68010 or 68020 */
-	int clock = 8;		/* MHz: 8 or 16 */
+	std::string cpu = "68000";	/* Or 68010, 68020 or 68030 */
+	int clock = 8;		/* MHz: 8, 16 or 50 */
+	bool fpu = false;	/* A 68882, for a 68020 or 68030 */
 	int ram = 4;		/* MB: 1, 4 or 16 */
 	std::string rom;	/* The path of its file */
 };
@@ -98,6 +100,10 @@ public:
 	{
 		return has_cache_;
 	}
+	bool has_fpu() const
+	{
+		return has_fpu_;
+	}
 	bool booting() const
 	{
 		return booting_;
@@ -136,6 +142,7 @@ private:
 	{
 		return booting_ && address < 0x10000;
 	}
+	void add_fpu_time(uint32_t pc, uint16_t opcode, uint16_t extension, int64_t start);
 	void check_tube_time() const;
 	uint8_t read_tube(uint32_t address) const;
 	void write_tube(uint32_t address, uint8_t value) const;
@@ -149,6 +156,7 @@ private:
 	void write16(moira::u32 address, moira::u16 value) const override;
 	void write32(moira::u32 address, moira::u32 value) const override;
 	moira::u8 dsack(moira::u32 address) const override;
+	bool ciin(moira::u32 address) const override;
 	void willAccessBus(moira::u32 address, moira::Size size, bool is_write) override;
 
 	TubePort &tube_;
@@ -157,11 +165,13 @@ private:
 	std::vector<uint8_t> rom_;
 	bool has_vbr_;
 	bool has_cache_;
+	bool has_fpu_;
 	uint32_t address_mask_;
 	uint32_t top_;			/* The bits that are 1 in the addresses of the top half megabyte */
 	mutable bool booting_ = true;
 	bool peeking_ = false;		/* Reads are the debugger's */
 
+	FpuTime fpu_time_;
 	int64_t limit_ = 0;
 	mutable bool used_tube_ = false;
 	mutable int64_t tube_time_ = 0;

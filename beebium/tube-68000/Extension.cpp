@@ -1,5 +1,5 @@
 /*
- * Extension.cpp - a 68000, 68010 or 68020 co-processor for Beebium: its settings, and starting and stopping it
+ * Extension.cpp - a 68000, 68010, 68020 or 68030 co-processor for Beebium: its settings, and starting and stopping it
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -51,7 +51,7 @@ public:
 		socket_ = &context.get<beebium::TubeSocket>();
 		socket_->install_backend(ula_.get());
 		socket_->install_coprocessor(tube_.get());
-		std::cout << "  " << settings.cpu << " (" << settings.clock << " MHz) coprocessor, " << settings.ram << " MB\n";
+		std::cout << "  " << settings.cpu << (settings.fpu ? " and 68882" : "") << " (" << settings.clock << " MHz) coprocessor, " << settings.ram << " MB\n";
 	}
 
 	void shutdown() override
@@ -117,9 +117,14 @@ private:
 	Settings read_settings() const
 	{
 		Settings settings;
-		settings.cpu = std::to_string(number("cpu", "68000", {68000, 68010, 68020}));
-		settings.clock = number("clock", "8", {8, 16});
+		settings.cpu = std::to_string(number("cpu", "68000", {68000, 68010, 68020, 68030}));
+		settings.clock = number("clock", "8", {8, 16, 50});
 		settings.ram = number("ram", "4", {1, 4, 16});
+		settings.fpu = number("fpu", "0", {0, 68882}) != 0;
+		if (settings.fpu && settings.cpu < "68020")
+		{
+			throw std::runtime_error("68000: a " + settings.cpu + " cannot have an FPU");
+		}
 		settings.rom = setting("rom", "");
 		return settings;
 	}

@@ -6,8 +6,9 @@
 #   make fetch      once, first: gets the compiler, Matrix Brandy and Beebium's source
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
 #                   arch: CPU=m68k is for the 68000, and needs the compiler that
-#                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010 or MODEL=68020
-#                   tests or runs the same programs on one of those
+#                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010, MODEL=68020 or MODEL=68030
+#                   tests or runs the same programs on one of those. CPU=m68kfpu is for a 68030
+#                   with a 68882 floating point unit
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
@@ -16,7 +17,7 @@
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
 #   make test-68000 tests the 68000 plug-in for Beebium. This needs the 68000 compiler, which
 #                   tools/build_gcc_m68k.sh builds
-#   make compare    compares Brandy on both CPUs with Acorn's BASIC IV and ARM BASIC. See
+#   make compare    compares Brandy on each CPU with Acorn's BASIC IV and ARM BASIC. See
 #                   docs/COMPARISON.md. This too needs the 68000 compiler
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
@@ -30,7 +31,11 @@ BEEBIUM_VERSION ?= 0.27.0
 HOST ?= master
 HELP ?= yes
 # With CPU=m68k, which of the family to emulate. The same programs run on them all.
+ifeq ($(CPU),m68kfpu)
+MODEL ?= 68030
+else
 MODEL ?= 68000
+endif
 
 # What is made for every CPU, and for this one
 SHARED := build
@@ -48,6 +53,10 @@ endif
 # The test programs in C
 C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath)
 
+# One CPU's ROM and header files can do for another
+ROM_CPU := $(CPU)
+ARCH_INCLUDES := -Iarch/$(CPU)
+
 include arch/$(CPU)/arch.mk
 
 all: rom brandy
@@ -57,14 +66,15 @@ FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 ROM_OBJS := $(B)/arch/start.o $(B)/rom/tube.o $(B)/rom/main.o $(B)/arch/machine.o $(ROM_EXTRA_OBJS)
 
 LIBC_OBJS := $(B)/arch/setjmp.o $(addprefix $(B)/libc/, crt.o format.o math.o stdio.o stdlib.o string.o)
-FDLIBM_OBJS := $(patsubst third_party/fdlibm/%.c, $(B)/fdlibm/%.o, $(wildcard third_party/fdlibm/*.c))
+FDLIBM_OBJS := $(filter-out $(FDLIBM_REPLACED:%=$(B)/fdlibm/%.o), \
+	$(patsubst third_party/fdlibm/%.c, $(B)/fdlibm/%.o, $(wildcard third_party/fdlibm/*.c)))
 LIB_OBJS := $(LIBC_OBJS) $(FDLIBM_OBJS) $(RUNTIME_OBJS)
 
 BRANDY_PARTS := assign brandy commands convert editor errors evaluate fileio functions heap iostate \
 	keyboard lvalue mainstate miscprocs mos mos_sys riscos stack statement strings tokens variables
 BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel call) $(B)/arch/callcode.o
 BRANDY_FLAGS := -DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
-	-Wno-unused -Ibrandy -Iarch/$(CPU) -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
+	-Wno-unused -Ibrandy $(ARCH_INCLUDES) -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
 
 ifeq ($(HELP),no)
 BRANDY_FLAGS += -DNOINLINEHELP
@@ -76,6 +86,7 @@ rom: $(B)/copro.rom
 
 brandy: $(B)/BRANDY
 
+ifeq ($(ROM_CPU),$(CPU))
 $(B)/rom/linked: $(ROM_OBJS)
 	$(link_rom)
 
@@ -83,6 +94,12 @@ $(B)/copro.rom: $(B)/rom/linked
 	test $$(stat -c %s $<) -le $(ROM_SIZE)
 	cp $< $@
 	truncate -s $(ROM_SIZE) $@
+else
+$(B)/copro.rom: FORCE
+	$(MAKE) CPU=$(ROM_CPU) rom
+	@mkdir -p $(@D)
+	cmp -s $(SHARED)/$(ROM_CPU)/copro.rom $@ || cp $(SHARED)/$(ROM_CPU)/copro.rom $@
+endif
 
 $(B)/BRANDY: $(B)/arch/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
 	$(call link_program,0x8000)
@@ -142,6 +159,7 @@ test-68000: plugin-68000
 compare: master
 	$(MAKE) CPU=arm2 all
 	$(MAKE) CPU=m68k all
+	$(MAKE) CPU=m68kfpu all
 	$(PYTHON) tools/compare.py
 
 run: rom disc master
@@ -158,15 +176,15 @@ $(B)/tests/clib.o $(B)/tests/clibmath.o: FLAGS += -fno-builtin
 
 $(B)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)
-	$(call compile,-Iinclude -Iarch/$(CPU) -Ilibc/include)
+	$(call compile,-Iinclude $(ARCH_INCLUDES) -Ilibc/include)
 
 $(B)/rom/%.o: rom/%.c
 	@mkdir -p $(@D)
-	$(call compile,-fno-builtin -Iinclude -Iarch/$(CPU))
+	$(call compile,-fno-builtin -Iinclude $(ARCH_INCLUDES))
 
 $(B)/arch/%.o: arch/$(CPU)/%.c
 	@mkdir -p $(@D)
-	$(call compile,-fno-builtin -Iinclude -Iarch/$(CPU) -Irom)
+	$(call compile,-fno-builtin -Iinclude $(ARCH_INCLUDES) -Irom)
 
 $(B)/arch/%.o: arch/$(CPU)/%.s
 	@mkdir -p $(@D)

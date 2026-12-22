@@ -222,7 +222,7 @@ New interfaces should use `<stdint.h>` types.
 | Item | Value |
 | --- | --- |
 | `memory_start` | `&8000` |
-| `memory_limit` | `&100000`, `&3E0000` or `&FE0000` for 1, 4 or 16 MB. On a 68020, `&100000`, `&400000` or `&1000000` |
+| `memory_limit` | `&100000`, `&3E0000` or `&FE0000` for 1, 4 or 16 MB. On a 68020 or 68030, `&100000`, `&400000` or `&1000000` |
 | `machine`, `abi` | 4, 0 |
 | Mode at entry | Supervisor, with the interrupt mask at 0 |
 | `api` at entry | On the stack, above the return address |

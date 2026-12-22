@@ -97,7 +97,7 @@ static void test_map(const char *cpu, int megabytes, uint32_t tube_base, uint32_
 	check("stack pointer", board.getA(7), 0x8000);
 	check("start", board.getPC0(), 0xFFFF0008);
 	check("ROM no longer at 0", board.peek(2), 0);
-	if (!board.has_cache())		/* The 68020's times are not exact */
+	if (!board.has_cache())		/* The times of a 68020 and 68030 are not exact */
 	{
 		check("time of a reset", board.time(), 40);
 	}
@@ -222,6 +222,82 @@ static int64_t run_loop(const char *cpu, int64_t at_once, std::string &record)
 	check("leaving a loop", board.getD(1), 2);
 	record = tube.record;
 	return taken;
+}
+
+/* The times of a few instructions, one after another, worked out by hand from the manual */
+static void test_fpu_time()
+{
+	FpuTime time;
+	/* FADD.X FP1,FP0 and FMUL.X FP2,FP0: 56, and then 76 less the 17 that overlap */
+	check("FADD", time.finish({0xF200, 0x0422, 0, 1, false}, 1000), 1056 - 35);
+	check("FMUL after it", time.finish({0xF200, 0x0823, 0, 1, false}, 1021), 1056 + 76 - 17 - 55);
+	/* FMOVE.D (A0),FP3 during the FMUL, and all of it if the result is to be rounded to double */
+	check("FMOVE beside it", time.finish({0xF210, 0x5580, 0, 1, false}, 1060), 1060 + 42);
+	time.reset();
+	check("FMUL to double", time.finish({0xF200, 0x0823, 0x80, 1, false}, 0), 21);
+	check("FMOVE after it", time.finish({0xF210, 0x5580, 0x80, 1, false}, 21), 94 - 36 + 42 - 6);
+	/* FBcc needs the result */
+	time.reset();
+	time.finish({0xF200, 0x040E, 0x80, 1, false}, 0);
+	check("FBEQ after FSIN", time.finish({0xF281, 0x0010, 0x80, 1, true}, 21), 394 + 18 + 20);
+	time.reset();
+	/* FMOVEM.X FP2-FP7,-(SP), FMOVE.D FP0,-(SP), FMOVE.L FP0,D0, FMOVE.L D0,FPCR */
+	check("FMOVEM", time.finish({0xF227, 0xE0FC, 0x80, 6, false}, 0), 37 + 6 + 2 + 25 * 6);
+	time.reset();
+	check("FMOVE to memory", time.finish({0xF227, 0x7400, 0x80, 1, false}, 0), 50);
+	check("FMOVE to D0", time.finish({0xF200, 0x6000, 0x80, 1, false}, 50), 50 + 108);
+	check("FMOVE to FPCR", time.finish({0xF200, 0x9000, 0x80, 1, false}, 158), 158 + 28);
+}
+
+/* An FPU's instructions, with one that uses the Tube so that it can have to wait, and with no FPU */
+static void test_fpu()
+{
+	for (int64_t at_once : {0, 1, 7, 50})
+	{
+		RecordingTube tube;
+		Settings settings;
+		settings.cpu = "68030";
+		settings.fpu = true;
+		Board board(settings, tube);
+		board.set_rom(test_rom);
+		board.restart();
+		/* FMOVE.L #3,FP0: FADD.B &FFFE0002,FP0: FSQRT.X FP0: FMOVE.D FP0,&9000: MOVEQ #1,D1 */
+		poke_words(board, 0x8000, {0xF23C, 0x4000, 0x0000, 0x0003, 0xF239, 0x5822, 0xFFFE, 0x0002, 0xF200, 0x0004,
+			0xF239, 0x7400, 0x0000, 0x9000, 0x7201});
+		board.setD(1, 0);
+		board.move_pc(0x8000);
+		const int64_t begin = board.time();
+		int64_t limit = at_once == 0 ? INT64_MAX : begin;
+		while (board.getD(1) == 0)
+		{
+			while (!board.step(limit))
+			{
+				limit += at_once;
+			}
+		}
+		/* The byte is &92, which is -110, so this is the root of a negative number: not a number */
+		check("Tube accesses", tube.record == "R2 ", true);
+		check("root of a negative number", peek_long(board, 0x9000), 0x7FFFFFFF);
+		/* 40 and then 8 during the next, 98, 110 of which 17 are during the one before, 48, and the MOVEQ */
+		const int64_t taken = board.time() - begin;
+		check("time of them", taken >= 40 + 98 + 93 + 48 && taken < 40 + 98 + 93 + 48 + 12, true);
+		if (failures)
+		{
+			std::printf("took %lld\n", (long long) taken);
+		}
+	}
+
+	RecordingTube tube;
+	Settings settings;
+	settings.cpu = "68030";
+	Board board(settings, tube);
+	board.set_rom(test_rom);
+	board.restart();
+	poke_words(board, 0x2C, {0x0000, 0xA000});
+	poke_words(board, 0x8000, {0xF200, 0x0004});
+	board.move_pc(0x8000);
+	board.step(INT64_MAX);
+	check("without an FPU", board.getPC0(), 0xA000);
 }
 
 /* A 68020 with its cache on keeps old instructions until it is told of new ones, but not if the debugger writes them */
@@ -635,22 +711,27 @@ static void test_copro_rom(const std::vector<uint8_t> &rom)
 	{
 		CPUModel model;
 		const char *name;
+		bool fpu;
 		uint32_t features;	/* As in mosapi.h: 1 for an FPU, 2 for an MMU, 4 for caches. A 68EC030 also takes the
 							   instruction that looks for an MMU, so it seems to have one. */
-	} cpus[] = {{CPUModel::M68000, "68000", 0}, {CPUModel::M68010, "68010", 0}, {CPUModel::M68EC020, "68020", 4},
-		{CPUModel::M68EC030, "68030", 6}, {CPUModel::M68030, "68030", 6}, {CPUModel::M68LC040, "68040", 6},
-		{CPUModel::M68040, "68040", 7}};
+	} cpus[] = {{CPUModel::M68000, "68000", false, 0}, {CPUModel::M68010, "68010", false, 0}, {CPUModel::M68EC020, "68020", false, 4},
+		{CPUModel::M68020, "68020", true, 5}, {CPUModel::M68030, "68030", true, 7},
+		{CPUModel::M68EC030, "68030", false, 6}, {CPUModel::M68030, "68030", false, 6}, {CPUModel::M68LC040, "68040", false, 6},
+		{CPUModel::M68040, "68040", false, 7}};
 	const struct
 	{
 		int megabytes;
 		const char *shown;
-	} sizes[] = {{1, "1024K"}, {4, "3968K"}, {16, "16256K"}};
+		const char *all;	/* With enough address lines to have the Tube above it */
+	} sizes[] = {{1, "1024K", "1024K"}, {4, "3968K", "4096K"}, {16, "16256K", "16384K"}};
 	for (const auto &cpu : cpus)
 	{
 		for (const auto &size : sizes)
 		{
 			Settings settings;
 			settings.ram = size.megabytes;
+			settings.cpu = cpu.fpu ? cpu.name : "68000";
+			settings.fpu = cpu.fpu;
 			Machine machine(settings);
 			Board &board = machine.tube.board();
 			board.set_rom(rom);
@@ -658,7 +739,8 @@ static void test_copro_rom(const std::vector<uint8_t> &rom)
 			machine.tube.reset();
 			machine.tube.run_until(0);
 			const std::string text = machine.text();
-			const std::string wanted = std::string("\n\rUniversal CoPro ") + cpu.name + " " + size.shown + "\n\n\r";
+			const std::string wanted = std::string("\n\rUniversal CoPro ") + cpu.name + " "
+				+ (cpu.fpu ? size.all : size.shown) + "\n\n\r";
 			check("CoPro ROM's text", text == wanted || text == "\r\n" + wanted.substr(2), true);
 			/* The table of calls is the first of the ROM's data, at &400 */
 			check("table's version", peek_long(board, 0x400), 3);
@@ -689,9 +771,11 @@ int main(int count, char **arguments)
 	}
 	test_rom = read_file(arguments[1]);
 	test_cache();
-	for (const char *cpu : {"68000", "68010", "68020"})
+	test_fpu_time();
+	test_fpu();
+	for (const char *cpu : {"68000", "68010", "68020", "68030"})
 	{
-		const bool is_wide = std::string(cpu) == "68020";
+		const bool is_wide = std::string(cpu) >= "68020";
 		test_map(cpu, 1, is_wide ? 0xFFFE0000 : 0x3E0000, 0x100000);
 		test_map(cpu, 4, is_wide ? 0xFFFE0000 : 0x3E0000, is_wide ? 0x400000 : 0x3E0000);
 		test_map(cpu, 16, is_wide ? 0xFFFE0000 : 0xFE0000, is_wide ? 0x1000000 : 0xFE0000);

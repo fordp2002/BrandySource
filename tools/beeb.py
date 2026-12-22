@@ -19,10 +19,11 @@ EXTENSIONS = os.environ.get("BEEBIUM_EXTENSIONS", os.path.join(ROOT, "../working
 BUILD = os.path.join(ROOT, "build")
 CPU = os.environ.get("CPU", "arm2")		# Which co-processor of ours: a directory in arch
 CPU_BUILD = os.path.join(BUILD, CPU)
-MODEL = os.environ.get("MODEL", "68000")		# With m68k, which of the family the emulator has
+# With m68k and m68kfpu, which of the family the emulator has
+MODEL = os.environ.get("MODEL", "68030" if CPU == "m68kfpu" else "68000")
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=None):
+def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=None, fpu=True):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
@@ -30,7 +31,8 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 	for the Master's internal one, or "aes" for the ARM Evaluation System.
 	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB.
 	cpu is which co-processor of ours to have. model is which of the 68000 family, and clock is its speed
-	in MHz, 8 or 16: if not given, 16 for a 68020 and 8 for the others."""
+	in MHz, 8, 16 or 50: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
+	m68kfpu has a 68882 as well, unless fpu is False."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
 	if machine:
@@ -42,9 +44,11 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 	if ours:
 		rom = os.path.join(BUILD, cpu, "copro.rom")
 		command += ["--extension-dir", EXTENSIONS]
-		if cpu == "m68k":
-			clock = clock or (16 if model == "68020" else 8)
+		if cpu in ("m68k", "m68kfpu"):
+			clock = clock or {"68020": 16, "68030": 50}.get(model, 8)
 			command += ["--tube-68000", f"rom={rom}:cpu={model}:ram={memory}:clock={clock}"]
+			if fpu and cpu == "m68kfpu":
+				command[-1] += ":fpu=68882"
 		else:
 			command += ["--tube-aes", f"rom={rom}:multiply=on:ram={memory}"]
 	elif tube == "65c102":

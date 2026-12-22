@@ -22,7 +22,7 @@ Beebium's trace of the Tube. The tests are in `tests/compare.txt`, and every dif
 | BASIC IV's features, on all four | 146 | 84 | 26 | 36 | 134 |
 | BASIC V's features, on all but `basic4` | 33 | 12 | 1 | 20 | 29 |
 
-**Brandy does the same on both of our co-processors**: in all 179 tests it prints the same and makes the same calls,
+**Brandy does the same on our co-processors**, the 68030 with a 68882 included: in all 179 tests it prints the same and makes the same calls,
 except that one prints `PAGE`, which depends on Brandy's own size. `make compare` fails if that changes.
 
 ### Speed
@@ -43,6 +43,22 @@ ClockSp 2.01 gives the speed of a BBC Micro that would run BASIC II as fast. A r
 
 The average on our other co-processors is 12.46 for the 68000 at 16 MHz, 6.54 for a 68010 at 8 MHz, and for a 68020
 11.37 at 8 MHz and 22.72 at 16 MHz, but the emulator's timing of the 68020 is only approximate.
+
+A 68030 at 50 MHz, without and with a 68882 floating point unit. These times are approximate too:
+
+| In MHz | 68030 | 68030 and 68882 |
+|---|---|---|
+| Real `REPEAT` loop | 67.21 | 85.41 |
+| Integer `REPEAT` loop | 56.90 | 58.29 |
+| Real `FOR` loop | 48.30 | 69.18 |
+| Integer `FOR` loop | 50.85 | 57.41 |
+| Trigonometry and logarithms | 104.24 | 1146.66 |
+| Strings | 51.23 | 66.13 |
+| Procedures | 65.44 | 68.22 |
+| `GOSUB` | 75.00 | 78.26 |
+| **Combined average** | **69.74** | **211.45** |
+
+Trigonometry is most of that last average. Without it, the gain is about a sixth.
 
 Brandy was made faster on 22 December 2026, in two rounds. The averages were:
 

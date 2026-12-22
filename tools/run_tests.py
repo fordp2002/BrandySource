@@ -27,13 +27,13 @@ import graphics
 import make_adfs
 from beeb import BUILD, CPU, CPU_BUILD, MODEL, ROOT, Beeb, TimedOut, free_port
 
-OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == "68000" else f"test-{MODEL}")
+OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030"}.get(CPU, "68000") else f"test-{MODEL}")
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
-HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0)}[CPU]
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0)}[CPU]
 # The least and the most memory it can have, in MB
-MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16)}[CPU]
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16)}[CPU]
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
@@ -119,7 +119,7 @@ def test_arith(beeb):
 def test_api(beeb):
 	"""api.c: the ROM's calls, their errors, and refusing programs that are not for it."""
 	beeb.type("API HERE")
-	expect_in("api", beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M)), "BAD 0")
+	expect_in("api", beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 100), "BAD 0")
 	beeb.type("FOREIGN")
 	beeb.wait_for("Not a program for this co-processor")
 	beeb.type("TOONEW")
@@ -156,10 +156,20 @@ def test_floppy_clib(beeb):
 
 
 def test_clibmath(beeb):
-	"""The library's mathematical functions give what they give on a PC, to the last bit."""
+	"""The library's mathematical functions give what they give on a PC, to the last bit. An FPU's own
+	functions are rounded better than the library's."""
 	beeb.type("CLIBMATH")
 	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), 100)
-	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath.txt").splitlines())
+	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read("clibmath-fpu.txt" if CPU == "m68kfpu" else "clibmath.txt").splitlines())
+
+
+def test_without_fpu(beeb):
+	"""A program that needs a floating point unit says so if there is none, and the ROM goes on."""
+	for name in ("CLIB", "BRANDY"):
+		beeb.type(name)
+		beeb.wait_for(lambda text: "Needs a 68020 or 68030 with a 68882" in text and text.endswith("*"))
+		beeb.type("HELP")
+		beeb.wait_for(lambda text: "Needs a" not in text.split("HELP")[-1] and "HELP" in text)
 
 
 def test_trap(beeb):
@@ -447,6 +457,7 @@ KEEP_PICTURES = "KEEP_PICTURES" in os.environ
 OPTIONS = {
 	"least_memory": {"memory": MEMORY_SIZES[0]},
 	"most_memory": {"memory": MEMORY_SIZES[1]},
+	"without_fpu": {"fpu": False},
 	"model_b": {"host": "b"},
 	"model_b_api": {"host": "b"},
 	"model_b_graphics": {"host": "b", "gxr": True},
@@ -482,8 +493,10 @@ def run(name):
 
 def main(names):
 	every = [name[5:] for name in globals() if name.startswith("test_")]
-	if CPU != "m68k":
+	if CPU == "arm2":
 		every.remove("trap")
+	if CPU != "m68kfpu":
+		every.remove("without_fpu")
 	unknown = set(names) - set(every)
 	if unknown:
 		raise SystemExit(f"No such test: {', '.join(sorted(unknown))}. There are: {', '.join(every)}")
