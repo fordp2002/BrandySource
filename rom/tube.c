@@ -84,6 +84,21 @@ static unsigned int get_word(const unsigned char *p)
 	return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
 }
 
+/* Makes an error of the ROM's own. */
+const mos_error *rom_error(const char *message)
+{
+	static mos_error error;
+	unsigned int n = 0;
+	while (message[n] != '\0' && n < sizeof(error.message) - 1)
+	{
+		error.message[n] = message[n];
+		n++;
+	}
+	error.message[n] = '\0';
+	error.number = BAD_COMMAND;
+	return &error;
+}
+
 static const mos_error *take_error(void)
 {
 	call_active = 0;
@@ -237,8 +252,29 @@ const mos_error *tube_oscli(const char *command, int *enter)
 	END_CALL();
 }
 
+/* OSBYTE 142. The host answers this one as it does OSCLI. */
+const mos_error *tube_start_language(int rom, int *enter)
+{
+	BEGIN_CALL();
+	send(2, 0x06);
+	send(2, rom);
+	send(2, 0);
+	send(2, 142);
+	*enter = receive(2) == 0x80;
+	END_CALL();
+}
+
+/* Not for OSBYTE 142 */
 const mos_error *tube_osbyte(int a, int *x, int *y, int *carry)
 {
+	if (a == 130)
+	{
+		/* The high half of this processor's addresses. The host would give its own. */
+		*x = 0;
+		*y = 0;
+		*carry = 0;
+		return 0;
+	}
 	BEGIN_CALL();
 	if (a < 0x80)
 	{
@@ -265,6 +301,10 @@ const mos_error *tube_osbyte(int a, int *x, int *y, int *carry)
 
 const mos_error *tube_osword(int a, void *block, int send_length, int receive_length)
 {
+	if (a == 0)
+	{
+		return rom_error("Bad command");
+	}
 	BEGIN_CALL();
 	send(2, 0x08);
 	send(2, a);
@@ -313,7 +353,7 @@ const mos_error *tube_osfile(int *a, const char *name, mos_file *file)
 	send_block(block, 16);
 	send_string(name);
 	send(2, *a);
-	*a = receive(2) & 0x7F;
+	*a = receive(2);
 	receive_block(block, 16);
 	file->load = get_word(block);
 	file->exec = get_word(block + 4);

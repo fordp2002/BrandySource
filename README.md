@@ -53,7 +53,7 @@ about four seconds.
 | `runtime` | 64-bit arithmetic for the compiler |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
-| `docs` | The compiler trial and the survey of Matrix Brandy |
+| `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial and the survey of Matrix Brandy |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |
 
 ## What does not work

@@ -14,6 +14,11 @@
 #define TUBE_NOTHING_TO_ENTER 0
 #define TUBE_ENTER_CODE 1
 
+/* The number of the ROM's own errors: the host's "Bad command" */
+#define BAD_COMMAND 254
+
+const mos_error *rom_error(const char *message);
+
 extern volatile unsigned char escape_flag;
 extern volatile unsigned int transfer_address;
 
@@ -21,6 +26,7 @@ void tube_start(const char *banner, int *enter);
 void tube_oswrch(int c);
 const mos_error *tube_osrdch(int *c, int *escape);
 const mos_error *tube_oscli(const char *command, int *enter);
+const mos_error *tube_start_language(int rom, int *enter);
 const mos_error *tube_osbyte(int a, int *x, int *y, int *carry);
 const mos_error *tube_osword(int a, void *block, int send_length, int receive_length);
 const mos_error *tube_read_line(char *buffer, int max_length, int min_char, int max_char, int *length, int *escape);
@@ -34,7 +40,7 @@ const mos_error *tube_osfind(int mode, const char *name, int *handle);
 /* In start.s */
 int save_context(void);
 void restart(void);
-void enter_program(const mos_api *api);
+void enter_program(const mos_api *api, unsigned int address);
 void set_transfer(unsigned int address, int type);
 void interrupts_on(void);
 

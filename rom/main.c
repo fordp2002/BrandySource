@@ -13,7 +13,10 @@
 static char command[COMMAND_LENGTH + 1];
 static unsigned char banner_shown = 0xFF;	/* 0xFF until the banner has been sent */
 
+#define MEMORY_START 0x8000	/* What is below is the ROM's */
+
 static const mos_error *api_oscli(const char *line);
+static const mos_error *api_osbyte(int a, int *x, int *y, int *carry);
 
 static mos_api api =
 {
@@ -26,7 +29,7 @@ static mos_api api =
 	tube_oswrch,
 	tube_osrdch,
 	api_oscli,
-	tube_osbyte,
+	api_osbyte,
 	tube_osword,
 	tube_read_line,
 	tube_osfile,
@@ -34,7 +37,10 @@ static mos_api api =
 	tube_osbget,
 	tube_osbput,
 	tube_osgbpb,
-	tube_osfind
+	tube_osfind,
+	MEMORY_START,
+	MACHINE_ARM,
+	ABI_APCS_26
 };
 
 static void print(const char *s)
@@ -79,18 +85,22 @@ static unsigned int find_memory_limit(void)
 	return present ? 0x400000 : 0x200000;
 }
 
-/* Enters the code the host has just sent, if it is for us. */
-static void enter_code(int quiet)
+/* Enters the code the host has just sent, where the host said. Returns only if it is not for us. */
+static const mos_error *enter_code(void)
 {
-	const program_header *program = (const program_header *)PROGRAM_BASE;
-	if (transfer_address == PROGRAM_BASE && program->magic == PROGRAM_MAGIC && program->api_version <= MOS_API_VERSION)
+	const program_header *program = (const program_header *)transfer_address;
+	if (transfer_address < MEMORY_START || transfer_address > api.memory_limit - sizeof(program_header)
+		|| (transfer_address & 3) != 0 || program->magic != PROGRAM_MAGIC
+		|| program->machine != api.machine || program->abi != api.abi)
 	{
-		enter_program(&api);
+		return rom_error("Not a program for this co-processor");
 	}
-	else if (!quiet)
+	if (program->api_version > MOS_API_VERSION)
 	{
-		print("\nNot a program for this co-processor\n");
+		return rom_error("Program needs a newer co-processor ROM");
 	}
+	enter_program(&api, transfer_address);
+	return 0;
 }
 
 /* A program's own command can load another program over it, which then runs in its place. */
@@ -107,7 +117,24 @@ static const mos_error *api_oscli(const char *line)
 			n++;
 		}
 		command[n] = '\r';
-		enter_code(0);
+		error = enter_code();
+	}
+	return error;
+}
+
+static const mos_error *api_osbyte(int a, int *x, int *y, int *carry)
+{
+	int enter;
+	const mos_error *error;
+	if (a != 142)
+	{
+		return tube_osbyte(a, x, y, carry);
+	}
+	error = tube_start_language(*x, &enter);
+	if (error == 0 && enter)
+	{
+		command[0] = '\r';
+		error = enter_code();
 	}
 	return error;
 }
@@ -142,7 +169,7 @@ void rom_main(void)
 		tube_start(api.memory_limit == 0x400000 ? "\n\rUniversal CoPro ARM 4096K\n\n\r" : "\n\rUniversal CoPro ARM 2048K\n\n\r", &enter);
 		if (enter)
 		{
-			enter_code(1);
+			enter_code();	/* The host's own language, so that it does not suit us is no surprise */
 		}
 	}
 	for (;;)
@@ -165,7 +192,7 @@ void rom_main(void)
 			error = tube_oscli(command, &enter);
 			if (error == 0 && enter)
 			{
-				enter_code(0);
+				error = enter_code();
 			}
 		}
 		if (error != 0)

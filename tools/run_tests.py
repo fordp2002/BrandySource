@@ -44,11 +44,23 @@ def make_disc(path):
 	files = [
 		f"{BUILD}/BRANDY,BRANDY,8000,8000",
 		f"{BUILD}/tests/arith,ARITH,8000,8000",
+		f"{BUILD}/tests/api,API,100000,100000",
 	]
 	for name in sorted(os.listdir(TESTS)):
 		stem, extension = os.path.splitext(name)
 		if extension == ".bas":
 			files.append(f"{TESTS}/{name},{stem.upper()}")
+	# Files that the ROM must refuse to enter: machine code for something else, and its own kind of
+	# program but for another CPU, or needing a newer ROM
+	for name, words in (
+		("FOREIGN", (0x4C, 0, 0, 0, 0)),
+		("WRONGCPU", (0, 0x72506F43, 1, 4, 0)),
+		("TOONEW", (0, 0x72506F43, 9999, 40, 1)),
+	):
+		program = os.path.join(OUTPUT, name)
+		with open(program, "wb") as file:
+			file.write(struct.pack("<5I", *words))
+		files.append(program + f",{name},80000,80000")
 	for name, chosen, brandy, end in (
 		("GBRANDY", graphics.SCENES, True, "\n"),
 		("GBASIC", graphics.SCENES, False, "\r"),
@@ -87,6 +99,22 @@ def test_arith(beeb):
 	beeb.type("ARITH")
 	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"))
 	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read("arith.txt").splitlines())
+
+
+def test_api(beeb):
+	"""api.c: the ROM's calls, their errors, and refusing programs that are not for it."""
+	beeb.type("API HERE")
+	expect_in("api", beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M)), "BAD 0")
+	beeb.type("FOREIGN")
+	beeb.wait_for("Not a program for this co-processor")
+	beeb.type("TOONEW")
+	beeb.wait_for("Program needs a newer co-processor ROM")
+	beeb.start_brandy()
+
+
+def test_model_b_api(beeb):
+	"""api.c on a Model B."""
+	test_api(beeb)
 
 
 def test_maths(beeb):
@@ -332,6 +360,7 @@ FLOPPY = os.path.join(OUTPUT, "floppy.adl")
 OPTIONS = {
 	"two_megabytes": {"memory": 2},
 	"model_b": {"host": "b"},
+	"model_b_api": {"host": "b"},
 	"model_b_graphics": {"host": "b", "gxr": True},
 	"model_b_circles": {"host": "b", "gxr": True},
 	"floppy": {"floppy": FLOPPY},

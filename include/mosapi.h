@@ -20,10 +20,10 @@ typedef struct
 	char message[255];
 } mos_error;
 
-/* The first words of a program file, which is loaded and entered at PROGRAM_BASE. The first
-   word is a branch to the program's start. The ROM refuses to enter anything without the magic
-   number, because the host may send a language written for another processor. */
-#define PROGRAM_BASE 0x8000
+/* What a program has at its execution address, which its file's directory entry gives, as it does
+   the load address. The first word is a branch to the program's start. The ROM refuses to enter
+   anything without the magic number, because the host may send a language written for another
+   processor. */
 #define PROGRAM_MAGIC 0x72506F43	/* "CoPr" */
 
 typedef struct
@@ -31,7 +31,18 @@ typedef struct
 	unsigned int branch;
 	unsigned int magic;
 	unsigned int api_version;	/* The version of this interface the program needs */
+	unsigned int machine;	/* What it was compiled for, as in the table below */
+	unsigned int abi;
 } program_header;
+
+/* Kinds of CPU, with ELF's numbers for them, and calling conventions */
+#define MACHINE_68000 4
+#define MACHINE_ARM 40
+#define MACHINE_X86_64 62
+#define MACHINE_ARM64 183
+#define MACHINE_RISCV 243
+#define ABI_STANDARD 0	/* The usual one for the CPU */
+#define ABI_APCS_26 1	/* 26-bit ARM */
 
 /* OSFILE's control block. The host gets 16 bytes, each value low byte first. */
 typedef struct
@@ -51,7 +62,7 @@ typedef struct
 	unsigned int pointer;
 } mos_gbpb;
 
-#define MOS_API_VERSION 1
+#define MOS_API_VERSION 2
 
 typedef struct
 {
@@ -78,6 +89,10 @@ typedef struct
 	const mos_error *(*osgbpb)(int a, mos_gbpb *block, int *eof);
 	/* With mode 0, name is ignored and handle is closed; otherwise handle is set */
 	const mos_error *(*osfind)(int mode, const char *name, int *handle);
+	/* From version 2 */
+	unsigned int memory_start;	/* The first address a program may use */
+	unsigned int machine;
+	unsigned int abi;
 } mos_api;
 
 #endif

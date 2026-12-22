@@ -158,9 +158,8 @@ irq_entry
 	MOV	r0, #0
 	MOVS	pc, lr
 
-; void enter_program(const mos_api *api) - the program may use any register
+; void enter_program(const mos_api *api, unsigned int address) - the program may use any register
 |enter_program|
-	MOV	r1, #&8000
 	MOV	lr, pc
 	MOV	pc, r1
 	B	|restart|

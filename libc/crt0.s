@@ -3,8 +3,8 @@
 ; Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 ; Licence: GPL-3.0
 ;
-; The ROM loads a program at &8000 and enters it there with r0 pointing at the ROM's calls. The
-; first three words are the header the ROM checks (program_header in mosapi.h).
+; The ROM enters a program at its file's execution address, with r0 pointing at the ROM's calls. The
+; first five words are the header the ROM checks (program_header in mosapi.h).
 
 r0	RN	0
 r1	RN	1
@@ -26,7 +26,9 @@ MEMORY_LIMIT	EQU	8	; Offset of memory_limit in mos_api
 
 	B	start
 	DCD	&72506F43	; "CoPr"
-	DCD	1	; The version of the ROM's interface needed
+	DCD	2	; The version of the ROM's interface needed
+	DCD	40	; For an ARM
+	DCD	1	; with the APCS-26 calling convention
 
 start
 	LDR	sp, [r0, #MEMORY_LIMIT]

@@ -79,12 +79,16 @@ $(B)/copro.rom: $(ROM_OBJS)
 $(B)/BRANDY: $(B)/libc/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
 	$(LINK) -bin -base 0x8000 -map -s $@.sym -o $@ $^ > $@.map
 
-# A hard disc with Brandy and the BASIC test programs
+# A hard disc with Brandy, the BASIC test programs and ClockSp, a well-known test of BASIC's speed
+# that comes with Matrix Brandy
+CLOCKSP := $(BRANDY_SRC)/../tests/ClockSp
+
 disc: $(B)/brandy.dat
 
-$(B)/brandy.dat: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas)
+$(B)/brandy.dat: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
 	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 \
-		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z))
+		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z)) \
+		$(CLOCKSP),CLOCKSP,FFFF0E00,FFFF802B
 
 fetch:
 	tools/fetch.sh $(WORKING) $(BEEBIUM_VERSION)
@@ -111,15 +115,17 @@ $(B)/master.made: tools/make_master.py
 	$(B)/venv/bin/python tools/make_master.py $(B)/master.beebium-machine
 	touch $@
 
-test: all master $(B)/tests/arith
+test: all master $(B)/tests/arith $(B)/tests/api
 	$(B)/venv/bin/python tools/run_tests.py $(TESTS)
 
 run: rom disc master
 	$(B)/venv/bin/python tools/run.py $(B)/brandy.dat --machine $(B)/master.beebium-machine --host $(HOST)
 
-# Test programs in C
+# Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
+$(B)/tests/api: BASE := 0x100000
+$(B)/tests/%: BASE ?= 0x8000
 $(B)/tests/%: $(B)/libc/crt0.o $(B)/tests/%.o $(LIB_OBJS)
-	$(LINK) -bin -base 0x8000 -o $@ $^
+	$(LINK) -bin -base $(BASE) -o $@ $^
 
 $(B)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)

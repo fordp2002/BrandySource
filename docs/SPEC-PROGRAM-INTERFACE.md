@@ -1,0 +1,197 @@
+# Specification 3: the program interface
+
+*Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
+
+**Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
+
+Everything here is built and tested on the ARM2, except section 7.
+
+## 1. How a program arrives
+
+Loading works as it always has on the BBC Micro. **A program's load and execution addresses are kept with its file in the filing system.** `*NAME` makes the host load the whole file at its load address, and then tell the ROM its execution address. The ROM chooses nothing and moves nothing.
+
+- A program file is an image of memory, made to run at its load address. A linker that writes ELF files needs a further step to turn them into this form, such as `objcopy -O binary`.
+- Whoever builds the program gives the file its addresses. They must suit the machine: between `memory_start` and `memory_limit` (section 4).
+- The ROM learns of the program only after it is in memory, so it cannot prevent one from loading over something else.
+
+## 2. The header
+
+At its execution address a program has five 32-bit words, in the CPU's own byte order:
+
+| Offset | Contents |
+| --- | --- |
+| 0 | An instruction that jumps to the start-up code |
+| 4 | `&72506F43`, the characters `CoPr` |
+| 8 | The oldest table version that the program needs (section 5) |
+| 12 | The kind of CPU (section 6) |
+| 16 | The calling convention (section 6) |
+
+The host may send a program written for another processor, such as a 6502 language. The ROM must therefore refuse to enter one, and give an error, if:
+
+- the execution address is outside the program's memory, or is not a multiple of 4;
+- the number at 4, the CPU or the calling convention is not the ROM's own: `Not a program for this co-processor`;
+- the version at 8 is newer than the ROM's: `Program needs a newer co-processor ROM`.
+
+At start-up the ROM must say nothing if the host's own language does not suit it.
+
+## 3. Entry and ending
+
+The ROM enters the header's first word as an ordinary C function:
+
+```c
+void entry(const mos_api *api);
+```
+
+- The CPU's usual C calling convention applies. On the ARM2 it is APCS-26.
+- Interrupts are on. A program that turns them off can lose data: the host allows as little as 24 µs for a byte (see the [Tube client](SPEC-TUBE-CLIENT.md), section 6).
+- The stack is the ROM's and has at least 1 KB free. A program that needs more must move the stack into its own memory. Start-up code does this.
+- The program's zero-initialised data has *not* been cleared. Start-up code does this too.
+
+A program ends by calling `api->exit()`, which does not return, or by returning from `entry`. The ROM then starts its `*` prompt again. It does not close the program's files, change the screen mode or acknowledge Escape. There is no result code, because nothing would read it.
+
+## 4. Memory
+
+Everything from `memory_start` up to `memory_limit` is for programs. The rest belongs to the ROM. Nothing enforces this, and loading one program does not protect another.
+
+A platform must leave at least 256 KB free for BASIC programs after the ROM, Brandy and their data.
+
+## 5. The table
+
+`mosapi.h` declares the table as `mos_api`. Its fields are, in order:
+
+| Field | Type | Meaning | From version |
+| --- | --- | --- | --- |
+| `version` | `unsigned int` | This table's version | 1 |
+| `size` | `unsigned int` | Its size in bytes | 1 |
+| `memory_limit` | `unsigned int` | The first address after the program's memory | 1 |
+| `command_line` | `const char *` | The command that started the program, ended by `&0D` | 1 |
+| `escape_flag` | `volatile unsigned char *` | See the MOS API, section 3 | 1 |
+| `exit` to `osfind` | Functions | The MOS API | 1 |
+| `memory_start` | `unsigned int` | The first address that a program may use | 2 |
+| `machine` | `unsigned int` | The kind of CPU (section 6) | 2 |
+| `abi` | `unsigned int` | The calling convention (section 6) | 2 |
+
+`command_line` is what was typed, so it can begin with `*`, spaces, `/` or `RUN`. The C library's start-up code turns it into `argc` and `argv`. For a program started by OSBYTE 142 it is empty.
+
+**Changing the table**
+
+- New fields go only at the end. A field never moves or changes its meaning, and is never removed.
+- Each change adds 1 to `version`.
+- A program that can do without a newer field must check `version` before using it.
+
+## 6. Which CPU this is
+
+`machine` uses the numbers that ELF already gives to CPUs, so none need be invented.
+
+| CPU | `machine` |
+| --- | --- |
+| 68000 family | 4 |
+| ARM, 32-bit and 26-bit | 40 |
+| x86-64 | 62 |
+| ARM, 64-bit | 183 |
+| RISC-V | 243 |
+
+`abi` is 0 for the CPU's standard C calling convention. The only other value so far is 1, for APCS-26 on 26-bit ARMs.
+
+## 7. `CALL` and `USR` in BASIC (not built)
+
+These follow BBC BASIC on the Archimedes, as the *BBC BASIC Reference Manual* describes it under `CALL`.
+
+### The parameter list
+
+`CALL address, variable, …` gives the machine code a list with two words for each variable: the address of its value, and its type. **The list is in reverse order**, so the first entry is the last variable. The list's address is valid even if there are no variables.
+
+| Type | In BASIC | The address is that of |
+| --- | --- | --- |
+| `&00` | `?x` | A byte |
+| `&04` | `!x`, `x%`, `x%(n)` | A 4-byte integer |
+| `&05` | | A 5-byte real. Not used: Brandy's reals are 8 bytes, as in BASIC VI |
+| `&08` | `\|x`, `x`, `x(n)` | An 8-byte real, in the CPU's own form |
+| `&80` | `x$`, `x$(n)` | A string information block |
+| `&81` | `$x` | A string ended by `&0D` |
+| `&100` + type | `x%()`, `x()`, `x$()` | A word holding the address of an array |
+
+- **A string information block** is 5 bytes: the string's address, low byte first, and its length. It need not be at a multiple of 4.
+- **An array** begins with one word for each subscript, its largest value plus 1, then a word of 0, the total number of elements, and the elements. If the word that should hold the array's address is less than 16, the array has not been dimensioned.
+- `!x` can be at any address. The other integers and the reals are aligned.
+
+Brandy keeps strings and arrays in other forms, and strings can be longer than 255 characters. It must make the forms above for the call, and copy back what the machine code changed. A string too long for the block is an error. Brandy's other types, 64-bit integers and bytes, have no Archimedes number and are an error.
+
+### On 26-bit ARM
+
+| Register | At entry |
+| --- | --- |
+| R0 to R7 | `A%` to `H%` |
+| R8 | The ROM's table (`api`). On the Archimedes, BASIC's workspace |
+| R9 | The parameter list |
+| R10 | The number of parameters |
+| R11 | BASIC's string accumulator, 256 bytes |
+| R12 | Undefined. On the Archimedes, the current statement |
+| R13 | A full, descending stack |
+| R14 | The return address |
+
+- The code returns with `MOV PC, R14` or `MOVS PC, R14`. With `MOVS` and V set, R0 points to an error for BASIC to report, a word with its number and then the text ended by 0.
+- `USR` returns R0. It has no parameters.
+- R14 does not point to the Archimedes' table of BASIC's own values and routines. Those are the inside of Acorn's interpreter. Machine code that uses them will not work.
+- There are no SWIs. Machine code that calls the operating system must use the table in R8.
+
+### On other CPUs
+
+The same things are passed to an ordinary C function:
+
+```c
+int32_t code(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h,
+	const call_parameter *list, int32_t count, const mos_api *api);
+
+typedef struct
+{
+	void *address;
+	uintptr_t type;
+} call_parameter;
+```
+
+BASIC must flush the instruction cache before the first `CALL` after memory has changed.
+
+### The 6502's addresses
+
+As on the Archimedes, the 6502's addresses for the operating system are kept, with `A%`, `X%` and `Y%` as the registers. This part is built. Brandy accepts `&FFE0` OSRDCH, `&FFE3` OSASCI, `&FFE7` OSNEWL, `&FFEE` OSWRCH, `&FFF1` OSWORD, `&FFF4` OSBYTE and `&FFF7` OSCLI. Any other address from `&FFC0` to `&FFF7` does nothing.
+
+## 8. Rules for portable C
+
+The ROM, the Tube client and the C library must compile with GCC 3.4, the oldest compiler in use. That means C99, without:
+
+- variable-length arrays and `alloca`, which that compiler gets wrong on the ARM2 when it optimises;
+- anything that depends on byte order, or on reading a value at an address that is not a multiple of its size.
+
+New interfaces should use `<stdint.h>` types.
+
+## 9. The ARM2 platform
+
+| Item | Value |
+| --- | --- |
+| `memory_start` | `&8000` |
+| `memory_limit` | `&200000` or `&400000` |
+| `machine`, `abi` | 40, 1 |
+| Mode at entry | SVC, 26-bit |
+| R0 at entry | `api` |
+| Brandy's load and execution addresses | `&8000`, `&8000` |
+
+## 10. Checks
+
+| Check | Test |
+| --- | --- |
+| A program starts, ends and can be started again | `quit` |
+| It sees the right amount of memory | `two_megabytes` |
+| A program loads and runs at another address, `&100000` | `api` |
+| The table's version, size and values | `api` |
+| Programs for something else, for another CPU, or needing a newer ROM are refused | `api` |
+| `CALL` to machine code | Not built |
+
+## 11. Changes from draft 1
+
+The project plan had the ROM load ELF files and choose where they go. The owner decided on 22 December 2026 to keep to the filing system's addresses, so ELF loading and relocation have gone. `CALL` now follows the Archimedes in place of the plan's own form. The three fields of version 2 are in the ROM, with `memory_start` now meaning the lowest address for programs.
+
+## 12. Sources
+
+- *BBC BASIC Reference Manual*, Acorn, keyword `CALL`: section 7.
+- Acorn's 6502 Tube client ROM, version 1.10: how a program arrives and is entered.
