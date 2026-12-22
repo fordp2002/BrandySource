@@ -15,7 +15,8 @@
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
 #   make test-68000 tests the 68000 plug-in for Beebium. This needs the 68000 compiler, which
 #                   tools/build_gcc_m68k.sh builds
-#   make compare    compares Brandy with Acorn's BASIC IV and ARM BASIC. See docs/COMPARISON.md
+#   make compare    compares Brandy on both CPUs with Acorn's BASIC IV and ARM BASIC. See
+#                   docs/COMPARISON.md. This too needs the 68000 compiler
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
 #   make patch      after changing Matrix Brandy: brings patches/MatrixBrandy.patch up to date
@@ -135,7 +136,9 @@ test-68000: plugin-68000
 	$(PLUGIN_68000) test ROM=$(CURDIR)/$(SHARED)/m68k/copro.rom
 	$(PYTHON) tools/test_68000.py $(SHARED)/plugin/tube-68000/test.rom $(SHARED)/plugin/tube-68000/test.log
 
-compare: all master
+compare: master
+	$(MAKE) CPU=arm2 all
+	$(MAKE) CPU=m68k all
 	$(PYTHON) tools/compare.py
 
 run: rom disc master

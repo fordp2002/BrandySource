@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""compare.py - runs tests/compare.txt in three BASICs and compares what they do
+"""compare.py - runs tests/compare.txt in four BASICs and compares what they do
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 Licence: GPL-3.0
@@ -11,9 +11,11 @@ REPORT is where the differences are written, build/compare/report.txt if left ou
     basic4  BASIC IV in a Master 128's internal 65C102
     arm     Acorn's ARM BASIC V 1.00 in the ARM Evaluation System
     brandy  Our Brandy in the same ARM with multiply
+    br68000 Our Brandy in our 68000
 
 For each test it compares what is printed, and then the calls made to the BBC Micro. The tests of
-BASIC V's own features are only for the two on the ARM. Last, ClockSp measures the speed of each.
+BASIC V's own features are not for BASIC IV. Our two must do exactly the same. Last, ClockSp measures
+the speed of each.
 The Acorn software comes from Beebium's own library, and only build/ gets a copy.
 """
 
@@ -26,7 +28,7 @@ import sys
 import make_adfs
 import run_tests
 import tube_trace
-from beeb import BEEBIUM, CPU_BUILD, Beeb, free_port
+from beeb import BEEBIUM, BUILD, Beeb, free_port
 
 ARM_BASIC_DISC = os.path.join(BEEBIUM, "../share/beebium/discs/library/acorn-aes-disc-3-basic-and-utilities-2.adl")
 CLOCKSP = os.path.join(run_tests.BUILD, "../../working/MatrixBrandy/tests/ClockSp")
@@ -34,8 +36,14 @@ OUTPUT = os.path.join(run_tests.BUILD, "compare")
 MACHINES = {
 	"basic4": {"ours": False, "tube": "65c102"},
 	"arm": {"ours": False, "tube": "aes", "prompt": "A*"},
-	"brandy": {},
+	"brandy": {"cpu": "arm2"},
+	"br68000": {"cpu": "m68k"},
 }
+# Those whose speed is measured as well
+FASTER = {"br68000-16": {"cpu": "m68k", "clock": 16}}
+OURS = ("brandy", "br68000")
+# This prints PAGE, which comes after Brandy itself, and that is not the same size on both
+MAY_DIFFER = {"HIMEM PAGE order"}
 FIRST = 1000
 STEP = 20
 LONGEST_LINE = 230
@@ -97,8 +105,9 @@ def start(which, name, files):
 	stem = os.path.join(OUTPUT, f"{which}-{name}")
 	if os.path.exists(stem + ".dat"):
 		os.remove(stem + ".dat")
-	if which == "brandy":
-		files = files + [f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"]
+	options = {**MACHINES, **FASTER}[which]
+	if "cpu" in options:
+		files = files + [os.path.join(BUILD, options["cpu"], "BRANDY") + ",BRANDY,8000,8000"]
 	elif which == "arm":
 		with open(stem + ".ab", "wb") as file:
 			file.write(arm_basic())
@@ -106,8 +115,8 @@ def start(which, name, files):
 	make_adfs.main([stem + ".dat"] + files)
 	machine = stem + ".beebium-machine"
 	shutil.copytree(run_tests.MASTER, machine, ignore=shutil.ignore_patterns("lock"), dirs_exist_ok=True)
-	beeb = Beeb(free_port(), stem + ".dat", stem + ".log", machine=machine, **MACHINES[which])
-	if which == "brandy":
+	beeb = Beeb(free_port(), stem + ".dat", stem + ".log", machine=machine, **options)
+	if "cpu" in options:
 		beeb.start_brandy()
 	elif which == "arm":
 		beeb.type("AB")
@@ -213,28 +222,44 @@ def compare(tests, results, report):
 	return counts
 
 
+def unlike_ours(tests, results, report):
+	"""Returns in how many tests our two print anything different, or make different calls."""
+	count = 0
+	for number, (name, statements) in enumerate(tests):
+		first, second = ((parts[number][0], made(parts[number][1])) for parts in results.values())
+		if first != second and name not in MAY_DIFFER:
+			count += 1
+			report.write(f"\n{name}: OUR TWO DIFFER\n  {first}\n  {second}\n")
+	return count
+
+
 def main(path=os.path.join(OUTPUT, "report.txt")):
 	os.makedirs(OUTPUT, exist_ok=True)
 	sections = read_tests(os.path.join(run_tests.TESTS, "compare.txt"))
 	definitions = sections["defs"]
 	parts = (
 		("all", "BASIC IV's features", sections["all"], definitions, list(MACHINES)),
-		("v", "BASIC V's features", sections["basic v"], definitions + sections["defs basic v"], ["arm", "brandy"]),
+		("v", "BASIC V's features", sections["basic v"], definitions + sections["defs basic v"], ["arm", *OURS]),
 	)
+	unlike = 0
 	with concurrent.futures.ThreadPoolExecutor(run_tests.AT_ONCE) as pool:
 		running = {}
 		for key, title, tests, lines, machines in parts:
 			program = make_program(tests, lines)
 			running[key] = {which: pool.submit(run, which, program, key, len(tests)) for which in machines}
-		speeds = {which: pool.submit(speed, which) for which in MACHINES}
+		speeds = {which: pool.submit(speed, which) for which in (*MACHINES, *FASTER)}
 		with open(path, "w", encoding="utf-8") as report:
 			for key, title, tests, lines, machines in parts:
 				report.write(f"\n=== {title} ===\n")
 				counts = compare(tests, {which: job.result() for which, job in running[key].items()}, report)
 				summary = ", ".join(f"{count} {kind}" for kind, count in counts.items())
 				print(f"{title}: {len(tests)} tests on {', '.join(machines)}: {summary}")
+				unlike += unlike_ours(tests, {which: running[key][which].result() for which in OURS}, report)
 		print("ClockSp: " + ", ".join(f"{which} {job.result()} MHz" for which, job in speeds.items()))
 	print(f"The differences are in {os.path.relpath(path)}")
+	if unlike:
+		raise SystemExit(f"Brandy does {unlike} of the tests differently on our two co-processors")
+	print("Brandy does the same on our two co-processors")
 
 
 if __name__ == "__main__":

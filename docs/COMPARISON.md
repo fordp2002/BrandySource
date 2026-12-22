@@ -1,14 +1,15 @@
-# Three BASICs compared
+# Four BASICs compared
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 
-`make compare` runs the same tests in Beebium 0.27.0 on three machines, all with a Master 128 as host:
+`make compare` runs the same tests in Beebium 0.27.0 on four machines, all with a Master 128 as host:
 
 | Name | Co-processor | BASIC |
 |---|---|---|
 | `basic4` | The Master's internal 65C102 | Acorn's BASIC IV |
 | `arm` | ARM Evaluation System | Acorn's ARM BASIC, V 1.00 |
 | `brandy` | The same ARM with multiply, and our ROM | Our Matrix Brandy |
+| `br68000` | Our 68000 at 8 MHz, and our ROM | Our Matrix Brandy |
 
 It compares what each test prints, and the calls each makes to the BBC Micro, which it takes from
 Beebium's trace of the Tube. The tests are in `tests/compare.txt`, and every difference goes to
@@ -18,12 +19,29 @@ Beebium's trace of the Tube. The tests are in `tests/compare.txt`, and every dif
 
 | | Tests | Printed the same | Only an error's wording differs | Different | Same calls |
 |---|---|---|---|---|---|
-| BASIC IV's features, on all three | 146 | 84 | 26 | 36 | 134 |
-| BASIC V's features, on the two ARMs | 33 | 12 | 1 | 20 | 29 |
+| BASIC IV's features, on all four | 146 | 84 | 26 | 36 | 134 |
+| BASIC V's features, on all but `basic4` | 33 | 12 | 1 | 20 | 29 |
 
-| | `basic4` | `arm` | `brandy` |
-|---|---|---|---|
-| ClockSp 2.01, combined average | 5.09 MHz | 35.73 MHz | 18.36 MHz |
+**Brandy does the same on both of our co-processors**: in all 179 tests it prints the same and makes the same calls,
+except that one prints `PAGE`, which depends on Brandy's own size. `make compare` fails if that changes.
+
+### Speed
+
+ClockSp 2.01 gives the speed of a BBC Micro that would run BASIC II as fast. A real one is 2 MHz.
+
+| In MHz | `basic4` | `arm` | `brandy` | `br68000` |
+|---|---|---|---|---|
+| Real `REPEAT` loop | 4.61 | 23.56 | 14.74 | 3.44 |
+| Integer `REPEAT` loop | 4.58 | 17.96 | 6.98 | 0.94 |
+| Real `FOR` loop | 4.30 | 28.60 | 12.42 | 1.86 |
+| Integer `FOR` loop | 4.49 | 24.38 | 10.17 | 3.17 |
+| Trigonometry and logarithms | 8.74 | 110.96 | 45.86 | 3.49 |
+| Strings | 5.31 | 28.75 | 17.07 | 2.60 |
+| Procedures | 4.34 | 26.48 | 11.37 | 3.10 |
+| `GOSUB` | 4.25 | 16.12 | 13.97 | 4.94 |
+| **Combined average** | **5.09** | **35.71** | **18.45** | **3.24** |
+
+With the 68000 at 16 MHz the average is 6.48. Nothing has been done yet to make Brandy faster on either CPU.
 
 "The same" leaves out the order of CR and LF at the end of a line: Acorn's send LF first, Brandy CR.
 "Same calls" leaves out reading and setting the clock, and what each BASIC does after an error.
