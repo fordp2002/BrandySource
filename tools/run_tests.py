@@ -6,24 +6,30 @@ Licence: GPL-3.0
 
     run_tests.py [TEST ...]		(all of them if none is named)
 
-Each test has a BBC Micro and a disc of its own, and several run at once. It needs the Python
-package beebium, of the same version as the emulator ("make setup" installs it).
+Each test has a Master 128 (or a Model B) and a hard disc of its own, and several run at once. It
+needs the Python package beebium, of the same version as the emulator ("make setup" installs it).
 """
 
 import concurrent.futures
 import os
 import re
-import socket
+import shutil
+import struct
 import sys
 import time
 import traceback
+import zlib
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
+
+import graphics
 import make_adfs
-from beeb import ROOT, Beeb, TimedOut
+from beeb import ROOT, Beeb, TimedOut, free_port
 
 BUILD = os.path.join(ROOT, "build")
 OUTPUT = os.path.join(BUILD, "test")
 TESTS = os.path.join(ROOT, "tests")
+MASTER = os.path.join(BUILD, "master.beebium-machine")
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
 
@@ -33,6 +39,8 @@ def read(name):
 
 
 def make_disc(path):
+	if os.path.exists(path):
+		os.remove(path)		# Or make_adfs would keep what the last test saved
 	files = [
 		f"{BUILD}/BRANDY,BRANDY,8000,8000",
 		f"{BUILD}/tests/arith,ARITH,8000,8000",
@@ -41,7 +49,27 @@ def make_disc(path):
 		stem, extension = os.path.splitext(name)
 		if extension == ".bas":
 			files.append(f"{TESTS}/{name},{stem.upper()}")
+	for name, chosen, brandy, end in (
+		("GBRANDY", graphics.SCENES, True, "\n"),
+		("GBASIC", graphics.SCENES, False, "\r"),
+		("CBRANDY", graphics.ROM_CIRCLES, True, "\n"),
+		("CBASIC", graphics.ROM_CIRCLES, False, "\r"),
+	):
+		text = os.path.join(OUTPUT, name)
+		with open(text, "w", encoding="ascii", newline="") as file:
+			file.write("".join(line + end for line in graphics.program(chosen, brandy)))
+		files.append(text)
 	make_adfs.main([path] + files)
+
+
+def start(name, **options):
+	"""Starts a machine with a hard disc of its own."""
+	stem = os.path.join(OUTPUT, name)
+	make_disc(stem + ".dat")
+	if options.get("host") != "b":
+		options["machine"] = stem + ".beebium-machine"
+		shutil.copytree(MASTER, options["machine"], ignore=shutil.ignore_patterns("lock"), dirs_exist_ok=True)
+	return Beeb(free_port(), stem + ".dat", stem + ".log", **options)
 
 
 def expect(what, got, wanted):
@@ -95,6 +123,36 @@ def test_machine(beeb):
 	run_program(beeb, "MACHINE")
 
 
+def test_model_b(beeb):
+	"""machine.bas again on a Model B, which has fewer kinds of PLOT."""
+	run_program(beeb, "MACHINE")
+
+
+def test_floppy(beeb):
+	"""files.bas on a floppy disc, which ADFS transfers another way."""
+	beeb.type("DIR :4")
+	run_program(beeb, "FILES")
+	expect_in("*CAT", beeb.command("*CAT"), "Drive:4")
+
+
+def test_disc(beeb):
+	"""Large blocks go to the hard disc and come back, and making the disc again keeps other files."""
+	expect_in("the first time", run_program(beeb, "DISC"), "Made")
+	beeb.close()
+	path = os.path.join(OUTPUT, "disc.dat")
+	with open(path, "rb") as file:
+		before = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
+	make_adfs.main([path, f"{BUILD}/BRANDY,BRANDY,8000,8000"])
+	with open(path, "rb") as file:
+		after = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
+	expect("files kept", [item.key() for item in after], [item.key() for item in before])
+	again = Beeb(free_port(), path, os.path.join(OUTPUT, "disc.log"), machine=os.path.join(OUTPUT, "disc.beebium-machine"))
+	try:
+		expect_in("the second time", run_program(again, "DISC"), "Found")
+	finally:
+		again.close()
+
+
 def test_programs(beeb):
 	"""Typing in, listing, saving, loading and running programs, and errors."""
 	beeb.start_brandy()
@@ -113,6 +171,18 @@ def test_programs(beeb):
 	expect_in("error", beeb.command("PRINT 1/0"), "ivision by zero")
 	expect_in("bad command", beeb.command("*NOSUCH"), "Bad command")
 	expect_in("after errors", beeb.command('PRINT "STILL HERE"'), "\nSTILL HERE")
+
+
+def test_help(beeb):
+	"""HELP explains a keyword, or says that it was left out (make HELP=no)."""
+	with open(os.path.join(BUILD, "brandy/options"), encoding="ascii") as file:
+		wanted = "Detailed help not available" if "NOINLINEHELP" in file.read() else "SWAP"
+	beeb.start_brandy()
+	answer = beeb.command('HELP "SWAP"').split("\n", 1)[1]
+	expect_in('HELP "SWAP"', answer, wanted)
+	beeb.type("HELP")
+	beeb.wait_for(lambda text: text.endswith("\n>"))
+	expect("after it", beeb.command("PRINT 6*7").split()[-1], "42")
 
 
 def test_recursion(beeb):
@@ -160,7 +230,7 @@ def test_quit(beeb):
 	beeb.type("QUIT")
 	beeb.wait_for(lambda text: text.endswith("\n*"))
 	beeb.type("FX 0")
-	expect_in("*FX 0", beeb.wait_for(lambda text: "OS 1.20" in text), "OS 1.20")
+	expect_in("*FX 0", beeb.wait_for(lambda text: "OS 3.20" in text), "OS 3.20")
 	beeb.type("BRANDY")
 	beeb.wait_for(lambda text: text.count("bytes free") >= 2 or text.endswith("free\n\n>"))
 
@@ -175,21 +245,105 @@ def test_two_megabytes(beeb):
 	expect("a large array", beeb.command("PRINT A%(200000)+A%(1)").split()[-1], "5")
 
 
-MEMORY = {"two_megabytes": 2}
+def save_png(path, picture):
+	width, height, pixels = picture
+	rows = b"".join(
+		b"\0" + b"".join(pixels[at + 2:at - 1 if at else None:-1] for at in range(y * width * 4, (y + 1) * width * 4, 4))
+		for y in range(height))
+
+	def chunk(kind, data):
+		return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+	with open(path, "wb") as file:
+		file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+			+ chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def free_port():
-	with socket.socket() as sock:
-		sock.bind(("127.0.0.1", 0))
-		return sock.getsockname()[1]
+def scenes(beeb, count):
+	"""Yields each scene's picture, or the error message in place of it."""
+	for number in range(1, count + 1):
+		give_up = time.monotonic() + 30
+		while beeb.flag() & 127 != number:
+			if time.monotonic() > give_up:
+				raise TimedOut(f"scene {number}\n{beeb.text()}")
+			time.sleep(0.01)
+		picture = beeb.picture()
+		yield (beeb.text() if beeb.flag() & graphics.ERROR_FLAG else None), picture
+		beeb.key(" ")
+
+
+def test_graphics(beeb):
+	"""Each graphics statement draws what BASIC IV's PLOT and VDU draw on a Master 128."""
+	compare_graphics(beeb, "graphics")
+
+
+def test_model_b_graphics(beeb):
+	"""A Model B with the Graphics Extension ROM draws the same, but for the edges of some circles."""
+	compare_graphics(beeb, "model_b_graphics", different=graphics.ROM_CIRCLES)
+
+
+def test_model_b_circles(beeb):
+	"""Those circles are what BASIC II draws on a Model B with the same ROM."""
+	compare_graphics(beeb, "model_b_circles", "C", graphics.ROM_CIRCLES, host="b", gxr=True)
+
+
+def compare_graphics(beeb, test, letter="G", chosen=graphics.SCENES, different=(), **options):
+	"""Compares Brandy's pictures with those of BASIC on another machine, which has the options given."""
+	basic = start(test + "-basic", arm=False, **options)
+	try:
+		beeb.start_brandy()
+		beeb.type(f'CHAIN "{letter}BRANDY"')
+		basic.type(f"*EXEC {letter}BASIC")
+		basic.wait_for(lambda text: "MODE 7:END\n>" in text)
+		basic.type("RUN")
+		problems = []
+		for scene, (error, ours), (basic_error, theirs) in zip(
+				chosen, scenes(beeb, len(chosen)), scenes(basic, len(chosen))):
+			name = scene[0]
+			if basic_error:
+				problems.append(f"{name}: BASIC says {basic_error}")
+			elif error:
+				problems.append(f"{name}: {error}")
+			elif ours != theirs and scene not in different:
+				path = os.path.join(OUTPUT, test + "-" + re.sub(r"\W+", "-", name))
+				save_png(path + "-brandy.png", ours)
+				save_png(path + "-basic.png", theirs)
+				differ = sum(a != b for a, b in zip(memoryview(ours[2]).cast("I"), memoryview(theirs[2]).cast("I")))
+				problems.append(f"{name}: {differ} pixels differ; see {path}-*.png")
+			if KEEP_PICTURES:
+				save_png(os.path.join(OUTPUT, test + "-scene-" + re.sub(r"\W+", "-", name) + ".png"), ours)
+		beeb.key(" ")
+		beeb.wait_for(lambda text: text == ">")
+		refused = beeb.command("MODE 640,256,4")
+		if "ode" not in refused.split("\n", 1)[-1]:
+			problems.append(f"MODE 640,256,4 should be refused: {refused}")
+		for statement, flashes in (("OFF", False), ("ON", True)):
+			beeb.command(f"{statement}:PRINT")
+			if (len({beeb.picture()[2] for _ in range(12)}) > 1) != flashes:
+				problems.append(f"{statement}: the cursor is wrong")
+		if problems:
+			raise AssertionError(f"{len(problems)} of {len(chosen)} scenes are wrong\n" + "\n".join(problems))
+	finally:
+		basic.close()
+
+
+KEEP_PICTURES = "KEEP_PICTURES" in os.environ
+FLOPPY = os.path.join(OUTPUT, "floppy.adl")
+OPTIONS = {
+	"two_megabytes": {"memory": 2},
+	"model_b": {"host": "b"},
+	"model_b_graphics": {"host": "b", "gxr": True},
+	"model_b_circles": {"host": "b", "gxr": True},
+	"floppy": {"floppy": FLOPPY},
+}
 
 
 def run(name):
 	started = time.monotonic()
 	try:
-		disc = os.path.join(OUTPUT, name + ".adl")
-		make_disc(disc)
-		beeb = Beeb(free_port(), disc, os.path.join(OUTPUT, name + ".log"), MEMORY.get(name, 4))
+		if name == "floppy":
+			make_disc(FLOPPY)
+		beeb = start(name, **OPTIONS.get(name, {}))
 		try:
 			globals()["test_" + name](beeb)
 		finally:

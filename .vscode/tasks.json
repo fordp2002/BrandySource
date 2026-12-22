@@ -28,9 +28,9 @@
 			}
 		},
 		{
-			"label": "Make the disc",
+			"label": "Make the hard disc",
 			"type": "shell",
-			"command": "make -j8 disc",
+			"command": "make -j8 rom disc master",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},

@@ -16,11 +16,13 @@
 			"request": "launch",
 			"program": "${workspaceFolder}/tools/run.py",
 			"args": [
-				"build/brandy.adl"
+				"build/brandy.dat",
+				"--machine",
+				"build/master.beebium-machine"
 			],
 			"cwd": "${workspaceFolder}",
 			"console": "integratedTerminal",
-			"preLaunchTask": "Make the disc"
+			"preLaunchTask": "Make the hard disc"
 		}
 	]
 }

@@ -5,6 +5,7 @@ Licence: GPL-3.0
 """
 
 import os
+import socket
 import subprocess
 import time
 
@@ -12,64 +13,120 @@ from beebium.client import Beebium
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SERVER = os.environ.get("BEEBIUM", "/opt/beebium/bin/beebium-model-b")
+BEEBIUM = os.environ.get("BEEBIUM", "/opt/beebium/bin")
+HOSTS = {"master": "beebium-master-128", "b": "beebium-model-b"}
 EXTENSIONS = os.environ.get("BEEBIUM_EXTENSIONS", os.path.join(ROOT, "../working/beebium-extensions"))
 ROM = os.path.join(ROOT, "build/copro.rom")
 
 
-def server_command(port, disc, rom=ROM, memory=4):
-	return [
-		SERVER, "start", "--port", str(port),
-		"--extension-dir", EXTENSIONS,
-		"--tube-aes", f"rom={rom}:multiply=on:ram={memory}",
-		"--fdc", "acorn-1770",
-		"--sideways", "slot=14:type=rom:image=acorn-dfs_2_26.rom",
-		"--sideways", "slot=13:type=rom:image=acorn-adfs_1_30.rom",
-		"--floppy", f"0:{disc}",
-	]
+def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", arm=True, gxr=False):
+	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
+	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
+	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
+	turn_on_gxr() must then turn on."""
+	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
+	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
+	if machine:
+		command += ["--machine", os.path.abspath(machine)]
+	if disc:
+		command += ["--acorn-scsi", "--scsi-hdd", f"scsi-id=0:image={os.path.abspath(disc)}"]
+	if floppy:
+		command += ["--floppy", f"0:{os.path.abspath(floppy)}"]
+	if arm:
+		command += ["--extension-dir", EXTENSIONS, "--tube-aes", f"rom={ROM}:multiply=on:ram={memory}"]
+	if host == "b":
+		command += [
+			"--fdc", "acorn-1770",
+			# ADFS is above DFS so as to be the one chosen at the start. DFS has the Tube's host code
+			"--sideways", "slot=14:type=rom:image=acorn-adfs_1_30.rom",
+			"--sideways", "slot=13:type=rom:image=acorn-dfs_2_26.rom",
+		]
+		if gxr:
+			command += ["--sideways", "slot=12:type=rom:image=acornsoft-gxr_1_20.rom"]
+	return command
+
+
+USER_FLAG = 0x281
+FRAME_CYCLES = 80000		# 2 MHz cycles in two fields
+
+
+def free_port():
+	with socket.socket() as sock:
+		sock.bind(("127.0.0.1", 0))
+		return sock.getsockname()[1]
 
 
 class TimedOut(Exception):
 	pass
 
 
-class Beeb:
-	"""A BBC Micro of its own, running as fast as it can, with ADFS chosen."""
+def screen_text(beeb):
+	"""The text on the screen, without the spaces at the ends of lines."""
+	screen = beeb.video.screen_text()
+	lines = str(getattr(screen, "text", screen)).splitlines()
+	return "\n".join(line.rstrip() for line in lines).strip("\n")
 
-	def __init__(self, port, disc, log, memory=4):
+
+def wait_for_text(beeb, wanted, limit=30):
+	"""Waits for a text, or for a function of the screen's text to be true."""
+	give_up = time.monotonic() + limit
+	while True:
+		text = screen_text(beeb)
+		if wanted(text) if callable(wanted) else wanted in text:
+			return text
+		if time.monotonic() > give_up:
+			raise TimedOut(text)
+		time.sleep(0.05)
+
+
+def connect(port, server):
+	"""Connects to a server that has just been started."""
+	give_up = time.monotonic() + 15
+	while True:
+		try:
+			return Beebium.connect(f"localhost:{port}")
+		except Exception:
+			if server.poll() is not None or time.monotonic() > give_up:
+				raise
+			time.sleep(0.2)
+
+
+def turn_on_gxr(beeb, prompt="*"):
+	"""The Graphics Extension ROM starts turned off, and takes its memory when BREAK is pressed."""
+	wait_for_text(beeb, lambda text: text.endswith(prompt))
+	beeb.keyboard.type("*GXR\r")
+	wait_for_text(beeb, "press BREAK")
+	beeb.keyboard.press_break()
+	wait_for_text(beeb, lambda text: "GXR" not in text and text.endswith(prompt))
+
+
+class Beeb:
+	"""A BBC Micro of its own, running as fast as it can. The options are server_command()'s."""
+
+	def __init__(self, port, disc, log, arm=True, gxr=False, **options):
 		self.log = open(log, "w")
 		self.server = subprocess.Popen(
-			server_command(port, disc, memory=memory),
+			server_command(port, disc, arm=arm, gxr=gxr, **options),
 			stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
 		try:
-			self.connect(port)
+			try:
+				self.beeb = connect(port, self.server)
+			except Exception:
+				if self.server.poll() is None:
+					raise
+				with open(self.log.name, encoding="utf-8", errors="replace") as text:
+					raise RuntimeError("Beebium stopped: " + text.read()) from None
 			self.beeb.system.set_speed_multiplier(0.0)
-			self.wait_for(lambda text: text.endswith("*"))
-			self.type("ADFS")
-			self.wait_for(lambda text: text.endswith("*ADFS\n*"))
+			prompt = "*" if arm else ">"
+			self.wait_for(lambda text: text.endswith(prompt))
+			if gxr:
+				turn_on_gxr(self.beeb, prompt)
 		except BaseException:
 			self.close()
 			raise
 
-	def connect(self, port):
-		give_up = time.monotonic() + 15
-		while True:
-			try:
-				self.beeb = Beebium.connect(f"localhost:{port}")
-				return
-			except Exception:
-				if self.server.poll() is not None:
-					with open(self.log.name, encoding="utf-8", errors="replace") as log:
-						raise RuntimeError("Beebium stopped: " + log.read()) from None
-				if time.monotonic() > give_up:
-					raise
-				time.sleep(0.2)
-
 	def text(self):
-		"""The text on the screen, without the spaces at the ends of lines."""
-		screen = self.beeb.video.screen_text()
-		lines = str(getattr(screen, "text", screen)).splitlines()
-		return "\n".join(line.rstrip() for line in lines).strip("\n")
+		return screen_text(self.beeb)
 
 	def type(self, line):
 		self.beeb.keyboard.type(line + "\r")
@@ -81,15 +138,7 @@ class Beeb:
 		self.beeb.keyboard.press_escape()
 
 	def wait_for(self, wanted, limit=30):
-		"""Waits for a text, or for a function of the screen's text to be true."""
-		give_up = time.monotonic() + limit
-		while True:
-			text = self.text()
-			if wanted(text) if callable(wanted) else wanted in text:
-				return text
-			if time.monotonic() > give_up:
-				raise TimedOut(text)
-			time.sleep(0.05)
+		return wait_for_text(self.beeb, wanted, limit)
 
 	def command(self, line, limit=30):
 		"""Clears the screen, gives BASIC a line, and returns what it shows before the next prompt."""
@@ -102,6 +151,16 @@ class Beeb:
 	def start_brandy(self):
 		self.type("BRANDY")
 		return self.wait_for(lambda text: "bytes free" in text and text.endswith(">"))
+
+	def flag(self):
+		"""The MOS's user flag, which *FX 1 sets."""
+		return self.beeb.memory.address.peek[USER_FLAG]
+
+	def picture(self):
+		"""What is on the screen now: its width, height and pixels (blue, green, red, unused)."""
+		cycle = self.beeb.video.capture_frame().cycle_count
+		frame = self.beeb.video.capture_frame(after_cycle=cycle + 3 * FRAME_CYCLES)
+		return frame.width, frame.height, frame.pixels
 
 	def close(self):
 		self.server.terminate()

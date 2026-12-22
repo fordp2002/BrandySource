@@ -5,8 +5,8 @@
  * Licence: GPL-3.0
  *
  * The protocol is Acorn's (Tube Application Note 004). R1 carries OSWRCH out, and Escape and
- * events in. R2 carries every other call. R3 carries bulk data, by FIQ. R4 announces transfers
- * and errors.
+ * events in. R2 carries every other call. R3 carries bulk data, by FIQ, or without interrupts for
+ * the 256-byte blocks that hard discs use. R4 announces transfers and errors.
  *
  * An error from the host can arrive at any time. If a call is waiting on R2 the host has
  * abandoned it, so the interrupt code goes back to the call's save_context(), which then returns
@@ -95,6 +95,39 @@ static const mos_error *take_error(void)
 #define BEGIN_CALL() if (error_pending || save_context()) { return take_error(); } call_active = 1
 #define END_CALL() call_active = 0; return 0
 
+/*
+ * R3 says that it has data when it is time to read a byte or, in the other direction, to write
+ * one. The host keeps its own time, about 10 microseconds a byte.
+ */
+static void wait_for_turn(void)
+{
+	while ((TUBE_STATUS(3) & DATA_AVAILABLE) == 0)
+	{
+	}
+}
+
+static void send_page(const unsigned char *page)
+{
+	int n;
+	for (n = 0; n < 256; n++)
+	{
+		wait_for_turn();
+		TUBE_DATA(3) = page[n];
+	}
+	wait_for_turn();
+	TUBE_DATA(3) = 0;	/* One more, which the host throws away, so that R3 is not left asking for data */
+}
+
+static void receive_page(unsigned char *page)
+{
+	int n;
+	for (n = 0; n < 256; n++)
+	{
+		wait_for_turn();
+		page[n] = TUBE_DATA(3);
+	}
+}
+
 /* Called by start.s in IRQ mode. Returns 1 to abandon the call under way. */
 int irq_handler(void)
 {
@@ -149,11 +182,22 @@ int irq_handler(void)
 			}
 			else
 			{
-				set_transfer(address, type & 7);
+				if (type < 4)
+				{
+					set_transfer(address, type);
+				}
 				(void) TUBE_DATA(3);	/* Empty R3 */
 				(void) TUBE_DATA(3);
 			}
 			receive(4);	/* The host waits for this to be read, and then starts */
+			if (type == 6)
+			{
+				send_page((const unsigned char *)address);
+			}
+			else if (type == 7)
+			{
+				receive_page((unsigned char *)address);
+			}
 		}
 	}
 	return 0;

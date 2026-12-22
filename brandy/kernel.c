@@ -18,6 +18,13 @@
 
 #define CARRY 0x10000
 #define VDU_PLOT 25
+#define VDU_GCOL 18
+#define VDU_COLOUR 17
+#define VDU_VARIABLES 160		/* OSBYTE: read a VDU variable */
+#define COLOURS_LESS_ONE 0x60	/* The VDU variable with the number of colours, less one */
+#define READ_PALETTE 11			/* OSWORD */
+#define BACKGROUND 128			/* In R3 for ColourTrans, and in a colour number for the VDU */
+#define TEXT 512				/* In R3 for ColourTrans_SetColour */
 #define LONGEST_LINE 254	/* What the host's line buffer holds */
 #define NOT_AVAILABLE 254	/* "Bad command" */
 
@@ -185,6 +192,60 @@ static void do_plot(const _kernel_swi_regs *r)
 	mos->oswrch((r->r[2] >> 8) & 0xFF);
 }
 
+/* The colour number whose colour now is nearest to a RISC OS palette entry, &BBGGRR00 */
+static int nearest_colour(unsigned int entry)
+{
+	int wanted = 0;
+	int best = 0;
+	int best_distance = 4;
+	int last = COLOURS_LESS_ONE;
+	int unused = 0;
+	int carry;
+	int n;
+	for (n = 0; n < 3; n++)
+	{
+		if (((entry >> (8 * n + 8)) & 0xFF) >= 128)
+		{
+			wanted |= 1 << n;
+		}
+	}
+	mos->osbyte(VDU_VARIABLES, &last, &unused, &carry);
+	for (n = 0; n <= last; n++)
+	{
+		unsigned char block[5];
+		int differ;
+		int distance;
+		block[0] = n;
+		do_osword(READ_PALETTE, block);
+		if (block[1] >= 8)	/* It flashes */
+		{
+			continue;
+		}
+		differ = block[1] ^ wanted;
+		distance = (differ & 1) + ((differ >> 1) & 1) + ((differ >> 2) & 1);
+		if (distance < best_distance)
+		{
+			best = n;
+			best_distance = distance;
+		}
+	}
+	return best;
+}
+
+static void set_colour(int colour, int flags, int action)
+{
+	if ((flags & TEXT) != 0)
+	{
+		mos->oswrch(VDU_COLOUR);
+	}
+	else
+	{
+		mos->oswrch(VDU_GCOL);
+		mos->oswrch(action & 0xFF);
+	}
+	mos->oswrch((colour & 0x7F) | (flags & BACKGROUND));
+}
+
 static _kernel_oserror *find_call(_kernel_swi_regs *r)
 {
 	const char *name = (const char *)r->r[1];
@@ -330,6 +391,28 @@ _kernel_oserror *_kernel_swi_c(int number, _kernel_swi_regs *in, _kernel_swi_reg
 		case OS_Plot:
 			{
 				do_plot(&r);
+			}
+			break;
+		case ColourTrans_ReturnGCOL:
+			{
+				r.r[0] = nearest_colour(r.r[0]);
+			}
+			break;
+		case ColourTrans_SetGCOL:
+			{
+				r.r[0] = nearest_colour(r.r[0]);
+				set_colour(r.r[0], r.r[3] & BACKGROUND, r.r[4]);
+			}
+			break;
+		case ColourTrans_SetTextColour:
+			{
+				r.r[0] = nearest_colour(r.r[0]);
+				set_colour(r.r[0], (r.r[3] & BACKGROUND) | TEXT, 0);
+			}
+			break;
+		case ColourTrans_SetColour:
+			{
+				set_colour(r.r[0], r.r[3], r.r[4]);
 			}
 			break;
 		case OS_SWINumberFromString:

@@ -17,7 +17,7 @@ T%=TIME:K%=INKEY(20):T%=TIME-T%:PROCcheck("INKEY",K%,-1):PROCcheck("INKEY's wait
 PROCcheck("key up",INKEY(-99),0)
 ENVELOPE 1,1,0,0,0,0,0,0,126,-4,0,-4,126,100
 SOUND 1,1,100,2:SOUND &11,-5,50,2
-SYS "OS_Byte",0,1 TO ,X%:PROCcheck("SYS",X%,1)
+SYS "OS_Byte",0,1 TO ,X%:PROCcheck("SYS",X%=1 OR X%=3,TRUE)
 SYS "OS_ReadMonotonicTime" TO T%:PROCcheck("SYS clock",T%>0,TRUE)
 PROCcheck("ADVAL",ADVAL(-1),0)
 PROCcheck("recursion",FNsum(200),20100)

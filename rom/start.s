@@ -166,8 +166,7 @@ irq_entry
 	B	|restart|
 
 ; void set_transfer(unsigned int address, int type) - called in IRQ mode, with the type of
-; transfer, 0 to 7. FIQ does the transfer, one interrupt for each byte or pair. The 256-byte types
-; go the same way as single bytes, as the host counts them.
+; transfer, 0 to 3. FIQ does the transfer, one interrupt for each byte or pair.
 |set_transfer|
 	ADR	r2, handlers
 	LDR	r2, [r2, r1, LSL #2]
@@ -187,10 +186,6 @@ handlers
 	DCD	fiq_read_1	; 1: single bytes from the host
 	DCD	fiq_write_2	; 2: pairs to the host
 	DCD	fiq_read_2	; 3: pairs from the host
-	DCD	fiq_read_1	; 4 and 5: no data
-	DCD	fiq_read_1
-	DCD	fiq_write_1	; 6: 256 bytes to the host
-	DCD	fiq_read_1	; 7: 256 bytes from the host
 
 fiq_write_1
 	LDRB	r12, [r11], #1

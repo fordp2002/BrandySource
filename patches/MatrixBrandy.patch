@@ -294,7 +294,7 @@ index 15f7064..f8ab4cb 100644
      heapsize = MINSIZE;
    else if (heapsize>0xFFFFFC00ull)
 diff --git a/src/iostate.c b/src/iostate.c
-index ff036ec..7a89c48 100644
+index ff036ec..daff771 100644
 --- a/src/iostate.c
 +++ b/src/iostate.c
 @@ -732,11 +732,12 @@ void exec_ellipse(void) {
@@ -326,6 +326,17 @@ index ff036ec..7a89c48 100644
    DEBUGFUNCMSGOUT;
  }
  
+@@ -757,6 +763,10 @@ void exec_fill(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;  /* Skip the FILL token */
++  if (*basicvars.current == BASTOKEN_BY) {      /* 'FILL BY' */
++    exec_fillby();
++    return;
++  }
+   x = eval_integer();           /* Get x coordinate of start of fill */
+   if (*basicvars.current != ',') {
+     DEBUGFUNCMSGOUT;
 diff --git a/src/keyboard.c b/src/keyboard.c
 index 7646aab..4eaee33 100644
 --- a/src/keyboard.c
@@ -481,10 +492,20 @@ index 1153e34..e6e2161 100644
      inregs[0].i=swino-256;
      swino=SWI_OS_WriteC;
 diff --git a/src/riscos.c b/src/riscos.c
-index 01394ff..7f134ea 100644
+index 01394ff..3f0cd92 100644
 --- a/src/riscos.c
 +++ b/src/riscos.c
-@@ -119,9 +119,14 @@ void emulate_vdustr(char *string, int32 length) {
+@@ -55,6 +55,9 @@
+ #define READ_CHARCURSOR 135     /* OS_Byte call number to read character at cursor and screen mode */
+ 
+ static boolean riscos31;                /* TRUE if running under RISC OS 3.1 */
++#ifdef TARGET_TUBE
++static boolean plotrect;                /* TRUE if the host can plot rectangles */
++#endif
+ 
+ /* RISC OS 3.5 and later mode descriptor */
+ 
+@@ -119,9 +122,14 @@ void emulate_vdustr(char *string, int32 length) {
  void emulate_printf(char *format, ...) {
    int32 length;
    va_list parms;
@@ -500,32 +521,100 @@ index 01394ff..7f134ea 100644
    va_end(parms);
    emulate_vdustr(text, length);
  }
-@@ -686,7 +691,15 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
+@@ -305,6 +313,10 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
+   }
+   greyscale = colours == 0;
+   if (greyscale) colours = greys;
++#ifdef TARGET_TUBE
++  set_mode31(xres, yres, colours == 2 ? 1 : colours == 4 ? 2 : colours == 16 ? 4 : 8);
++  return;
++#endif
+ 
+ /* Set up the mode descriptor */
+ 
+@@ -603,7 +615,7 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+   regs.r[0] = colnum;
+   regs.r[3] = 512;              /* Set text colour */
+   regs.r[4] = 0;
+-  if (background) regs.r[3] = 128;      /* Set background colour */
++  if (background) regs.r[3] |= 128;     /* Set background colour */
+   oserror = _kernel_swi(ColourTrans_SetColour, &regs, &regs);
+   if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
+ }
+@@ -613,6 +625,10 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+ ** statement
+ */
+ void emulate_defcolour(int32 colour, int32 red, int32 green, int32 blue) {
++#ifdef TARGET_TUBE      /* The BBC Micro has eight colours: use the nearest */
++  emulate_mapcolour(colour, (red >= 128 ? 1 : 0) + (green >= 128 ? 2 : 0) + (blue >= 128 ? 4 : 0));
++  return;
++#endif
+   emulate_vdu(VDU_LOGCOL);
+   emulate_vdu(colour);
+   emulate_vdu(16);      /* Set both flash palettes for logical colour to given colour */
+@@ -686,7 +702,17 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
  void emulate_drawrect(int32 x1, int32 y1, int32 width, int32 height, boolean isfilled) {
    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1, y1);
    if (isfilled)
-+#ifdef TARGET_TUBE      /* Use two triangles, as a Model B cannot plot rectangles */
-+  {
++#ifdef TARGET_TUBE
++  if (plotrect)
+     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
++  else {        /* Use two triangles */
 +    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1 + width, y1);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1, y1 + height);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1 + width, y1 + height);
 +  }
 +#else
-     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
++    emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
 +#endif
    else {
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, width, 0);
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, 0, height);
-@@ -735,6 +748,9 @@ boolean init_screen(void) {
+@@ -735,6 +761,16 @@ boolean init_screen(void) {
    regs.r[2] = 255;
    _kernel_swi(OS_Byte, &regs, &regs);
    riscos31 = regs.r[1] < 0xA5;          /* OS Version is returned in R1 */
 +#ifdef TARGET_TUBE
++  plotrect = regs.r[1] == 0xFD || regs.r[1] == 0xF5;    /* A Master 128 or Master Compact */
++  if (!plotrect) {      /* Or the Graphics Extension ROM, if it is turned on */
++    regs.r[0] = 163;
++    regs.r[1] = 242;
++    regs.r[2] = 65;     /* Read its state. This is still here afterwards if there is no such ROM */
++    if (_kernel_swi(OS_Byte, &regs, &regs) == NIL) plotrect = regs.r[2] != 65 && (regs.r[1] & 0x80) != 0;
++  }
 +  riscos31 = TRUE;                      /* As far as screen modes go */
 +#endif
    return TRUE;
  }
  
+diff --git a/src/scrcommon.h b/src/scrcommon.h
+index 0ea2242..1733dc1 100644
+--- a/src/scrcommon.h
++++ b/src/scrcommon.h
+@@ -81,7 +81,13 @@ typedef struct {
+ ** The values for modes 3 and 6 are to size the window accordingly.
+ */
+ #ifndef SIMPLETEXT_BUILD
+-static modetails modetable [127] = {
++#ifdef TARGET_TUBE
++#define BRANDY_MODE7ONLY        /* The BBC Micro has modes 0 to 7 */
++#define TABLEMODES 8
++#else
++#define TABLEMODES 127
++#endif
++static modetails modetable [TABLEMODES] = {
+ /*  0 */  { 640, 256,   2, 1280,  1024,  80, 32, 1, 2,  TRUE},
+ /*  1 */  { 320, 256,   4, 1280,  1024,  40, 32, 2, 2,  TRUE},
+ /*  2 */  { 160, 256,  16, 1280,  1024,  20, 32, 4, 2,  TRUE},
+@@ -196,7 +202,7 @@ static int32 vdubytes [] = {    /* Number of bytes of data needed for each VDU c
+ #endif /* __riscos */
+ 
+ #define MODEMASK 0x7F     /* Mode numbers are in the range 0..127 */
+-#define HIGHMODE 126      /* Standard RISC OS 3.1 modes are in the range 0..46, and up to 53 in RISC OS 5. */
++#define HIGHMODE (TABLEMODES-1)      /* Standard RISC OS 3.1 modes are in the range 0..46, and up to 53 in RISC OS 5. */
+         /* Modes 54..63 are undefined. User modes are 64-127, mostly undefined. */
+ #define USERMODE 127      /* Pretend mode used before specific mode given */
+ #define COL256MASK 0x3F   /* Mask to extract colour number in 256 colour modes */
 diff --git a/src/statement.c b/src/statement.c
 index b1222f2..fbe7ae6 100644
 --- a/src/statement.c

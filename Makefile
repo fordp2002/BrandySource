@@ -7,10 +7,12 @@
 #   make            everything
 #   make rom        build/copro.rom, 16 KB
 #   make brandy     build/BRANDY, to be loaded and entered at &8000
-#   make disc       build/brandy.adl, an ADFS disc with Brandy on it
+#                   HELP=no with any of these leaves out the text of BASIC's HELP command
+#   make disc       build/brandy.dat, an ADFS hard disc with Brandy on it; keeps your own files on it
 #   make setup      once, before the next two: Beebium's ARM with multiply, and its Python package
 #   make test       runs the tests in Beebium, or some of them: make test TESTS="maths files"
-#   make run        a BBC Micro to use, in Beebium
+#   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
+#                   Graphics Extension ROM
 #   make patch      after changing Matrix Brandy: brings patches/MatrixBrandy.patch up to date
 
 WORKING ?= ../working
@@ -18,6 +20,8 @@ TOOLS ?= $(WORKING)/gcc-apcs26/install/bin
 BRANDY_SRC ?= $(WORKING)/MatrixBrandy/src
 # The version of the installed Beebium
 BEEBIUM_VERSION ?= 0.27.0
+HOST ?= master
+HELP ?= yes
 
 CC := $(TOOLS)/gcc
 LINK := $(TOOLS)/drlink
@@ -51,7 +55,13 @@ $(CC) $(FLAGS) $(1) -MT $@ -MF $(@:.o=.d) -S $< -o $(@:.o=.s)
 @$(CC) $(ARCH) -c $(@:.o=.s) -o $@
 endef
 
-.PHONY: all rom brandy disc fetch patch plugin setup test run
+ifeq ($(HELP),no)
+BRANDY_FLAGS += -DNOINLINEHELP
+else ifneq ($(HELP),yes)
+$(error HELP must be yes or no)
+endif
+
+.PHONY: FORCE all rom brandy disc fetch patch plugin setup test run master
 .SECONDARY:
 
 all: rom brandy
@@ -69,10 +79,10 @@ $(B)/copro.rom: $(ROM_OBJS)
 $(B)/BRANDY: $(B)/libc/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
 	$(LINK) -bin -base 0x8000 -map -s $@.sym -o $@ $^ > $@.map
 
-# A disc with Brandy and the BASIC test programs, for *ADFS
-disc: $(B)/brandy.adl
+# A hard disc with Brandy and the BASIC test programs
+disc: $(B)/brandy.dat
 
-$(B)/brandy.adl: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas)
+$(B)/brandy.dat: $(B)/BRANDY tools/make_adfs.py $(wildcard tests/*.bas)
 	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 \
 		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z))
 
@@ -94,11 +104,18 @@ $(B)/venv/.done:
 	$(B)/venv/bin/pip install --quiet beebium==$(BEEBIUM_VERSION)
 	touch $@
 
-test: all $(B)/tests/arith
+# A saved Master 128 that starts with its hard disc
+master: $(B)/master.made
+
+$(B)/master.made: tools/make_master.py
+	$(B)/venv/bin/python tools/make_master.py $(B)/master.beebium-machine
+	touch $@
+
+test: all master $(B)/tests/arith
 	$(B)/venv/bin/python tools/run_tests.py $(TESTS)
 
-run: rom disc
-	$(B)/venv/bin/python tools/run.py $(B)/brandy.adl
+run: rom disc master
+	$(B)/venv/bin/python tools/run.py $(B)/brandy.dat --machine $(B)/master.beebium-machine --host $(HOST)
 
 # Test programs in C
 $(B)/tests/%: $(B)/libc/crt0.o $(B)/tests/%.o $(LIB_OBJS)
@@ -127,6 +144,13 @@ $(B)/fdlibm/%.o: third_party/fdlibm/%.c
 $(B)/brandy/kernel.o: brandy/kernel.c
 	@mkdir -p $(@D)
 	$(call compile,$(BRANDY_FLAGS))
+
+# Holds the options Brandy was compiled with, and changes only when they do
+$(B)/brandy/options: FORCE
+	@mkdir -p $(@D)
+	@echo '$(BRANDY_FLAGS)' | cmp -s - $@ || echo '$(BRANDY_FLAGS)' > $@
+
+$(BRANDY_OBJS): $(B)/brandy/options
 
 $(B)/brandy/%.o: $(BRANDY_SRC)/%.c
 	@mkdir -p $(@D)

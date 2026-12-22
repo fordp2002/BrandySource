@@ -14,17 +14,34 @@ On Linux you need git, make, patch, Perl, Python 3 with `venv`, g++, and clang o
 To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 	make fetch     once: gets and builds what BrandySource is made from
-	make -j8       build/copro.rom (16 KB, about 4.5 KB used) and build/BRANDY (293 KB)
+	make -j8       build/copro.rom (16 KB, about 4.5 KB used) and build/BRANDY (288 KB)
 	make setup     once: Beebium's ARM with multiply, and its Python package
 	make test      the tests, in Beebium
-	make run       a BBC Micro to use: type *ADFS, then *BRANDY
+	make run       a Master 128 to use: type *BRANDY
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
 
+`make run HOST=b` gives a Model B instead, with Acornsoft's Graphics Extension ROM 1.20, which comes
+with Beebium. The ROM needs `*GXR` and then BREAK before it does anything, and this is done for you,
+but CTRL-BREAK turns it off again. To be without it, run `tools/run.py` yourself with `--no-gxr`.
+
+Brandy and the test programs are on an ADFS hard disc, `build/brandy.dat`, which is there as soon as
+the machine starts. What you save goes on it too, and stays when a new Brandy is put on it, except
+for files with the same names as those that `make` puts there. Stop the emulator before you build,
+and copy the file and `build/brandy.dsc` if you want to be sure of your programs. `build/master.beebium-machine`
+is the Master itself, whose battery-backed settings are kept from one run to the next.
+
+To use a floppy disc as well, as drive 4:
+
+	build/venv/bin/python tools/run.py build/brandy.dat --machine build/master.beebium-machine --floppy FILE
+
+`make HELP=no` leaves out the text of BASIC's `HELP` command, which makes Brandy about 29 KB smaller.
+Give the option each time, or Brandy is built again with the text.
+
 The program uses the ARM2's multiply instructions. Beebium's ARM is an ARM1 without them, so
-`make setup` builds its plug-in again with a setting that adds them. Loading Brandy takes about
-half a minute, the speed of a real floppy disc.
+`make setup` builds its plug-in again with a setting that adds them. Loading Brandy takes
+about four seconds.
 
 ## What is where
 
@@ -41,12 +58,22 @@ half a minute, the speed of a real floppy disc.
 
 ## What does not work
 
-- `EDIT`, `OSCLI ... TO`, networking, the mouse, and the RISC OS SWIs for VDU variables and colours.
-- Circles, ellipses and flood fills, unless the BBC's own MOS or ROMs draw them (a Master, or the
-  Graphics Extension ROM). Filled rectangles are drawn as triangles and work everywhere.
+- `EDIT`, `OSCLI ... TO`, networking, the mouse, and `VDU` as a function.
+- On a Model B, circles, ellipses, flood fills and copied rectangles, unless it has the Graphics
+  Extension ROM turned on when Brandy starts. Without it, filled rectangles are two triangles, so with `GCOL 3` they show a diagonal.
+- Colours: there are only the BBC's eight, so `COLOUR` and `GCOL` with red, green and blue take the
+  nearest that the screen has. `TINT` does nothing.
 - Real numbers in memory through `|` take 8 bytes, as in Acorn's BASIC VI, not the 5 of BASIC II.
   Files written with `PRINT#` hold 5-byte numbers, as BASIC II's do.
 - Too much recursion cannot be trapped with `ON ERROR LOCAL`. This is so in Brandy on a PC too.
+
+## Graphics
+
+On a Master 128 every graphics statement is tested (`tests/graphics.py`): Brandy draws 70 scenes, the
+Master's own BASIC IV draws the same with `PLOT` and `VDU`, and the screens must match exactly.
+
+A Model B with the Graphics Extension ROM draws the same, except for a few pixels at the edges of
+circles in modes 0, 2 and 5. Those are the ROM's own: BASIC II on the same machine draws them too.
 
 ## Two traps in C for this compiler
 
