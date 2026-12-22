@@ -136,7 +136,7 @@ The tests cannot tell us about the last row, and that is where the most difficul
 
 The Pico 2 has a coprocessor that helps with doubles, which are BASIC's real numbers. `arch/pico2/double.S` uses it, with the sequences of instructions that Raspberry Pi publish. It takes the place of GCC's library.
 
-- **Size:** Brandy's file is 2,408 bytes smaller: 141,768, not 144,176. Smaller tables have since made it 130,936: see [the size study](SIZE-STUDY.md).
+- **Size:** Brandy's file is 2,408 bytes smaller: 141,768, not 144,176. Smaller tables and less repeated code have since made it 123,472: see [the size study](SIZE-STUDY.md).
 - **Results** are the same to the last bit, but for the smallest numbers. The coprocessor takes anything nearer to 0 than about 2.2E-308 as 0, as the first Raspberry Pi does.
 
 Time for once round a `FOR` loop with the statement in it, in microseconds, on the emulated Pico at 150 MHz:

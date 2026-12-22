@@ -119,6 +119,17 @@ same sequence as in both of Acorn's. Unmodified Matrix Brandy gives other number
 We have sent these and other corrections to Matrix Brandy as pull requests
 [111](https://github.com/stardot/MatrixBrandy/pull/111) to [121](https://github.com/stardot/MatrixBrandy/pull/121).
 
+`tests/assign.bas` tests these, which we have not sent:
+
+- `a%^=2` worked once. The second time the program ran that statement, it stopped with "The interpreter has gone wrong".
+  The same happened with a byte, and with `AND=`, `OR=`, `EOR=`, `MOD=` and `DIV=` on a real.
+- `a%%^=2` always gave "Number is out of range".
+- `a$+=a$` spoiled the string if it had to move to a larger space.
+- `DEF PROCa(RETURN x)` stopped the program if called with a byte, as did `RETURN x%%` with any whole number.
+- `DEF PROCa(?M%)` received 0 if called with a byte or a 64-bit integer.
+- `LEFT$`, `RIGHT$` and `MID$` lost memory each time they gave back the whole of a string that was not a variable,
+  such as `LEFT$(a$+b$,200)`. 2,000 of those with 200 characters lost 400 KB.
+
 ## Where Brandy differs from both of Acorn's
 
 These come from Matrix Brandy itself and we have not changed them.

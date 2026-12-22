@@ -115,20 +115,28 @@ static const mos_error *enter_code(void)
 	return 0;
 }
 
-/* A program's own command can load another program over it, which then runs in its place. */
+/* A program's own command can load another program over it, which then runs in its place. That can overwrite
+   the command, so it is copied first. The program keeps its own command line if nothing is loaded. */
 static const mos_error *api_oscli(const char *line)
 {
+	static char next[COMMAND_LENGTH + 1];
 	int enter;
-	const mos_error *error = tube_oscli(line, &enter);
+	int n = 0;
+	const mos_error *error;
+	while (n < COMMAND_LENGTH && line[n] != '\r' && line[n] != '\0')
+	{
+		next[n] = line[n];
+		n++;
+	}
+	next[n] = '\r';
+	error = tube_oscli(line, &enter);
 	if (error == 0 && enter)
 	{
-		int n = 0;
-		while (n < COMMAND_LENGTH && line[n] != '\r' && line[n] != '\0')
+		do
 		{
-			command[n] = line[n];
-			n++;
+			command[n] = next[n];
 		}
-		command[n] = '\r';
+		while (n-- > 0);
 		error = enter_code();
 	}
 	return error;

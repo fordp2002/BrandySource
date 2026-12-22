@@ -2,15 +2,15 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 217,800 (213 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 207,348 (202 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
 1. **The largest cause found is how the program is written, not that it is in C.** Its largest part, array arithmetic, had a separate routine for each operator and each type. Written again in C as one set of routines, and built with the same compiler, it makes Brandy 37 KB smaller on the ARM2 and 41 KB smaller on the Pi.
 2. **The repetition also hid faults.** Of 288 array sums tried, the original gets 52 wrong or stops with an error. Now all are right.
 3. **The text of `HELP` was the next largest saving**: 28 KB. It is now in a file on the disc.
-4. **Smaller repeated patterns saved 5 to 8 KB more**, depending on the CPU, **and smaller tables 8 to 11 KB**.
-5. **It is still over three times the size of Acorn's**, and little of that is repetition now: at most 9 KB on the Pi. Most of what is left is a great many different functions, some for features that Acorn's does not have.
+4. **Smaller repeated patterns saved 5 to 8 KB more**, depending on the CPU, **smaller tables 8 to 11 KB, and assignment and parameters 7 to 11 KB**.
+5. **It is still over three times the size of Acorn's**, and little of that is repetition now. Most of what is left is a great many different functions, some for features that Acorn's does not have.
 
 ## Where the bytes are
 
@@ -96,7 +96,7 @@ Later, with the array arithmetic gone, a search of the Pi's machine code found a
 | amd64 | 194,480 | 186,288 | 8,192 |
 | Pi | 196,160 | 189,648 | 6,512 |
 
-On the ARM2 the speed is the same, except that comparing a whole number with a real one takes about 6% longer in a loop. About 9 KB of the Pi's version is still in functions that are alike, such as those for `LEFT$(`, `MID$(` and `RIGHT$(`. As they are only partly alike, perhaps half of that could be saved.
+On the ARM2 the speed is the same, except that comparing a whole number with a real one takes about 6% longer in a loop. About 9 KB of the Pi's version was then still in functions that are alike. Most of the rest was found in assignment and parameters, below, in functions that do the same thing but do not look alike in machine code.
 
 ### Tables
 
@@ -121,6 +121,25 @@ Brandy finds what to do for a token, an operator or a type of variable in tables
 | Pico 2 | 141,768 | 130,936 | 10,832 |
 
 A position in a list takes one more step than an address. In ten short tests of speed, the Pico 2 is up to 6% slower and the 68000 up to 7%. With positions the ARM2 was up to 15% slower, so it keeps the addresses, at a cost of 2,452 bytes, and is up to 4% slower. The Pi's speed was not measured.
+
+### Assignment, parameters and strings
+
+`=`, `+=`, `-=`, `AND=`, `OR=`, `EOR=`, `MOD=`, `DIV=` and `^=` had a separate function for each kind of variable: 64 in all. Parameters, `LOCAL` and `RETURN` had others for each kind. Now there is one function for numbers, one for strings, and one each to save, set and restore a variable.
+
+`LEFT$(` and `RIGHT$(` share one function, as do `OPENIN`, `OPENOUT` and `OPENUP`. The graphics statements share one that reads two coordinates.
+
+| | Before | After | Saved |
+| --- | ---: | ---: | ---: |
+| ARM2 | 217,800 | 207,348 | 10,452 |
+| 68000 | 195,000 | 185,276 | 9,724 |
+| 68030 and 68882 | 162,576 | 153,604 | 8,972 |
+| amd64 | 178,320 | 167,536 | 10,784 |
+| Pi | 178,640 | 168,464 | 10,176 |
+| Pico 2 | 130,936 | 123,472 | 7,464 |
+
+The same ten tests of speed are at most 1% slower on the ARM2, 2% on the 68000 and 4% on the Pico 2. `+=` is quicker on the first two.
+
+Here too the repetition hid faults, which [the comparison](COMPARISON.md) lists. The test `assign` tries every operator on every kind of variable, and every kind of parameter.
 
 ### Text
 
@@ -153,6 +172,7 @@ Measured sizes are of real builds. Estimates are marked.
 | **Done:** the text of `HELP` in a file on the disc | 28 KB | 26 KB | `HELP` needs that disc |
 | **Done:** the smaller patterns | 5 KB | 6 KB | Nothing but a little speed when comparing different types |
 | **Done:** smaller tables | 9 KB | 11 KB | A little speed, as above |
+| **Done:** assignment, parameters and strings | 10 KB | 10 KB | Very little speed, as above |
 | 1. Leave out the instructions for debuggers. **Done** | 6 KB | None: it has none | Nothing. Most tests of speed are 3 to 8% quicker |
 | 2. Compile everything for size. **Done for the Pi** | 4 KB | 8 KB | Speed: very little on the Pi, but the ARM2 cannot spare it |
 | 3. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
@@ -163,14 +183,14 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version fits, with about 25 KB left on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version fits, with about 35 KB left on that side. The ARM2's is 3 KB too big. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**
 
 ## A machine with little memory
 
-The Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. For its ARM processor (a Cortex-M33, with Thumb-2 code), Brandy's file is 130,936 bytes, just under 128 KB, and it has 7 KB of variables besides. It leaves 273 KB free. So far it runs only in an emulator: see [the plan](PLAN-PICO2.md).
+The Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. For its ARM processor (a Cortex-M33, with Thumb-2 code), Brandy's file is 123,472 bytes, 7,600 under 128 KB, and it has 7 KB of variables besides. It leaves 280 KB free. So far it runs only in an emulator: see [the plan](PLAN-PICO2.md).
 
 What Brandy takes besides its code matters as much. If there is less than 1 MB:
 
@@ -185,7 +205,7 @@ So a string there can have 16,384 characters, not 65,536. A longer line in a fil
 - `OSCLI` takes memory for the length of its command. It took 64 KB each time.
 - Brandy now looks at how much stack is left before each call of an `FN`. It used to count the calls, which allowed none at all with 512 KB. A call takes from under 200 bytes to about 500.
 
-The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 163 KB free, and the 68000's about 183 KB.
+The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 180 KB free, and the 68000's about 202 KB.
 
 ## Compiling Brandy as one unit
 
@@ -204,7 +224,7 @@ These are from before the smaller patterns were dealt with. The last passes ever
 
 1. **Change 1**, for the ARM2. Done.
 2. **Change 2 for the Pi only.** Done.
-3. **Look for the same repetition in the rest.** Mostly done. Perhaps 4 or 5 KB is left.
+3. **Look for the same repetition in the rest.** Done. What is left is small, or is where speed matters most, such as comparing numbers.
 4. **Change 4**, which lets Brandy go on DFS and MMFS discs.
 
-This will not reach 128 KB on the ARM2. That would mean removing about another 85 KB, and there is not that much repetition left. It would need whole features to go.
+This will not reach 128 KB on the ARM2. That would mean removing about another 75 KB, and there is not that much repetition left. It would need whole features to go.

@@ -268,6 +268,11 @@ def test_fixes(beeb):
 	run_program(beeb, "FIXES")
 
 
+def test_assign(beeb):
+	"""assign.bas: assignment operators, parameters, LOCAL, RETURN and parts of strings, for every kind of variable."""
+	run_program(beeb, "ASSIGN")
+
+
 def test_arrays(beeb):
 	"""arrays.py: arithmetic on whole arrays, for every operator and pair of types."""
 	beeb.start_brandy()
