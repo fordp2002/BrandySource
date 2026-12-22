@@ -2,15 +2,15 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 238,036 (232 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 232,864 (227 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
 1. **The largest cause found is how the program is written, not that it is in C.** Its largest part, array arithmetic, had a separate routine for each operator and each type. Written again in C as one set of routines, and built with the same compiler, it makes Brandy 37 KB smaller on the ARM2 and 41 KB smaller on the Pi.
 2. **The repetition also hid faults.** Of 288 array sums tried, the original gets 52 wrong or stops with an error. Now all are right.
 3. **The text of `HELP` was the next largest saving**: 28 KB. It is now in a file on the disc.
-4. **With two compiler options as well**, it would be about 225 KB on the ARM2 and 190 KB on the Pi. Both were built and measured, but not tested.
-5. **That is still over three times the size of Acorn's.** Part is features that Acorn's does not have. How much of the rest is more repetition has not been measured.
+4. **Smaller repeated patterns saved 5 to 8 KB more**, depending on the CPU.
+5. **It is still over three times the size of Acorn's**, and little of that is repetition now: at most 9 KB on the Pi. Most of what is left is a great many different functions, some for features that Acorn's does not have.
 
 ## Where the bytes are
 
@@ -79,6 +79,25 @@ Array sums are slower. These are times on the emulated ARM2, in hundredths of a 
 
 It is not only arrays. `SWAP` has the same choice between types written out three times. Two functions that turn text into numbers are nearly the same. In all, about 32 KB of the ARM2 program is in functions at least 75% alike to another, but that figure is from before the rewrite and includes much of the array arithmetic.
 
+Later, with the array arithmetic gone, a search of the Pi's machine code found about 10 KB in functions at least 70% alike, and patterns repeated inside other functions. These have been dealt with:
+
+| Pattern | Now |
+| --- | --- |
+| Over 850 calls of `error`, each followed by code for carrying on, though only about 20 can | The compiler is told that `error` never returns. `warning` is for the others |
+| 102 checks for a comma, bracket or other character that has to be next | One function |
+| 18 functions that compare two values | One for numbers and one for strings. The quick way for two values of the same type stays in each |
+| 24 calls of the MOS, each with its own check for an error | One function |
+
+| | Before | After | Saved |
+| --- | ---: | ---: | ---: |
+| ARM2 | 238,036 | 232,864 | 5,172 |
+| 68000 | 212,108 | 205,616 | 6,492 |
+| 68030 and 68882 | 179,400 | 173,004 | 6,396 |
+| amd64 | 194,480 | 186,288 | 8,192 |
+| Pi | 196,160 | 189,648 | 6,512 |
+
+On the ARM2 the speed is the same, except that comparing a whole number with a real one takes about 6% longer in a loop. About 9 KB of the Pi's version is still in functions that are alike, such as those for `LEFT$(`, `MID$(` and `RIGHT$(`. As they are only partly alike, perhaps half of that could be saved.
+
 ### Text
 
 `HELP` describes every keyword. Its text was part of the program, which also had code to compare the keyword with each of 164 in turn. The text is now in the file `BHELP`, 21 KB, and a short function finds the entry. The error messages and the names of keywords are smaller, and are needed.
@@ -108,6 +127,7 @@ Measured sizes are of real builds. Estimates are marked.
 | --- | ---: | ---: | --- |
 | **Done:** one set of routines for array arithmetic | 37 KB | 41 KB | Some speed in array sums, as above |
 | **Done:** the text of `HELP` in a file on the disc | 28 KB | 26 KB | `HELP` needs that disc |
+| **Done:** the smaller patterns | 5 KB | 6 KB | Nothing but a little speed when comparing different types |
 | 1. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
 | 2. Compile everything for size. **Done for the Pi** | 4 KB | 8 KB | Speed: very little on the Pi, but the ARM2 cannot spare it |
 | 3. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
@@ -118,14 +138,14 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version fits, with about 8 KB left on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version fits, with about 14 KB left on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**
 
 ## A machine with little memory
 
-The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 141 KB of code and constants, and 10 KB of variables. It has not been run there.
+The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 138 KB of code and constants, and 10 KB of variables. It has not been run there.
 
 What Brandy takes besides its code matters as much. If there is less than 1 MB:
 
@@ -140,7 +160,7 @@ So a string there can have 16,384 characters, not 65,536. A longer line in a fil
 - `OSCLI` takes memory for the length of its command. It took 64 KB each time.
 - Brandy now looks at how much stack is left before each call of an `FN`. It used to count the calls, which allowed none at all with 512 KB. A call takes from under 200 bytes to about 500.
 
-The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves 168 KB free, and the 68000's 193 KB.
+The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 173 KB free, and the 68000's about 199 KB.
 
 ## Compiling Brandy as one unit
 
@@ -153,13 +173,13 @@ A compiler that sees the whole program at once can leave out more. Measured for 
 | One unit, busiest files for speed | 219,984 |
 | One unit, all for size | 191,760 |
 
-The last passes every test for both Pis. In the emulator, compiling for size made six short tests of speed at most 9% slower, and most of them no slower. A real Pi has not been tried. For the Pico 2, one unit saves only about 3.5 KB. It is an option for the Pi, and off.
+These are from before the smaller patterns were dealt with. The last passes every test for both Pis. In the emulator, compiling for size made six short tests of speed at most 9% slower, and most of them no slower. A real Pi has not been tried. For the Pico 2, one unit saves only about 3.5 KB. It is an option for the Pi, and off.
 
 ## What I suggest
 
 1. **Change 1**, for the ARM2. Speed does not suffer.
 2. **Change 2 for the Pi only.** Done.
-3. **Look for the same repetition in the rest**, beginning with assignment, expressions and the statements, and measure each piece in the same way.
+3. **Look for the same repetition in the rest.** Mostly done. Perhaps 4 or 5 KB is left.
 4. **Change 4**, which lets Brandy go on DFS and MMFS discs.
 
-Whether all this reaches 128 KB is not known. It would mean removing about another 100 KB on the ARM2, so repetition would have to account for much of what is left.
+This will not reach 128 KB on the ARM2. That would mean removing about another 100 KB, and there is not that much repetition left. It would need whole features to go.

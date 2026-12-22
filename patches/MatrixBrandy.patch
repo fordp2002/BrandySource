@@ -1,5 +1,5 @@
 diff --git a/src/assign.c b/src/assign.c
-index 4166b2c..317e900 100644
+index 4166b2c..fc68c44 100644
 --- a/src/assign.c
 +++ b/src/assign.c
 @@ -33,6 +33,11 @@
@@ -1226,20 +1226,22 @@ index 4166b2c..317e900 100644
  /*
  ** 'assieor_intword' handles the 'EOR=' assignment operator for 32-bit integer
  ** variables
-@@ -1927,171 +988,13 @@ static void assieor_floatptr(pointers address) {
-   DEBUGFUNCMSGOUT;
+@@ -1928,190 +989,32 @@ static void assieor_floatptr(pointers address) {
  }
  
--/*
+ /*
 -** 'assieor_intarray' handles the 'EOR=' assignment operator for 32-bit integer
 -** arrays
--*/
++** 'assimod_intword' handles the 'MOD=' assignment operator for 32-bit integer
++** variables
+ */
 -static void assieor_intarray(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
 -  int32 *p, *p2, n;
 -
--  DEBUGFUNCMSGIN;
++static void assimod_intword(pointers address) {
+   DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                /* Undefined array */
@@ -1266,20 +1268,24 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
--/*
++  *address.intaddr %= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
 -** 'assieor_uint8array' handles the 'EOR=' assignment operator for unsigned
 -** 8-bit integer arrays
--*/
++** 'assimod_intbyte' handles the 'MOD=' assignment operator for unsigned
++** 8-bit integer variables
+ */
 -static void assieor_uint8array(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
 -  int32 n;
 -  uint8 *p, *p2;
 -
--  DEBUGFUNCMSGIN;
++static void assimod_intbyte(pointers address) {
+   DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                /* Undefined array */
@@ -1306,19 +1312,23 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
--/*
++  *address.uint8addr %= pop_divisor32();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
 -** 'assieor_int64array' handles the 'EOR=' assignment operator for 64-bit integer
 -** arrays
--*/
++** 'assimod_int64word' handles the 'MOD=' assignment operator for 64-bit integer
++** variables
+ */
 -static void assieor_int64array(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
 -  int64 *p, *p2, n;
 -
--  DEBUGFUNCMSGIN;
++static void assimod_int64word(pointers address) {
+   DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                /* Undefined array */
@@ -1388,30 +1398,32 @@ index 4166b2c..317e900 100644
 -  DEBUGFUNCMSGOUT;
 -}
 -
- /*
- ** 'assimod_intword' handles the 'MOD=' assignment operator for 32-bit integer
- ** variables
- */
- static void assimod_intword(pointers address) {
-   DEBUGFUNCMSGIN;
+-/*
+-** 'assimod_intword' handles the 'MOD=' assignment operator for 32-bit integer
+-** variables
+-*/
+-static void assimod_intword(pointers address) {
+-  DEBUGFUNCMSGIN;
 -  *address.intaddr %= pop_anynum32();
-+  *address.intaddr %= pop_divisor32();
-   DEBUGFUNCMSGOUT;
- }
- 
-@@ -2101,7 +1004,7 @@ static void assimod_intword(pointers address) {
- */
- static void assimod_intbyte(pointers address) {
-   DEBUGFUNCMSGIN;
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'assimod_intbyte' handles the 'MOD=' assignment operator for unsigned
+-** 8-bit integer variables
+-*/
+-static void assimod_intbyte(pointers address) {
+-  DEBUGFUNCMSGIN;
 -  *address.uint8addr %= pop_anynum32();
-+  *address.uint8addr %= pop_divisor32();
-   DEBUGFUNCMSGOUT;
- }
- 
-@@ -2111,7 +1014,7 @@ static void assimod_intbyte(pointers address) {
- */
- static void assimod_int64word(pointers address) {
-   DEBUGFUNCMSGIN;
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'assimod_int64word' handles the 'MOD=' assignment operator for 64-bit integer
+-** variables
+-*/
+-static void assimod_int64word(pointers address) {
+-  DEBUGFUNCMSGIN;
 -  *address.int64addr %= pop_anynum64();
 +  *address.int64addr %= pop_divisor64();
    DEBUGFUNCMSGOUT;
@@ -1665,30 +1677,28 @@ index 4166b2c..317e900 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -2379,239 +1124,27 @@ static void assidiv_intwordptr(pointers address) {
+@@ -2379,7 +1124,7 @@ static void assidiv_intwordptr(pointers address) {
  */
  static void assidiv_int64ptr(pointers address) {
    DEBUGFUNCMSGIN;
 -  store_int64(address.offset, get_int64(address.offset) / pop_anynum64());
--  DEBUGFUNCMSGOUT;
--}
--
--/*
--** 'assidiv_float' handles the 'DIV=' assignment operator for floating point
--** variables
--*/
--static void assidiv_float(pointers address) {
--  DEBUGFUNCMSGIN;
++  store_int64(address.offset, get_int64(address.offset) / pop_divisor64());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2389,7 +1134,7 @@ static void assidiv_int64ptr(pointers address) {
+ */
+ static void assidiv_float(pointers address) {
+   DEBUGFUNCMSGIN;
 -  *address.floataddr=TOFLOAT(TOINT(*address.floataddr) / pop_anynum64());
--  DEBUGFUNCMSGOUT;
--}
--
--/*
--** 'assidiv_floatptr' handles the 'DIV=' assignment operator for indirect
--** floating point variables
--*/
--static void assidiv_floatptr(pointers address) {
--  DEBUGFUNCMSGIN;
++  *address.floataddr=TOFLOAT(TOINT64(*address.floataddr) / pop_divisor64());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -2399,219 +1144,7 @@ static void assidiv_float(pointers address) {
+ */
+ static void assidiv_floatptr(pointers address) {
+   DEBUGFUNCMSGIN;
 -  store_float(address.offset, TOFLOAT(TOINT(get_float(address.offset)) / pop_anynum64()));
 -  DEBUGFUNCMSGOUT;
 -}
@@ -1796,10 +1806,9 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
-+  store_int64(address.offset, get_int64(address.offset) / pop_divisor64());
-   DEBUGFUNCMSGOUT;
- }
- 
+-  DEBUGFUNCMSGOUT;
+-}
+-
 -/*
 -** 'assidiv_int64array' handles the 'DIV=' assignment operator for 64-bit integer
 -** arrays
@@ -1850,22 +1859,13 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
-+/*
-+** 'assidiv_float' handles the 'DIV=' assignment operator for floating point
-+** variables
-+*/
-+static void assidiv_float(pointers address) {
-+  DEBUGFUNCMSGIN;
-+  *address.floataddr=TOFLOAT(TOINT64(*address.floataddr) / pop_divisor64());
-   DEBUGFUNCMSGOUT;
- }
- 
- /*
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
 -** 'assidiv_floatarray' handles the 'DIV=' assignment operator for
 -** floating point arrays
-+** 'assidiv_floatptr' handles the 'DIV=' assignment operator for indirect
-+** floating point variables
- */
+-*/
 -static void assidiv_floatarray(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
@@ -1874,8 +1874,7 @@ index 4166b2c..317e900 100644
 -  uint8 *p8;
 -  int64 *p64;
 -
-+static void assidiv_floatptr(pointers address) {
-   DEBUGFUNCMSGIN;
+-  DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                /* Undefined array */
@@ -1941,10 +1940,44 @@ index 4166b2c..317e900 100644
    if ((result > MAXFLOATVAL) || (result < -MAXFLOATVAL)) error(ERR_RANGE);
    *address.floataddr=(float64)result;
    DEBUGFUNCMSGOUT;
-@@ -2713,224 +1249,11 @@ static void assipow_floatptr(pointers address) {
-   DEBUGFUNCMSGOUT;
- }
- 
+@@ -2679,258 +1215,45 @@ static void assipow_float(pointers address) {
+ */
+ static void assipow_intbyteptr(pointers address) {
+   DEBUGFUNCMSGIN;
+-  basicvars.memory[address.offset]= (int32)powl(basicvars.memory[address.offset],pop_anynumfp());
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'assipow_intwordptr' handles the '^=' assignment operator for word
+-** indirect integer variables
+-*/
+-static void assipow_intwordptr(pointers address) {
+-  DEBUGFUNCMSGIN;
+-  store_integer(address.offset, (int32)powl(get_integer(address.offset),pop_anynumfp()));
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'assipow_int64ptr' handles the '^=' assignment operator for word
+-** indirect integer variables
+-*/
+-static void assipow_int64ptr(pointers address) {
+-  DEBUGFUNCMSGIN;
+-  store_int64(address.offset, (int64)powl(get_int64(address.offset),pop_anynumfp()));
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'assipow_floatptr' handles the '^=' assignment operator for indirect
+-** floating point variables
+-*/
+-static void assipow_floatptr(pointers address) {
+-  DEBUGFUNCMSGIN;
+-  store_float(address.offset, powl(get_float(address.offset),pop_anynumfp()));
+-  DEBUGFUNCMSGOUT;
+-}
+-
 -/*
 -** 'assipow_intarray' handles the '^=' assignment operator for 32-bit integer
 -** arrays
@@ -2048,13 +2081,16 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
--/*
++  basicvars.memory[address.offset]= (int32)powl(basicvars.memory[address.offset],pop_anynumfp());
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
 -** 'assipow_int64array' handles the '^=' assignment operator for 64-bit integer
 -** arrays
--*/
++** 'assipow_intwordptr' handles the '^=' assignment operator for word
++** indirect integer variables
+ */
 -static void assipow_int64array(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
@@ -2063,7 +2099,8 @@ index 4166b2c..317e900 100644
 -  uint8 *p8;
 -  float64 *pf;
 -
--  DEBUGFUNCMSGIN;
++static void assipow_intwordptr(pointers address) {
+   DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                    /* Undefined array */
@@ -2101,13 +2138,16 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
--/*
++  store_integer(address.offset, (int32)powl(get_integer(address.offset),pop_anynumfp()));
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
 -** 'assipow_floatarray' handles the '^=' assignment operator for
 -** floating point arrays
--*/
++** 'assipow_int64ptr' handles the '^=' assignment operator for word
++** indirect integer variables
+ */
 -static void assipow_floatarray(pointers address) {
 -  stackitem exprtype;
 -  basicarray *ap, *ap2;
@@ -2116,7 +2156,8 @@ index 4166b2c..317e900 100644
 -  uint8 *p8;
 -  int64 *p64;
 -
--  DEBUGFUNCMSGIN;
++static void assipow_int64ptr(pointers address) {
+   DEBUGFUNCMSGIN;
 -  exprtype = GET_TOPITEM;
 -  ap = *address.arrayaddr;
 -  if (ap==NIL) {                                    /* Undefined array */
@@ -2154,10 +2195,20 @@ index 4166b2c..317e900 100644
 -    DEBUGFUNCMSGOUT;
 -    error(ERR_TYPENUM);
 -  }
--  DEBUGFUNCMSGOUT;
--}
--
--
++  store_int64(address.offset, (int64)powl(get_int64(address.offset),pop_anynumfp()));
+   DEBUGFUNCMSGOUT;
+ }
+ 
++/*
++** 'assipow_floatptr' handles the '^=' assignment operator for indirect
++** floating point variables
++*/
++static void assipow_floatptr(pointers address) {
++  DEBUGFUNCMSGIN;
++  store_float(address.offset, powl(get_float(address.offset),pop_anynumfp()));
++  DEBUGFUNCMSGOUT;
++}
+ 
  static void (*assign_table[])(pointers) = {
    assignment_invalid, assignment_invalid, assign_intword,    assign_float,
    assign_stringdol,   assignment_invalid, assign_int64,      assign_intbyte,
@@ -2329,7 +2380,7 @@ index 4166b2c..317e900 100644
    lvalue destination;
  
    DEBUGFUNCMSGIN;
-@@ -3031,93 +1416,24 @@ void exec_assignment(void) {
+@@ -3031,93 +1416,19 @@ void exec_assignment(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.functions) fprintf(stderr, "*** assign.c:exec_assignment: assignop=&%X, typeinfo=&%X\n", assignop, destination.typeinfo);
  #endif
@@ -2403,29 +2454,29 @@ index 4166b2c..317e900 100644
 -    expression();
 -    check_ateol();
 -    (*assimod_table[destination.typeinfo])(destination.address);
-+  while (op < sizeof(assignops) / sizeof(assignops[0]) && assignops[op].token != assignop) op++;
-+  if (op == sizeof(assignops) / sizeof(assignops[0])) {
-+    DEBUGFUNCMSGOUT;
-+    error(ERR_EQMISS);
-+    return;
-   }
+-  }
 -  else if (assignop==BASTOKEN_DIV) {
 -    basicvars.current++;
-+  basicvars.current++;
-+  if (assignops[op].equals) {
-     if (*basicvars.current != '=') {
-       DEBUGFUNCMSGOUT;
-       error(ERR_EQMISS);
-       return;
-     }
-     basicvars.current++;
+-    if (*basicvars.current != '=') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_EQMISS);
+-      return;
+-    }
+-    basicvars.current++;
 -    expression();
 -    check_ateol();
 -    (*assidiv_table[destination.typeinfo])(destination.address);
 -  }
 -  else {
--    DEBUGFUNCMSGOUT;
--    error(ERR_EQMISS);
++  while (op < sizeof(assignops) / sizeof(assignops[0]) && assignops[op].token != assignop) op++;
++  if (op == sizeof(assignops) / sizeof(assignops[0])) {
+     DEBUGFUNCMSGOUT;
+     error(ERR_EQMISS);
++    return;
++  }
++  basicvars.current++;
++  if (assignops[op].equals) {
++    need_token('=', ERR_EQMISS);
    }
 +  expression();
 +  if (op != 0) check_ateol();   /* The functions for '=' check this themselves, as there can be a list of values */
@@ -2433,7 +2484,7 @@ index 4166b2c..317e900 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.allstack) fprintf(stderr, "End assignment- Basic stack pointer = %p\n", basicvars.stacktop.bytesp);
  #endif
-@@ -3210,7 +1526,7 @@ static int32 decode_format(basicstring format) {
+@@ -3210,7 +1521,7 @@ static int32 decode_format(basicstring format) {
  ** 'assign_staticvar' handles simple assignments to the static integer
  ** variables
  */
@@ -2442,7 +2493,21 @@ index 4166b2c..317e900 100644
    byte assignop;
    int32 value;
    int64 value64;
-@@ -3261,13 +1577,12 @@ void assign_staticvar(void) {
+@@ -3234,12 +1545,7 @@ void assign_staticvar(void) {
+     return;
+   }
+   if (assignop==BASTOKEN_AND || assignop==BASTOKEN_OR || assignop==BASTOKEN_EOR || assignop==BASTOKEN_MOD || assignop==BASTOKEN_DIV) {
+-    if (*basicvars.current != '=') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_EQMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token('=', ERR_EQMISS);
+   }
+   expression();
+   check_ateol();
+@@ -3261,13 +1567,12 @@ void assign_staticvar(void) {
      }
    } else {      /* Other static variables */
      fvalue = pop_anynumfp();
@@ -2458,7 +2523,7 @@ index 4166b2c..317e900 100644
      if (assignop=='=') {
        basicvars.staticvars[varindex].varentry.varinteger = value;
      } else if (assignop==BASTOKEN_PLUSAB) {
-@@ -3288,9 +1603,9 @@ void assign_staticvar(void) {
+@@ -3288,9 +1593,9 @@ void assign_staticvar(void) {
      } else if (assignop==BASTOKEN_EOR) {
        basicvars.staticvars[varindex].varentry.varinteger ^= value;
      } else if (assignop==BASTOKEN_MOD) {
@@ -2470,7 +2535,7 @@ index 4166b2c..317e900 100644
      } else {
        error(ERR_BROKEN, __LINE__, "assign");
      }
-@@ -3301,6 +1616,48 @@ void assign_staticvar(void) {
+@@ -3301,6 +1606,48 @@ void assign_staticvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2519,7 +2584,7 @@ index 4166b2c..317e900 100644
  /*
  ** 'assign_intvar' handles assignments to integer variables.
  ** There is no need for this function to check the assignment operator
-@@ -3308,7 +1665,7 @@ void assign_staticvar(void) {
+@@ -3308,7 +1655,7 @@ void assign_staticvar(void) {
  ** was seen (when it was dealt with by 'exec_assignment'). The same
  ** goes for the end of statement check.
  */
@@ -2528,7 +2593,7 @@ index 4166b2c..317e900 100644
    byte assignop;
    int32 value = 0;
    int64 value64 = 0;
-@@ -3346,9 +1703,9 @@ void assign_intvar(void) {
+@@ -3346,9 +1693,9 @@ void assign_intvar(void) {
    } else if (assignop==BASTOKEN_EOR) {
      *ip ^= value;
    } else if (assignop==BASTOKEN_MOD) {
@@ -2540,7 +2605,7 @@ index 4166b2c..317e900 100644
    } else {
      error(ERR_BROKEN, __LINE__, "assign");
    }
-@@ -3358,6 +1715,22 @@ void assign_intvar(void) {
+@@ -3358,6 +1705,22 @@ void assign_intvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2563,7 +2628,7 @@ index 4166b2c..317e900 100644
  void assign_uint8var(void) {
    byte assignop;
    int32 value = 0;
-@@ -3396,9 +1769,9 @@ void assign_uint8var(void) {
+@@ -3396,9 +1759,9 @@ void assign_uint8var(void) {
    } else if (assignop==BASTOKEN_EOR) {
      *ip ^= value;
    } else if (assignop==BASTOKEN_MOD) {
@@ -2575,7 +2640,7 @@ index 4166b2c..317e900 100644
    } else {
      error(ERR_BROKEN, __LINE__, "assign");
    }
-@@ -3439,9 +1812,9 @@ void assign_int64var(void) {
+@@ -3439,9 +1802,9 @@ void assign_int64var(void) {
    } else if (assignop==BASTOKEN_EOR) {
      *ip ^= value;
    } else if (assignop==BASTOKEN_MOD) {
@@ -2587,7 +2652,7 @@ index 4166b2c..317e900 100644
    } else {
      error(ERR_BROKEN, __LINE__, "assign");
    }
-@@ -3455,7 +1828,7 @@ void assign_int64var(void) {
+@@ -3455,7 +1818,7 @@ void assign_int64var(void) {
  ** 'assign_floatvar' handles assignments to floating point variables
  ** See 'assign_intval' for general comments
  */
@@ -2596,7 +2661,7 @@ index 4166b2c..317e900 100644
    byte assignop;
    static float64 value;
    float64 *fp;
-@@ -3487,6 +1860,25 @@ void assign_floatvar(void) {
+@@ -3487,6 +1850,25 @@ void assign_floatvar(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -2622,7 +2687,235 @@ index 4166b2c..317e900 100644
  /*
  ** 'assign_stringvar' handles assignments to string variables
  ** See 'assign_intval' for general comments
-@@ -4047,7 +2439,7 @@ void exec_let(void) {
+@@ -3535,17 +1917,12 @@ static void assign_himem(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip HIMEM */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   newhimem = (byte *)(size_t)ALIGN(eval_int64());
+   check_ateol();
+   if (basicvars.himem == newhimem) return; /* Always OK to set HIMEM to its existing value */
+   if (newhimem<(basicvars.vartop+1024) || newhimem>basicvars.end) {
+-    error(WARN_BADHIMEM);       /* Flag error (execution continues after this one) */
++    warning(WARN_BADHIMEM);       /* Flag error (execution continues after this one) */
+   } else if (!IS_SAFESTACK) {
+     DEBUGFUNCMSGOUT;
+     error(ERR_HIMEMFIXED);      /* Cannot alter HIMEM here */
+@@ -3572,19 +1949,9 @@ static void assign_ext(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+-  if (*basicvars.current!='#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Skip '#' token */
++  need_token('#', ERR_HASHMISS);          /* Skip '#' token */
+   handle = eval_intfactor();
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   newsize = eval_int64();
+   check_ateol();
+   fileio_setext(handle, newsize);
+@@ -3601,12 +1968,7 @@ static void assign_filepath(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   expression();
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -3664,18 +2026,8 @@ static void assign_left(void) {
+   else {
+     count = MAXSTRING;
+   }
+-  if (*basicvars.current!=')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Skip ')' */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);          /* Skip ')' */
++  need_token('=', ERR_EQMISS);
+   expression(); /* Evaluate the RH side of the assignment */
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -3711,16 +2063,11 @@ static void assign_lomem(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip LOMEM token */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   address = (byte *)(size_t)ALIGN(eval_int64());
+   check_ateol();
+   if (address<basicvars.top || address>=basicvars.himem)
+-    error(WARN_BADLOMEM);       /* Flag error (execution continues after this one) */
++    warning(WARN_BADLOMEM);       /* Flag error (execution continues after this one) */
+   else if (basicvars.procstack!=NIL) {  /* Cannot alter LOMEM in a procedure */
+     DEBUGFUNCMSGOUT;
+     error(ERR_LOMEMFIXED);
+@@ -3753,12 +2100,7 @@ static void assign_mid(void) {
+     error(ERR_TYPESTR);
+     return;
+   }
+-  if (*basicvars.current!=',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   start = eval_integer();
+   if (start<1) start = 1;
+   if (*basicvars.current==',') {        /* Number of characters to be replaced is given */
+@@ -3773,18 +2115,8 @@ static void assign_mid(void) {
+   else {
+     count = MAXSTRING;
+   }
+-  if (*basicvars.current!=')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Skip ')' */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);          /* Skip ')' */
++  need_token('=', ERR_EQMISS);
+   expression(); /* Evaluate the RH side of the assignment */
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -3823,17 +2155,12 @@ static void assign_page(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip PAGE token */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   newpage = (byte *)(size_t)ALIGN(eval_int64());
+   check_ateol();
+   if (newpage<basicvars.workspace || newpage>=(basicvars.workspace+basicvars.worksize)) {
+     DEBUGFUNCMSGOUT;
+-    error(WARN_BADPAGE);        /* Flag error (execution continues after this one) */
++    warning(WARN_BADPAGE);        /* Flag error (execution continues after this one) */
+     return;
+   }
+   basicvars.page = (byte *)newpage;
+@@ -3854,12 +2181,7 @@ static void assign_ptr(void) {
+ 
+     basicvars.current++;
+     handle = eval_intfactor();
+-    if (*basicvars.current!='=') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_EQMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token('=', ERR_EQMISS);
+     newplace = eval_int64();
+     check_ateol();
+     fileio_setptr(handle, newplace);
+@@ -3876,12 +2198,7 @@ static void assign_ptr(void) {
+         descriptor=pop_array();
+         vp=descriptor->parent;
+         basicvars.current++;
+-        if (*basicvars.current!='=') {
+-          DEBUGFUNCMSGOUT;
+-          error(ERR_EQMISS);
+-          return;
+-        }
+-        basicvars.current++;
++        need_token('=', ERR_EQMISS);
+         newptr=eval_int64();
+         vp->varentry.vararray = (basicarray *)newptr;
+         break;
+@@ -3922,18 +2239,8 @@ static void assign_right(void) {
+   else {
+     count = MAXSTRING;
+   }
+-  if (*basicvars.current!=')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Skip ')' token */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);          /* Skip ')' token */
++  need_token('=', ERR_EQMISS);
+   expression(); /* Evaluate the RH side of the assignment */
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -3965,12 +2272,7 @@ static void assign_time(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;                /* Skip TIME token */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   time = eval_integer();
+   check_ateol();
+   mos_wrtime(time);
+@@ -3986,12 +2288,7 @@ static void assign_timedol(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;                /* Skip TIME$ token */
+-  if (*basicvars.current!='=') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   expression();
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -4047,7 +2344,7 @@ void exec_let(void) {
    if (*basicvars.current=='=') {
      basicvars.current++;
      expression();
@@ -2852,9 +3145,18 @@ index 9d46762..12503fd 100644
      exponent = 0;
      cp++;
 diff --git a/src/editor.c b/src/editor.c
-index ef5c68c..8161cc3 100644
+index ef5c68c..bd3337f 100644
 --- a/src/editor.c
 +++ b/src/editor.c
+@@ -959,7 +959,7 @@ void read_library(char *name, boolean onheap) {
+   }
+   while (lp != NIL && strncmp(lp->libname, name, strlen(name)+1) != 0) lp = lp->libflink;
+   if (lp != NIL) {      /* Library has already been loaded */
+-    error(WARN_LIBLOADED, name);
++    warning(WARN_LIBLOADED, name);
+     return;
+   }
+   libfile = open_file(name);
 @@ -978,7 +978,7 @@ void read_library(char *name, boolean onheap) {
  ** 'write_text' is called to save a program in text form
  */
@@ -2874,7 +3176,7 @@ index ef5c68c..8161cc3 100644
    regs.r[1] = (size_t)name;
    regs.r[2] = 0xFD1; /* File type of BASIC stored as text */
 diff --git a/src/errors.c b/src/errors.c
-index 2067588..47e436b 100644
+index 2067588..4ad0cf0 100644
 --- a/src/errors.c
 +++ b/src/errors.c
 @@ -26,7 +26,11 @@
@@ -2939,9 +3241,33 @@ index 2067588..47e436b 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -874,6 +886,10 @@ void error(int32 errnumber, ...) {
+@@ -771,6 +783,9 @@ static void print_details(boolean iserror) {
+ ** Acorn interpreter works in that it will always branch to the
+ ** error handler.
+ */
++#ifdef __GNUC__
++static void handle_error(errortype severity) __attribute__((noreturn));
++#endif
+ static void handle_error(errortype severity) {
+   DEBUGFUNCMSGIN;
+ #ifdef DEBUG
+@@ -842,8 +857,7 @@ static void handle_error(errortype severity) {
+ ** of entries in savedcur[]. If it is greater than zero than something
+ ** is held in it.
+ */
+-void error(int32 errnumber, ...) {
+-  va_list parms;
++static errortype note_error(int32 errnumber, va_list parms) {
+   byte *badline;
+ 
+ /* This causes a segfault on an error, to stop gdb in its tracks.
+@@ -870,10 +884,12 @@ void error(int32 errnumber, ...) {
+ #ifdef USE_SDL
+   if (2 == get_refreshmode()) star_refresh(1);  /* Re-enable Refresh if stopped using *Refresh OnError */
+ #endif
+-  va_start(parms, errnumber);
    vsnprintf(errortext, errortext_size, errortable[errnumber].msgtext, parms);
-   va_end(parms);
+-  va_end(parms);
    if (errortable[errnumber].equiverror != -1) basicvars.error_number = errortable[errnumber].equiverror;
 +#ifdef TARGET_TUBE
 +  /* Give 'ERR' the host's own number, as programs written for it expect */
@@ -2950,8 +3276,63 @@ index 2067588..47e436b 100644
    if (basicvars.current==NIL)           /* Not running a program */
      basicvars.error_line = 0;
    else {
+@@ -886,14 +902,32 @@ void error(int32 errnumber, ...) {
+       basicvars.error_line = GET_LINENO(badline);
+     }
+   }
+-  if (errortable[errnumber].severity<=WARNING &&   /* Error message is just a warning */
++  DEBUGFUNCMSGOUT;
++  return errortable[errnumber].severity;
++}
++
++void error(int32 errnumber, ...) {
++  va_list parms;
++  errortype severity;
++  va_start(parms, errnumber);
++  severity = note_error(errnumber, parms);
++  va_end(parms);
++  handle_error(severity);
++}
++
++void warning(int32 errnumber, ...) {
++  va_list parms;
++  errortype severity;
++  va_start(parms, errnumber);
++  severity = note_error(errnumber, parms);
++  va_end(parms);
++  if (severity<=WARNING &&   /* Error message is just a warning */
+     /* But handle as an error if running in Strict mode and program running */
+     (!basicvars.runflags.flag_cosmetic || !basicvars.runflags.running))
+     print_details(FALSE);       /* Print message with no backtrace */
+   else {
+-    handle_error(errortable[errnumber].severity);
++    handle_error(severity);
+   }
+-  DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
+diff --git a/src/errors.h b/src/errors.h
+index 571a0ce..ba21cc3 100644
+--- a/src/errors.h
++++ b/src/errors.h
+@@ -220,7 +220,14 @@ extern void init_errors(void);
+ extern void watch_signals(void);
+ extern void restore_handlers(void);
+ extern void cmderror(int32, ...);
++/* 'error' never returns, and compilers make smaller code if told so. 'warning'
++** is for those that can: it returns if the error is only a warning */
++#ifdef __GNUC__
++extern void error(int32, ...) __attribute__((noreturn));
++#else
+ extern void error(int32, ...);
++#endif
++extern void warning(int32, ...);
+ extern char *get_lasterror(void);
+ extern void show_error(int32, char *);
+ extern void set_error(void);
 diff --git a/src/evaluate.c b/src/evaluate.c
-index ace36f5..5e81220 100644
+index ace36f5..640ae9d 100644
 --- a/src/evaluate.c
 +++ b/src/evaluate.c
 @@ -37,6 +37,11 @@
@@ -3107,7 +3488,35 @@ index ace36f5..5e81220 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -1384,7 +1333,11 @@ static void do_function(void) {
+@@ -1008,12 +957,7 @@ static void do_arrayref(void) {
+       return;
+     }
+   }
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Point at character after the ')' */
++  need_token(')', ERR_RPMISS);          /* Point at character after the ')' */
+   if (*basicvars.current != '?' && *basicvars.current != '!') { /* Ordinary array reference */
+     if (vartype == VAR_INTARRAY) {      /* Can push the array element on to the stack then go home */
+       push_int(vp->varentry.vararray->arraystart.intbase[element]);
+@@ -1253,12 +1197,7 @@ static void do_brackets(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;  /* Skip the '(' */
+   expression();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -1384,7 +1323,11 @@ static void do_function(void) {
    }
  #endif
    basicvars.recdepth++;
@@ -3119,7 +3528,7 @@ index ace36f5..5e81220 100644
      DEBUGFUNCMSGOUT;
      error(ERR_STACKFULL);
      return;
-@@ -1590,16 +1543,427 @@ static void *make_array(int32 arraytype, basicarray* original) {
+@@ -1590,16 +1533,427 @@ static void *make_array(int32 arraytype, basicarray* original) {
    return base;
  }
  
@@ -3548,7 +3957,7 @@ index ace36f5..5e81220 100644
    lhitem = GET_TOPITEM;
    if (TOPITEMISINT) {
      switch (oper) {
-@@ -1627,7 +1991,7 @@ static void core_eval_iv_op(int oper) {
+@@ -1627,7 +1981,7 @@ static void core_eval_iv_op(int oper) {
          if (lhitem == STACK_INT)
            INTMOD_INT(rhint);
          else if (lhitem == STACK_UINT8)
@@ -3557,7 +3966,7 @@ index ace36f5..5e81220 100644
          else if (lhitem == STACK_INT64)
            INTMOD_INT64(rhint);
          else {
-@@ -1638,7 +2002,7 @@ static void core_eval_iv_op(int oper) {
+@@ -1638,7 +1992,7 @@ static void core_eval_iv_op(int oper) {
          if (lhitem == STACK_INT)              /* Branch according to type of left-hand operand */
            INTDIV_INT(rhint);
          else if (lhitem == STACK_UINT8)       /* Branch according to type of left-hand operand */
@@ -3566,7 +3975,7 @@ index ace36f5..5e81220 100644
          else if (lhitem == STACK_INT64)       /* Branch according to type of left-hand operand */
            INTDIV_INT64(rhint);
          else {
-@@ -1664,215 +2028,27 @@ static void core_eval_iv_op(int oper) {
+@@ -1664,215 +2018,27 @@ static void core_eval_iv_op(int oper) {
        case OP_MOD: push_int64(TOINT64(pop_float()) % rhint); break;
        case OP_INTDIV: push_int64(TOINT64(pop_float()) / rhint); break;
      }
@@ -3793,7 +4202,7 @@ index ace36f5..5e81220 100644
    lhitem = GET_TOPITEM;
    if (TOPITEMISINT) {
      switch(oper) {
-@@ -1880,8 +2056,8 @@ static void core_eval_fv_op(int oper) {
+@@ -1880,8 +2046,8 @@ static void core_eval_fv_op(int oper) {
        case OP_SUB: push_float(pop_anynumfp() - floatvalue); break;
        case OP_MUL: push_float(fmulwithtest(pop_anynumfp(), floatvalue)); break;
        case OP_DIV: push_float(fdivwithtest(pop_anynumfp(), floatvalue)); break;
@@ -3804,7 +4213,7 @@ index ace36f5..5e81220 100644
      }
    } else if (lhitem == STACK_FLOAT) {
      switch(oper) {
-@@ -1898,138 +2074,13 @@ static void core_eval_fv_op(int oper) {
+@@ -1898,138 +2064,13 @@ static void core_eval_fv_op(int oper) {
          break;
        case OP_MUL: push_float(fmulwithtest(pop_float(), floatvalue)); break;
        case OP_DIV: push_float(fdivwithtest(pop_float(), floatvalue)); break;
@@ -3919,7 +4328,9 @@ index ace36f5..5e81220 100644
 -          }
 -        }
 -        break;
--    }
++      case OP_MOD: push_varyint(pop_anynum64() % TOINT64(floatvalue)); break;
++      case OP_INTDIV: push_varyint(pop_anynum64() / TOINT64(floatvalue)); break;
+     }
 -  } else if ((lhitem == STACK_FATEMP && isBasicArith(oper))) {
 -    basicarray lharray = pop_arraytemp();
 -    float64 *base = lharray.arraystart.floatbase;
@@ -3937,9 +4348,7 @@ index ace36f5..5e81220 100644
 -      case OP_DIV:    /* <float array>/<float value> */
 -        for (n = 0; n < lharray.arrsize; n++) base[n] = fdivwithtest(base[n], floatvalue);
 -        break;
-+      case OP_MOD: push_varyint(pop_anynum64() % TOINT64(floatvalue)); break;
-+      case OP_INTDIV: push_varyint(pop_anynum64() / TOINT64(floatvalue)); break;
-     }
+-    }
 -    push_arraytemp(&lharray, VAR_FLOAT);
 -  } else want_number();
 +  } else {
@@ -3949,7 +4358,7 @@ index ace36f5..5e81220 100644
  }
  
  /*
-@@ -2066,28 +2117,10 @@ static void eval_svplus(void) {
+@@ -2066,28 +2107,10 @@ static void eval_svplus(void) {
      }
      if (rhitem == STACK_STRTEMP) free_string(rhstring);
      push_strtemp(newlen, cp);
@@ -3982,7 +4391,7 @@ index ace36f5..5e81220 100644
    } else want_string();
    DEBUGFUNCMSGOUT;
  }
-@@ -2097,719 +2130,80 @@ static void eval_svplus(void) {
+@@ -2097,719 +2120,80 @@ static void eval_svplus(void) {
  ** a 32-bit integer array. All versions of the operator are dealt with
  ** by this function
  */
@@ -4714,7 +5123,7 @@ index ace36f5..5e81220 100644
  
  #define ROW 0
  #define COLUMN 1
-@@ -3010,574 +2404,74 @@ static void eval_fmmul(void) {
+@@ -3010,574 +2394,74 @@ static void eval_fmmul(void) {
  ** 'eval_iadiv' handles floating point division where the right-hand operand
  ** is a 32-bit integer array
  */
@@ -5301,181 +5710,662 @@ index ace36f5..5e81220 100644
  
  /* Replicate the error conditions found in RISC OS BASIC VI
   * (FPA build on RISC OS 3.71).
-@@ -3751,9 +2645,13 @@ static void eval_vasr(void) {
- ** stack depending on whether the two operands are equal or not.
- */
- static void eval_iveq(void) {
+@@ -3621,469 +2505,172 @@ static void eval_vpow(void) {
+   int lhint, rhint;
+   int64 resint;
+   float80 lh, rh, result;
+-  float64 res64;
+-
+-  DEBUGFUNCMSGIN;
+-  rhint = TOPITEMISINT;
+-  rh = pop_anynumfp();
+-  if (rh<0) rhint=FALSE; /* Don't use integer routine if exponent is negative */
+-  lhint = TOPITEMISINT;
+-  lh = pop_anynumfp();
+-  result = mpow(lh, rh);
+-  resint = ipow((int64)lh, (int64)rh);
+-  if ((result <= MAXINT64FLT) && (result >= MININT64FLT) && lhint && rhint && (sgni(resint) == sgnf(result))) {
+-    push_int64(resint);
+-  } else {
+-    if (result == (int64)result) {
+-      /* Integer result by happenstance, return as a 64-bit int so as not to lose precision */
+-      push_int64((int64)result);
+-    } else {
+-      res64=result;
+-      if (isnan(res64) || isinf(res64)) {
+-        DEBUGFUNCMSGOUT;
+-        error(ERR_ARITHMETIC);
+-        return;
+-      }
+-      push_float(res64);
+-    }
+-  }
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_vlsl' deals with the logical left shift operator when the right-hand
+-** operand is a numeric value.
+-*/
+-static void eval_vlsl(void) {
+-  int32 rhint = (pop_anynum32() % 256);
+-
+-  DEBUGFUNCMSGIN;
+-  while (rhint < 0) rhint += 256;
+-
+-  if (TOPITEMISNUM) {
+-    int64 lhint64 = pop_anynum64();
+-    if (matrixflags.bitshift64) {
+-      if (rhint < 64) {
+-        push_int64(lhint64 << rhint);
+-      } else push_int(0);
+-    } else {
+-      if (rhint < 32) {
+-        push_int(((int32)lhint64) << rhint);
+-      } else push_int(0);
+-    }
+-  } else want_number();
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/* The code in the next two functions assumes GCC behaviour, that it performs
+- * logical shifts to the right on unsigned values, and arithmetic shifts
+- * on signed values.
+- */
+-
+-/*
+-** 'eval_vlsr' handles the logical right shift operator (>>>) when the right-hand
+-** operand is a 32-bit or 64-bit integer value, or a floating point value.
+-** It should be noted that this code assumes that using unsigned operands
+-** will result in the C compiler generating a logical shift. This is not
+-** guaranteed: any C compiler is free to generate an arithmetic shift if
+-** it so desires.
+-*/
+-static void eval_vlsr(void) {
+-  uint32 rhuint=0;
+-
+-  DEBUGFUNCMSGIN;
+-  rhuint = pop_anynum32() % 256;
+-
+-  if (TOPITEMISNUM) {
+-    if (!matrixflags.bitshift64) {
+-      uint32 lhuint=pop_anynum32();
+-      if (rhuint < 32) {
+-        push_int(lhuint >> rhuint);
+-      } else push_int(0);
+-      DEBUGFUNCMSGOUT;
+-      return; /* end of !bitshift64 */
+-    } else {
+-      uint64 lhuint64 = pop_anynum64();
+-      if ((rhuint >= 64) || ((!matrixflags.bitshift64) && (rhuint >= 32))) {
+-        push_int(0);
+-      } else {
+-        uint64 res64 = (lhuint64 >> rhuint);
+-        if (matrixflags.bitshift64) {
+-          push_int64(res64);
+-        } else {
+-          push_int(TOINT(res64));
+-        }
+-      }
+-    }
+-  } else want_number();
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_vasr' deals with arithmetic right shifts (>>)  when the right-hand
+-** operand is a 32-bit or 64-bit integer value, or a floating point value.
+-*/
+-static void eval_vasr(void) {
+-  int32 rhint = (pop_anynum32() % 256);
+-
+-  DEBUGFUNCMSGIN;
+-  while (rhint < 0) rhint += 256;
+-
+-  if (TOPITEMISNUM) {
+-    int64 lhint64 = pop_anynum64();
+-    if ((rhint >= 64) || ((!matrixflags.bitshift64) && (rhint >= 32))) {
+-      push_int(0);
+-    } else {
+-      int64 res64 = (lhint64 >> rhint);
+-      if (matrixflags.bitshift64) {
+-        push_int64(res64);
+-      } else {
+-        push_int(TOINT(res64));
+-      }
+-    }
+-  } else want_number();
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_iveq' deals with the 'equals' operator when the right-hand operand
+-** is any integer value. It pushes either 'TRUE' or 'FALSE' on to the Basic
+-** stack depending on whether the two operands are equal or not.
+-*/
+-static void eval_iveq(void) {
 -  int64 rhint = pop_anyint();
-+  int64 rhint;
- 
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(==);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() == rhint ? BASTRUE : BASFALSE);
-   else
-@@ -3767,9 +2665,11 @@ static void eval_iveq(void) {
- ** Basic stack depending on whether the two operands are equal or not.
- */
- static void eval_fveq(void) {
+-
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() == rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() == rhint ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_fveq' deals with the 'equals' operator when the right-hand operand
+-** is a floating point value. It pushes either 'TRUE' or 'FALSE' on to the
+-** Basic stack depending on whether the two operands are equal or not.
+-*/
+-static void eval_fveq(void) {
 -  floatvalue = pop_float();
 -
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(==);
-+#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() == floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -3809,9 +2709,13 @@ static void eval_sveq(void) {
- ** operand is any integer value
- */
- static void eval_ivne(void) {
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() == floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() == floatvalue ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_sveq' deals with the 'equals' operator when the right-hand operand
+-** is a string. It pushes either 'TRUE' or 'FALSE' on to the Basic stack
+-** depending on whether the two operands are equal or not.
+-*/
+-static void eval_sveq(void) {
+-  stackitem lhitem, rhitem;
+-  int32 result;
+-  basicstring lhstring, rhstring;
+-
+-  DEBUGFUNCMSGIN;
+-  rhitem = GET_TOPITEM;
+-  rhstring = pop_string();
+-  lhitem = GET_TOPITEM;
+-  if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+-  lhstring = pop_string();
+-  if (lhstring.stringlen != rhstring.stringlen)
+-    result = BASFALSE;
+-  else {
+-    result = memcmp(lhstring.stringaddr, rhstring.stringaddr, lhstring.stringlen) == 0 ? BASTRUE : BASFALSE;
+-  }
+-  push_int(result);
+-  if (lhitem == STACK_STRTEMP) free_string(lhstring);
+-  if (rhitem == STACK_STRTEMP) free_string(rhstring);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_ivne' deals with the 'not equals' operator when the right-hand
+-** operand is any integer value
+-*/
+-static void eval_ivne(void) {
 -  int64 rhint = pop_anyint();
-+  int64 rhint;
- 
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(!=);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() != rhint ? BASTRUE : BASFALSE);
-   else
-@@ -3824,9 +2728,11 @@ static void eval_ivne(void) {
- ** operand is a floating point value
- */
- static void eval_fvne(void) {
+-
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() != rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() != rhint ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_fvne' deals with the 'not equals' operator when the right-hand
+-** operand is a floating point value
+-*/
+-static void eval_fvne(void) {
 -  floatvalue = pop_float();
 -
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(!=);
-+#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() != floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -3865,9 +2771,13 @@ static void eval_svne(void) {
- ** operand is any integer value
- */
- static void eval_ivgt(void) {
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() != floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() != floatvalue ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_svne' deals with the 'not equals' operator when the right-hand
+-** operand is a string
+-*/
+-static void eval_svne(void) {
+-  stackitem lhitem, rhitem;
+-  basicstring lhstring, rhstring;
+-  int32 result;
+-
+-  DEBUGFUNCMSGIN;
+-  rhitem = GET_TOPITEM;
+-  rhstring = pop_string();
+-  lhitem = GET_TOPITEM;
+-  if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+-  lhstring = pop_string();
+-  if (lhstring.stringlen != rhstring.stringlen)
+-    result = BASTRUE;
+-  else {
+-    result = memcmp(lhstring.stringaddr, rhstring.stringaddr, lhstring.stringlen) != 0 ? BASTRUE : BASFALSE;
+-  }
+-  push_int(result);
+-  if (lhitem == STACK_STRTEMP) free_string(lhstring);
+-  if (rhitem == STACK_STRTEMP) free_string(rhstring);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_ivgt' deals with the 'greater than' operator when the right-hand
+-** operand is any integer value
+-*/
+-static void eval_ivgt(void) {
 -  int64 rhint = pop_anyint();
-+  int64 rhint;
- 
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(>);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() > rhint ? BASTRUE : BASFALSE);
-   else
-@@ -3880,9 +2790,11 @@ static void eval_ivgt(void) {
- ** operand is a floating point value
- */
- static void eval_fvgt(void) {
+-
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() > rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() > rhint ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_fvgt' deals with the 'greater than' operator when the right-hand
+-** operand is a floating point value
+-*/
+-static void eval_fvgt(void) {
 -  floatvalue = pop_float();
 -
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(>);
-+#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() > floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -3927,9 +2839,13 @@ static void eval_svgt(void) {
- ** operand is any integer
- */
- static void eval_ivlt(void) {
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() > floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() > floatvalue ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_svgt' deals with the 'greater than' operator when the right-hand
+-** operand is a string
+-*/
+-static void eval_svgt(void) {
+-  stackitem lhitem, rhitem;
+-  basicstring lhstring, rhstring;
+-  int32 result, complen;
+-
+-  DEBUGFUNCMSGIN;
+-  rhitem = GET_TOPITEM;
+-  rhstring = pop_string();
+-  lhitem = GET_TOPITEM;
+-  if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+-  lhstring = pop_string();
+-  if (lhstring.stringlen < rhstring.stringlen)  /* Compare shorter of two strings */
+-    complen = lhstring.stringlen;
+-  else {
+-    complen = rhstring.stringlen;
+-  }
+-  result = memcmp(lhstring.stringaddr, rhstring.stringaddr, complen);
+-  if (result > 0 || (result == 0 && lhstring.stringlen > rhstring.stringlen))
+-    result = BASTRUE;
+-  else {
+-    result = BASFALSE;
+-  }
+-  push_int(result);
+-  if (lhitem == STACK_STRTEMP) free_string(lhstring);
+-  if (rhitem == STACK_STRTEMP) free_string(rhstring);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_ivlt' handles the 'less than' operator when the right-hand
+-** operand is any integer
+-*/
+-static void eval_ivlt(void) {
 -  int64 rhint = pop_anyint();
-+  int64 rhint;
- 
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(<);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() < rhint ? BASTRUE : BASFALSE);
-   else
-@@ -3942,9 +2858,11 @@ static void eval_ivlt(void) {
- ** operand is a floating point value
- */
- static void eval_fvlt(void) {
+-
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() < rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() < rhint ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_fvlt' handles the 'less than' operator when the right-hand
+-** operand is a floating point value
+-*/
+-static void eval_fvlt(void) {
 -  floatvalue = pop_float();
 -
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(<);
-+#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() < floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -3989,9 +2907,13 @@ static void eval_svlt(void) {
- ** right-hand operand is any integer value
- */
- static void eval_ivge(void) {
+-  DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() < floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() < floatvalue ? BASTRUE : BASFALSE);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_ivlt' handles the 'less than' operator when the right-hand
+-** operand is a string
+-*/
+-static void eval_svlt(void) {
+-  stackitem lhitem, rhitem;
+-  basicstring lhstring, rhstring;
+-  int32 result, complen;
+-
+-  DEBUGFUNCMSGIN;
+-  rhitem = GET_TOPITEM;
+-  rhstring = pop_string();
+-  lhitem = GET_TOPITEM;
+-  if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+-  lhstring = pop_string();
+-  if (lhstring.stringlen < rhstring.stringlen)  /* Compare shorter of two strings */
+-    complen = lhstring.stringlen;
+-  else {
+-    complen = rhstring.stringlen;
+-  }
+-  result = memcmp(lhstring.stringaddr, rhstring.stringaddr, complen);
+-  if (result < 0 || (result == 0 && lhstring.stringlen < rhstring.stringlen))
+-    result = BASTRUE;
+-  else {
+-    result = BASFALSE;
+-  }
+-  push_int(result);
+-  if (lhitem == STACK_STRTEMP) free_string(lhstring);
+-  if (rhitem == STACK_STRTEMP) free_string(rhstring);
+-  DEBUGFUNCMSGOUT;
+-}
+-
+-/*
+-** 'eval_ivge' handles the 'greater than or equal to' operator when the
+-** right-hand operand is any integer value
+-*/
+-static void eval_ivge(void) {
 -  int64 rhint = pop_anyint();
-+  int64 rhint;
++  float64 res64;
  
    DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(>=);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() >= rhint ? BASTRUE : BASFALSE);
-   else
-@@ -4004,9 +2926,11 @@ static void eval_ivge(void) {
- ** right-hand operand is a floating point value
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() >= rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() >= rhint ? BASTRUE : BASFALSE);
++  rhint = TOPITEMISINT;
++  rh = pop_anynumfp();
++  if (rh<0) rhint=FALSE; /* Don't use integer routine if exponent is negative */
++  lhint = TOPITEMISINT;
++  lh = pop_anynumfp();
++  result = mpow(lh, rh);
++  resint = ipow((int64)lh, (int64)rh);
++  if ((result <= MAXINT64FLT) && (result >= MININT64FLT) && lhint && rhint && (sgni(resint) == sgnf(result))) {
++    push_int64(resint);
++  } else {
++    if (result == (int64)result) {
++      /* Integer result by happenstance, return as a 64-bit int so as not to lose precision */
++      push_int64((int64)result);
++    } else {
++      res64=result;
++      if (isnan(res64) || isinf(res64)) {
++        DEBUGFUNCMSGOUT;
++        error(ERR_ARITHMETIC);
++        return;
++      }
++      push_float(res64);
++    }
++  }
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
+-** 'eval_fvge' handles the 'greater than or equal to' operator when the
+-** right-hand operand is a floating point value
++** 'eval_vlsl' deals with the logical left shift operator when the right-hand
++** operand is a numeric value.
  */
- static void eval_fvge(void) {
+-static void eval_fvge(void) {
 -  floatvalue = pop_float();
--
-   DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(>=);
-+#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() >= floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -4051,9 +2975,13 @@ static void eval_svge(void) {
- ** right-hand operand is a 32-bit integer value
- */
- static void eval_ivle(void) {
--  int64 rhint = pop_anyint();
-+  int64 rhint;
++static void eval_vlsl(void) {
++  int32 rhint = (pop_anynum32() % 256);
  
    DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_INTS(<=);
-+#endif
-+  rhint = pop_anyint();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() <= rhint ? BASTRUE : BASFALSE);
-   else
-@@ -4066,9 +2994,11 @@ static void eval_ivle(void) {
- ** right-hand operand is a floating point value
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() >= floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() >= floatvalue ? BASTRUE : BASFALSE);
++  while (rhint < 0) rhint += 256;
++
++  if (TOPITEMISNUM) {
++    int64 lhint64 = pop_anynum64();
++    if (matrixflags.bitshift64) {
++      if (rhint < 64) {
++        push_int64(lhint64 << rhint);
++      } else push_int(0);
++    } else {
++      if (rhint < 32) {
++        push_int(((int32)lhint64) << rhint);
++      } else push_int(0);
++    }
++  } else want_number();
+   DEBUGFUNCMSGOUT;
+ }
+ 
++/* The code in the next two functions assumes GCC behaviour, that it performs
++ * logical shifts to the right on unsigned values, and arithmetic shifts
++ * on signed values.
++ */
++
+ /*
+-** 'eval_svge' handles the 'greater than or equal to' operator when the
+-** right-hand operand is a string
++** 'eval_vlsr' handles the logical right shift operator (>>>) when the right-hand
++** operand is a 32-bit or 64-bit integer value, or a floating point value.
++** It should be noted that this code assumes that using unsigned operands
++** will result in the C compiler generating a logical shift. This is not
++** guaranteed: any C compiler is free to generate an arithmetic shift if
++** it so desires.
  */
- static void eval_fvle(void) {
--  floatvalue = pop_float();
--
+-static void eval_svge(void) {
+-  stackitem lhitem, rhitem;
+-  basicstring lhstring, rhstring;
+-  int32 result, complen;
++static void eval_vlsr(void) {
++  uint32 rhuint=0;
+ 
    DEBUGFUNCMSGIN;
-+#ifdef TARGET_TUBE
-+  FAST_COMPARE_FLOATS(<=);
+-  rhitem = GET_TOPITEM;
+-  rhstring = pop_string();
+-  lhitem = GET_TOPITEM;
+-  if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+-  lhstring = pop_string();
+-  if (lhstring.stringlen < rhstring.stringlen)  /* Compare shorter of two strings */
+-    complen = lhstring.stringlen;
+-  else {
+-    complen = rhstring.stringlen;
+-  }
+-  result = memcmp(lhstring.stringaddr, rhstring.stringaddr, complen);
+-  if (result > 0 || (result == 0 && lhstring.stringlen >= rhstring.stringlen))
+-    result = BASTRUE;
+-  else {
+-    result = BASFALSE;
+-  }
+-  push_int(result);
+-  if (lhitem == STACK_STRTEMP) free_string(lhstring);
+-  if (rhitem == STACK_STRTEMP) free_string(rhstring);
++  rhuint = pop_anynum32() % 256;
++
++  if (TOPITEMISNUM) {
++    if (!matrixflags.bitshift64) {
++      uint32 lhuint=pop_anynum32();
++      if (rhuint < 32) {
++        push_int(lhuint >> rhuint);
++      } else push_int(0);
++      DEBUGFUNCMSGOUT;
++      return; /* end of !bitshift64 */
++    } else {
++      uint64 lhuint64 = pop_anynum64();
++      if ((rhuint >= 64) || ((!matrixflags.bitshift64) && (rhuint >= 32))) {
++        push_int(0);
++      } else {
++        uint64 res64 = (lhuint64 >> rhuint);
++        if (matrixflags.bitshift64) {
++          push_int64(res64);
++        } else {
++          push_int(TOINT(res64));
++        }
++      }
++    }
++  } else want_number();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
+-** 'eval_ivle' deals with the 'less than or equal to' operator when the
+-** right-hand operand is a 32-bit integer value
++** 'eval_vasr' deals with arithmetic right shifts (>>)  when the right-hand
++** operand is a 32-bit or 64-bit integer value, or a floating point value.
+ */
+-static void eval_ivle(void) {
+-  int64 rhint = pop_anyint();
++static void eval_vasr(void) {
++  int32 rhint = (pop_anynum32() % 256);
+ 
+   DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() <= rhint ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() <= rhint ? BASTRUE : BASFALSE);
++  while (rhint < 0) rhint += 256;
++
++  if (TOPITEMISNUM) {
++    int64 lhint64 = pop_anynum64();
++    if ((rhint >= 64) || ((!matrixflags.bitshift64) && (rhint >= 32))) {
++      push_int(0);
++    } else {
++      int64 res64 = (lhint64 >> rhint);
++      if (matrixflags.bitshift64) {
++        push_int64(res64);
++      } else {
++        push_int(TOINT(res64));
++      }
++    }
++  } else want_number();
+   DEBUGFUNCMSGOUT;
+ }
+ 
+ /*
+-** 'eval_fvle' deals with the 'less than or equal to' operator when the
+-** right-hand operand is a floating point value
++** Comparisons. Each operator has three functions: 'iv' for an integer as the
++** right-hand operand, 'fv' for a floating point value and 'sv' for a string.
++** They say which results of a comparison they want: left operand less than the
++** right one, equal to it or greater. A comparison with NaN gives none of those
+ */
+-static void eval_fvle(void) {
+-  floatvalue = pop_float();
++#define IS_LESS 1
++#define IS_EQUAL 2
++#define IS_GREATER 4
++#define NOT_ORDERED 8
++#define ORDER(lh, rh) ((lh) < (rh) ? IS_LESS : (lh) == (rh) ? IS_EQUAL : (lh) > (rh) ? IS_GREATER : NOT_ORDERED)
++
++static void compare_numbers(int32 wanted) {
++  int32 order;
+ 
+   DEBUGFUNCMSGIN;
+-  if (TOPITEMISINT)
+-    push_int(pop_anyint() <= floatvalue ? BASTRUE : BASFALSE);
+-  else
+-    push_int(pop_float() <= floatvalue ? BASTRUE : BASFALSE);
++  if (TOPITEMISINT) {
++    int64 rhint = pop_anyint();
++    if (TOPITEMISINT) {
++      int64 lhint = pop_anyint();
++      order = ORDER(lhint, rhint);
++    } else {
++      float64 lhfloat = pop_float(), rhfloat = TOFLOAT(rhint);
++      order = ORDER(lhfloat, rhfloat);
++    }
++  } else {
++    float64 lhfloat, rhfloat = pop_float();
++    if (TOPITEMISINT)
++      lhfloat = TOFLOAT(pop_anyint());
++    else {
++      lhfloat = pop_float();
++    }
++    order = ORDER(lhfloat, rhfloat);
++  }
++  push_int((order & wanted) != 0 ? BASTRUE : BASFALSE);
+   DEBUGFUNCMSGOUT;
+ }
+ 
+-/*
+-** 'eval_svle' deals with the 'less than or equal to' operator when the
+-** right-hand operand is a string
+-*/
+-static void eval_svle(void) {
++static void compare_strings(int32 wanted) {
+   stackitem lhitem, rhitem;
+   basicstring lhstring, rhstring;
+-  int32 result, complen;
++  int32 result;
+ 
+   DEBUGFUNCMSGIN;
+   rhitem = GET_TOPITEM;
+@@ -4091,23 +2678,41 @@ static void eval_svle(void) {
+   lhitem = GET_TOPITEM;
+   if (lhitem != STACK_STRING && lhitem != STACK_STRTEMP) want_string();
+   lhstring = pop_string();
+-  if (lhstring.stringlen < rhstring.stringlen)  /* Compare shorter of two strings */
+-    complen = lhstring.stringlen;
+-  else {
+-    complen = rhstring.stringlen;
+-  }
+-  result = memcmp(lhstring.stringaddr, rhstring.stringaddr, complen);
+-  if (result < 0 || (result == 0 && lhstring.stringlen <= rhstring.stringlen))
+-    result = BASTRUE;
+-  else {
+-    result = BASFALSE;
+-  }
+-  push_int(result);
++  result = memcmp(lhstring.stringaddr, rhstring.stringaddr,   /* Compare shorter of two strings */
++   lhstring.stringlen < rhstring.stringlen ? lhstring.stringlen : rhstring.stringlen);
++  if (result == 0) result = lhstring.stringlen - rhstring.stringlen;
++  push_int((ORDER(result, 0) & wanted) != 0 ? BASTRUE : BASFALSE);
+   if (lhitem == STACK_STRTEMP) free_string(lhstring);
+   if (rhitem == STACK_STRTEMP) free_string(rhstring);
+   DEBUGFUNCMSGOUT;
+ }
+ 
++/* With 'TARGET_TUBE', two 32-bit integers or two floating point values are compared at once */
++#ifndef TARGET_TUBE
++#define FAST_COMPARE_INTS(operator)
++#define FAST_COMPARE_FLOATS(operator)
 +#endif
-+  floatvalue = pop_float();
-   if (TOPITEMISINT)
-     push_int(pop_anyint() <= floatvalue ? BASTRUE : BASFALSE);
-   else
-@@ -4214,16 +3144,77 @@ static void do_unaryminus(void) {
++
++#define COMPARISON(name, operator, wanted) \
++static void eval_iv##name(void) { \
++  FAST_COMPARE_INTS(operator); \
++  compare_numbers(wanted); \
++} \
++static void eval_fv##name(void) { \
++  FAST_COMPARE_FLOATS(operator); \
++  compare_numbers(wanted); \
++} \
++static void eval_sv##name(void) { \
++  compare_strings(wanted); \
++}
++
++COMPARISON(eq, ==, IS_EQUAL)
++COMPARISON(ne, !=, IS_LESS | IS_GREATER | NOT_ORDERED)
++COMPARISON(gt, >, IS_GREATER)
++COMPARISON(lt, <, IS_LESS)
++COMPARISON(ge, >=, IS_GREATER | IS_EQUAL)
++COMPARISON(le, <=, IS_LESS | IS_EQUAL)
++
+ /* These next three functions are commutative so order is unimportant */
+ 
+ /*
+@@ -4214,16 +2819,77 @@ static void do_unaryminus(void) {
  }
  
  /* Dispatcher redirectors */
@@ -5558,7 +6448,7 @@ index ace36f5..5e81220 100644
  static void eval_fvdiv(void) { core_eval_fv_op(OP_DIV); }
  
  static void eval_ivmod(void) { core_eval_iv_op(OP_MOD); }
-@@ -4233,6 +3224,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
+@@ -4233,6 +2899,15 @@ static void eval_ivintdiv(void) { core_eval_iv_op(OP_INTDIV); }
  static void eval_fvintdiv(void) { core_eval_fv_op(OP_INTDIV); }
  
  
@@ -5574,7 +6464,7 @@ index ace36f5..5e81220 100644
  /*
  ** 'factor_table' is a table of functions indexed by token type used
  ** to deal with factors in an expression.
-@@ -4248,7 +3248,7 @@ void (*factor_table[256])(void) = {
+@@ -4248,7 +2923,7 @@ void (*factor_table[256])(void) = {
    do_intconst,  do_floatzero,  do_floatone,   do_floatconst,/* 14..17 */
    do_stringcon, do_qstringcon, do_int64const, bad_token,    /* 18..1B */
    bad_token,    bad_token,     bad_token,     bad_token,    /* 1C..1F */
@@ -5583,7 +6473,7 @@ index ace36f5..5e81220 100644
    do_getstring, bad_syntax,    bad_syntax,    bad_syntax,   /* 24..27 */
    do_brackets,  bad_syntax,    bad_syntax,    do_unaryplus, /* 28..2B */
    bad_syntax,   do_unaryminus, bad_syntax,    bad_syntax,   /* 2C..2F */
-@@ -4355,8 +3355,8 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4355,8 +3030,8 @@ static void (*opfunctions [21][18])(void) = {
   {eval_badcall,  eval_badcall,  eval_ivplus,    eval_ivplus,   eval_ivplus,
    eval_fvplus,   eval_svplus,   eval_svplus,    eval_iaplus,
    eval_iaplus,   eval_iu8aplus, eval_iu8aplus,  eval_i64aplus,
@@ -5594,7 +6484,7 @@ index ace36f5..5e81220 100644
  /* Subtraction */
   {eval_badcall,  eval_badcall,  eval_ivminus,   eval_ivminus,  eval_ivminus,
    eval_fvminus,  want_number,   want_number,    eval_iaminus,
-@@ -4473,6 +3473,73 @@ static void (*opfunctions [21][18])(void) = {
+@@ -4473,6 +3148,73 @@ static void (*opfunctions [21][18])(void) = {
    want_number},
  };
  
@@ -5668,7 +6558,7 @@ index ace36f5..5e81220 100644
  /*
  ** 'expression' is the main function called when evaluating an expression
  ** and also the heart of the expression code. It contains the program's
-@@ -4507,7 +3574,7 @@ void expression(void) {
+@@ -4507,7 +3249,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5677,7 +6567,7 @@ index ace36f5..5e81220 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4522,7 +3589,7 @@ void expression(void) {
+@@ -4522,7 +3264,7 @@ void expression(void) {
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "    expression: About to factor table jump, *basicvars.current=0x%X, current=0x%llX at line %d\n", *basicvars.current, (int64)(size_t)basicvars.current, 2 + __LINE__);
  #endif
@@ -5686,7 +6576,7 @@ index ace36f5..5e81220 100644
  #ifdef DEBUG
    if (basicvars.debug_flags.debug) fprintf(stderr, "expression: returned from factor_table jump, current=0x%llX\n", (int64)(size_t)basicvars.current);
  #endif
-@@ -4535,54 +3602,7 @@ void expression(void) {
+@@ -4535,54 +3277,7 @@ void expression(void) {
  #endif
      return;
    }
@@ -5811,7 +6701,7 @@ index eff0070..b06fe41 100644
  extern void factor(void);
  extern void push_parameters(fnprocdef *, char *);
 diff --git a/src/fileio.c b/src/fileio.c
-index 38ab8bd..193b123 100644
+index 38ab8bd..3aafbeb 100644
 --- a/src/fileio.c
 +++ b/src/fileio.c
 @@ -31,7 +31,9 @@
@@ -5984,11 +6874,118 @@ index 38ab8bd..193b123 100644
  
  /*
  ** 'fileio_printstring' writes a string to a file. If the length of the
+@@ -1450,7 +1495,7 @@ static void find_floatformat(void) {
+     double_type = XBIG_MIXED_ENDIAN;
+   else {        /* Unknown format */
+     double_type = XLITTLE_ENDIAN;
+-    error(WARN_FUNNYFLOAT);
++    warning(WARN_FUNNYFLOAT);
+   }
+ }
+ 
 diff --git a/src/functions.c b/src/functions.c
-index 1f59ad3..34c1f5d 100644
+index 1f59ad3..1ec3aa2 100644
 --- a/src/functions.c
 +++ b/src/functions.c
-@@ -425,12 +425,19 @@ static void fn_right(void) {
+@@ -126,12 +126,7 @@ static void fn_himem(void) {
+ */
+ static void fn_ext(void) {
+   DEBUGFUNCMSGIN;
+-  if (*basicvars.current != '#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('#', ERR_HASHMISS);
+   push_int64(fileio_getext(eval_intfactor()));
+   DEBUGFUNCMSGOUT;
+ }
+@@ -176,12 +171,7 @@ static void fn_left(void) {
+   if (*basicvars.current == ',') {      /* Function call is of the form LEFT(<string>,<value>) */
+     basicvars.current++;
+     length = eval_integer();
+-    if (*basicvars.current != ')') {   /* ')' missing */
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+     if (length<0)
+       return;   /* Do nothing if required length is negative, that is, return whole string */
+     else if (length == 0) {             /* Don't want anything from the string */
+@@ -203,12 +193,7 @@ static void fn_left(void) {
+     }
+   }
+   else {        /* Return original string with the last character sawn off */
+-    if (*basicvars.current != ')') {   /* ')' missing */
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;        /* Skip past the ')' */
++    need_token(')', ERR_RPMISS);        /* Skip past the ')' */
+     descriptor = pop_string();
+     length = descriptor.stringlen-1;
+     if (length<=0) {
+@@ -258,12 +243,7 @@ static void fn_mid(void) {
+     error(ERR_TYPESTR);
+     return;
+   }
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   start = eval_integer();
+   if (*basicvars.current == ',') {      /* Call of the form 'MID$(<string>,<expr>,<expr>) */
+     basicvars.current++;
+@@ -273,12 +253,7 @@ static void fn_mid(void) {
+   else {        /* Length not given - Use remainder of string */
+     length = MAXSTRING;
+   }
+-  if (*basicvars.current != ')') {     /* ')' missing */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   descriptor = pop_string();
+   if (length == 0 || start<0 || start>descriptor.stringlen) {   /* Don't want anything from the string */
+     if (stringtype == STACK_STRTEMP) free_string(descriptor);
+@@ -374,12 +349,7 @@ static void fn_right(void) {
+     int32 length;
+     basicvars.current++;
+     length = eval_integer();
+-    if (*basicvars.current != ')') {   /* ')' missing */
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+     if (length<=0) {    /* Do not want anything from string */
+       descriptor = pop_string();
+       if (stringtype == STACK_STRTEMP) free_string(descriptor);
+@@ -399,12 +369,7 @@ static void fn_right(void) {
+     }
+   }
+   else {        /* Return only the last character */
+-    if (*basicvars.current != ')') {    /* ')' missing */
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;        /* Skip past the ')' */
++    need_token(')', ERR_RPMISS);        /* Skip past the ')' */
+     descriptor = pop_string();
+     if (descriptor.stringlen == 0)
+       push_string(descriptor);  /* String length is zero - Just put null string back on stack */
+@@ -425,12 +390,19 @@ static void fn_right(void) {
  */
  static void fn_timedol(void) {
    size_t length;
@@ -6008,7 +7005,221 @@ index 1f59ad3..34c1f5d 100644
    cp = alloc_string(length);
    memcpy(cp, basicvars.stringwork, length);
    push_strtemp(length, cp);
-@@ -1523,7 +1530,13 @@ static void nextrandom(void) {
+@@ -596,12 +568,7 @@ static void fn_atn(void) {
+       parmy=pop_anynumfp();
+       push_float(atan2(parmx, parmy));
+     }
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_SYNTAX);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_SYNTAX);
+   } else {
+     (*factor_table[*basicvars.current])();
+     push_float(atan(pop_anynumfp()));
+@@ -636,12 +603,7 @@ void fn_beats(void) {
+ */
+ static void fn_bget(void) {
+   DEBUGFUNCMSGIN;
+-  if (*basicvars.current != '#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('#', ERR_HASHMISS);
+   push_int(fileio_bget(eval_intfactor()));
+   DEBUGFUNCMSGOUT;
+ }
+@@ -674,33 +636,13 @@ void fn_colour(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+-  if (*basicvars.current != '(') {     /* COLOUR must be followed by a '(' */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_SYNTAX);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('(', ERR_SYNTAX);
+   red = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_SYNTAX);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_SYNTAX);
+   green = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_SYNTAX);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_SYNTAX);
+   blue = eval_integer();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   push_int(emulate_colourfn(red, green, blue));
+   DEBUGFUNCMSGOUT;
+ }
+@@ -785,23 +727,13 @@ void fn_dim(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+-  if (*basicvars.current != '(') {     /* DIM must be followed by a '(' */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_SYNTAX);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('(', ERR_SYNTAX);
+   vp = get_arrayname();
+   switch (*basicvars.current) {
+   case ',':     /* Got 'array(),<x>) - Return upper bound of dimension <x> */
+     basicvars.current++;
+     dimension = eval_integer();         /* Get dimension number */
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;        /* Skip the trailing ')' */
++    need_token(')', ERR_RPMISS);        /* Skip the trailing ')' */
+     if (dimension<1 || dimension>vp->varentry.vararray->dimcount) {
+       DEBUGFUNCMSGOUT;
+       error(ERR_DIMRANGE);
+@@ -853,12 +785,7 @@ static void fn_eof(void) {
+   int32 handle;
+ 
+   DEBUGFUNCMSGIN;
+-  if (*basicvars.current != '#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('#', ERR_HASHMISS);
+   handle = eval_intfactor();
+   push_int(fileio_eof(handle) ? BASTRUE : BASFALSE);
+   DEBUGFUNCMSGOUT;
+@@ -953,19 +880,9 @@ static void fn_get(void) {
+     int32 x, y;
+     basicvars.current++;
+     x = eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y = eval_integer();
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+     push_int(get_character_at_pos(x, y));
+   } else {
+     int ch;
+@@ -991,19 +908,9 @@ static void fn_getdol(void) {
+     int32 x, y;
+     basicvars.current++;
+     x = eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y = eval_integer();
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+     cp = alloc_string(1);
+     *cp = get_character_at_pos(x, y);
+     push_strtemp(1, cp);
+@@ -1077,12 +984,7 @@ static void fn_instr(void) {
+ 
+   DEBUGFUNCMSGIN;
+   expression();
+-  if (*basicvars.current != ',') {     /* ',' missing */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   haytype = GET_TOPITEM;
+   if (haytype != STACK_STRING && haytype != STACK_STRTEMP) {
+     DEBUGFUNCMSGOUT;
+@@ -1106,12 +1008,7 @@ static void fn_instr(void) {
+   else {        /* Set starting position to one */
+     start = 1;
+   }
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+ /*
+ ** After finding the string to be searched (haystack) and what to look
+ ** for (needle) and the starting position (start), deal with the special
+@@ -1274,12 +1171,7 @@ void fn_mod(void) {
+   if(*basicvars.current == '(') {       /* One level of parentheses is allowed */
+     basicvars.current++;
+     vp = get_arrayname();
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+   }
+   else {
+     vp = get_arrayname();
+@@ -1428,19 +1320,9 @@ static void fn_pointfn(void) {
+ 
+   DEBUGFUNCMSGIN;
+   x = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   push_int(emulate_pointfn(x, y));
+   DEBUGFUNCMSGOUT;
+ }
+@@ -1523,7 +1405,13 @@ static void nextrandom(void) {
  ** 'randomfraction' returns the pseudo-random number as float fraction
  */
  static float64 randomfraction(void) {
@@ -6022,6 +7233,151 @@ index 1f59ad3..34c1f5d 100644
  
    DEBUGFUNCMSGIN;
    DEBUGFUNCMSGOUT;
+@@ -1548,12 +1436,7 @@ static void fn_rndpar(void) {
+ 
+   DEBUGFUNCMSGIN;
+   value = eval_integer();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   if (value<0) {        /* Negative value = reseed random number generator */
+     lastrandom = value;
+     randomoverflow = 0;
+@@ -1709,19 +1592,9 @@ static void fn_string(void) {
+ 
+   DEBUGFUNCMSGIN;
+   count = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   expression();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   stringtype = GET_TOPITEM;
+   if (stringtype != STACK_STRING && stringtype != STACK_STRTEMP) {
+     DEBUGFUNCMSGOUT;
+@@ -1769,12 +1642,7 @@ static void fn_sum(void) {
+   if(*basicvars.current == '(') {       /* One level of parentheses is allowed */
+     basicvars.current++;
+     vp = get_arrayname();
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(')', ERR_RPMISS);
+   }
+   else {
+     vp = get_arrayname();
+@@ -1885,26 +1753,11 @@ void fn_tint(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+-  if (*basicvars.current != '(') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_LPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('(', ERR_LPMISS);
+   x = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+   push_int(emulate_tintfn(x, y));
+   DEBUGFUNCMSGOUT;
+ }
+@@ -2009,7 +1862,7 @@ static void fn_val(void) {
+     cp = todecimal(basicvars.stringwork, &isint, &intvalue, &int64value, &fpvalue);
+     if (cp == NIL) {    /* Error found when converting number */
+       DEBUGFUNCMSGOUT;
+-      error(intvalue);  /* 'intvalue' is used to return the precise error */
++      warning(intvalue);  /* 'intvalue' is used to return the precise error */
+       return;
+     }
+     if (isint)
+@@ -2056,12 +1909,7 @@ static void fn_verify(void) {
+     return;
+   }
+   string = pop_string();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   expression();
+   veritype = GET_TOPITEM;
+   if (veritype != STACK_STRING && veritype != STACK_STRTEMP) {
+@@ -2078,12 +1926,7 @@ static void fn_verify(void) {
+   else {        /* Set starting position to one */
+     start = 1;
+   }
+-  if (*basicvars.current != ')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(')', ERR_RPMISS);
+ /*
+ ** Start by dealing with the special cases. These are:
+ ** 1) Start position is greater than the string length.
+@@ -2163,12 +2006,7 @@ static void fn_xlatedol(void) {
+ 
+     basicvars.current++;
+     expression();
+-    if (*basicvars.current != ')') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_RPMISS);
+-      return;
+-    }
+-    basicvars.current++;        /* Skip the ')' */
++    need_token(')', ERR_RPMISS);        /* Skip the ')' */
+     transtype = GET_TOPITEM;
+     if (transtype == STACK_STRING || transtype == STACK_STRTEMP)
+       transtring = pop_string();
+@@ -2285,12 +2123,7 @@ static void fn_sysfn(void) {
+    error(ERR_TYPESTR);
+    return;
+   }
+-  if (*basicvars.current != ')')  {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;  /* Skip the ')' */
++  need_token(')', ERR_RPMISS);  /* Skip the ')' */
+   DEBUGFUNCMSGOUT;
+ }
+ 
 diff --git a/src/heap.c b/src/heap.c
 index 15f7064..aecf201 100644
 --- a/src/heap.c
@@ -6049,10 +7405,149 @@ index 15f7064..aecf201 100644
      heapsize = MINSIZE;
    else if (heapsize>0xFFFFFC00ull)
 diff --git a/src/iostate.c b/src/iostate.c
-index ff036ec..daff771 100644
+index ff036ec..606bbf9 100644
 --- a/src/iostate.c
 +++ b/src/iostate.c
-@@ -732,11 +732,12 @@ void exec_ellipse(void) {
+@@ -214,7 +214,7 @@ static char *input_string(lvalue destination, char *p, boolean inputall) {
+           p++;
+           if (*p == asc_NUL) {
+             DEBUGFUNCMSGOUT;
+-            error(WARN_QUOTEMISS);
++            warning(WARN_QUOTEMISS);
+           }
+         }
+       }
+@@ -401,19 +401,9 @@ void exec_bput(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip BPUT token */
+-  if (*basicvars.current != '#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('#', ERR_HASHMISS);
+   handle = eval_intfactor();    /* Get the file handle */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   do {
+     expression();               /* Now fetch the value to be written */
+     switch (GET_TOPITEM) {
+@@ -462,19 +452,9 @@ void exec_circle(void) {
+   filled = *basicvars.current == BASTOKEN_FILL;
+   if (filled) basicvars.current++;
+   x = eval_integer();           /* Get x coordinate of centre */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of centre */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   radius = eval_integer();      /* Get radius of circle */
+   check_ateol();
+   emulate_circle(x, y, radius, filled);
+@@ -500,12 +480,7 @@ void exec_close(void) {
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip CLOSE token */
+-  if (*basicvars.current != '#') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_HASHMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('#', ERR_HASHMISS);
+   expression(); /* Get the file handle */
+   check_ateol();
+   handle = pop_anynum32();
+@@ -548,12 +523,7 @@ static void exec_colofon(void) {
+       form += 1;
+       basicvars.current++;
+       green = eval_integer();
+-      if (*basicvars.current != ',') {
+-        DEBUGFUNCMSGOUT;
+-        error(ERR_COMISS);
+-        return;
+-      }
+-      basicvars.current++;
++      need_token(',', ERR_COMISS);
+       blue = eval_integer();
+     }
+   }
+@@ -565,12 +535,7 @@ static void exec_colofon(void) {
+       form += 2;
+       basicvars.current++;
+       backgreen = eval_integer();
+-      if (*basicvars.current != ',') {
+-        DEBUGFUNCMSGOUT;
+-        error(ERR_COMISS);
+-        return;
+-      }
+-      basicvars.current++;
++      need_token(',', ERR_COMISS);
+       backblue = eval_integer();
+     }
+   }
+@@ -665,12 +630,7 @@ void exec_draw(void) {
+     plotcode = DRAW_SOLIDLINE+DRAW_RELATIVE;
+   }
+   x = eval_integer();           /* Get x coordinate of end point */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of end point */
+   check_ateol();
+   emulate_plot(plotcode, x, y);
+@@ -690,26 +650,11 @@ void exec_ellipse(void) {
+   isfilled = *basicvars.current == BASTOKEN_FILL;
+   if (isfilled) basicvars.current++;
+   x = eval_integer();           /* Get x coordinate of centre */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of centre */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   majorlen = eval_integer();    /* Get length of semi-major axis */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   minorlen = eval_integer();    /* Get length of semi-minor axis */
+   if (*basicvars.current == ',') {      /* Get angle at which ellipse is inclined */
+     basicvars.current++;
+@@ -732,20 +677,21 @@ void exec_ellipse(void) {
  */
  void exec_envelope(void) {
    int32 n;
@@ -6062,13 +7557,14 @@ index ff036ec..daff771 100644
    basicvars.current++;
    for (n=1; n<14; n++) {        /* Do the first 13 parameters */
 -    (void) eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
 +    block[n-1] = eval_integer();
-     if (*basicvars.current != ',') {
-       DEBUGFUNCMSGOUT;
-       error(ERR_COMISS);
-@@ -744,8 +745,13 @@ void exec_envelope(void) {
-     }
-     basicvars.current++;
++    need_token(',', ERR_COMISS);
    }
 -  (void) eval_integer();
 +  block[13] = eval_integer();
@@ -6081,17 +7577,332 @@ index ff036ec..daff771 100644
    DEBUGFUNCMSGOUT;
  }
  
-@@ -757,6 +763,10 @@ void exec_fill(void) {
+@@ -757,13 +703,12 @@ void exec_fill(void) {
  
    DEBUGFUNCMSGIN;
    basicvars.current++;  /* Skip the FILL token */
+-  x = eval_integer();           /* Get x coordinate of start of fill */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
 +  if (*basicvars.current == BASTOKEN_BY) {      /* 'FILL BY' */
 +    exec_fillby();
-+    return;
-+  }
-   x = eval_integer();           /* Get x coordinate of start of fill */
-   if (*basicvars.current != ',') {
-     DEBUGFUNCMSGOUT;
+     return;
+   }
+-  basicvars.current++;
++  x = eval_integer();           /* Get x coordinate of start of fill */
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of start of fill */
+   check_ateol();
+   emulate_plot(FLOOD_BACKGROUND+DRAW_ABSOLUTE, x, y);
+@@ -779,12 +724,7 @@ void exec_fillby(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   x = eval_integer();           /* Get relative x coordinate of start of fill */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get relative y coordinate of start of fill */
+   check_ateol();
+   emulate_plot(FLOOD_BACKGROUND+DRAW_RELATIVE, x, y);
+@@ -1057,26 +997,11 @@ void exec_line(void) {
+   else {        /* Graphics command version of 'LINE' */
+     int32 x1, y1, x2, y2;
+     x1 = eval_integer();        /* Get first x coordinate */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y1 = eval_integer();        /* Get first y coordinate */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     x2 = eval_integer();        /* Get second x coordinate */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y2 = eval_integer();        /* Get second y coordinate */
+     check_ateol();
+     emulate_plot(DRAW_SOLIDLINE+MOVE_ABSOLUTE, x1, y1);
+@@ -1325,12 +1250,7 @@ static void exec_mouse_to(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   x = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();
+   check_ateol();
+   mos_mouse_to(x, y);
+@@ -1369,26 +1289,11 @@ static void exec_mouse_colour(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   colour = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   red = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   green = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   blue = eval_integer();
+   check_ateol();
+   mos_mouse_colour(colour, red, green, blue);
+@@ -1404,26 +1309,11 @@ static void exec_mouse_rectangle(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   left = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   bottom = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   right = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   top = eval_integer();
+   check_ateol();
+   mos_mouse_rectangle(left, bottom, right, top);
+@@ -1512,12 +1402,7 @@ void exec_move(void) {
+     plotcode = DRAW_SOLIDLINE+MOVE_RELATIVE;
+   }
+   x = eval_integer();           /* Get x coordinate of end point */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of end point */
+   check_ateol();
+   emulate_plot(plotcode, x, y);
+@@ -1546,12 +1431,7 @@ void exec_origin(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   x = eval_integer();           /* Get x coordinate of new origin */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of new origin */
+   check_ateol();
+   emulate_origin(x, y);
+@@ -1570,23 +1450,13 @@ void exec_plot(void) {
+     basicvars.current++;
+     code = PLOT_POINT+DRAW_RELATIVE;
+     x = eval_integer();           /* Get x coordinate of point */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y = eval_integer();           /* Get y coordinate of point */
+     check_ateol();
+     emulate_plot(code, x, y);
+   } else {
+     code = eval_integer();        /* Get 'PLOT' code */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     x = eval_integer();           /* Get x coordinate for 'plot' command */
+     if (*basicvars.current != ',') {
+       /* Only two parameters, so assume code is 69 and shuffle parameters, as per BBCSDL */
+@@ -1621,12 +1491,7 @@ void exec_point(void) {
+     plotcode = -1;
+   }
+   x = eval_integer();           /* Get x coordinate of point */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y = eval_integer();           /* Get y coordinate of point */
+   check_ateol();
+   if (plotcode == -1) {
+@@ -1877,12 +1742,7 @@ static void print_file(void) {
+   handle = eval_intfactor();    /* Find handle of file */
+   more = !ateol[*basicvars.current];
+   while (more) {
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_SYNTAX);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_SYNTAX);
+     expression();
+     switch (GET_TOPITEM) {
+     case STACK_INT:
+@@ -1943,19 +1803,9 @@ void exec_rectangle(void) {
+   filled = *basicvars.current == BASTOKEN_FILL;
+   if (filled) basicvars.current++;
+   x1 = eval_integer();          /* Get x coordinate of a corner */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   y1 = eval_integer();          /* Get y coordinate of a corner */
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   width = eval_integer();               /* Get width of rectangle */
+   if (*basicvars.current == ',') {      /* Height is specified */
+     basicvars.current++;
+@@ -1968,12 +1818,7 @@ void exec_rectangle(void) {
+     int32 x2, y2;
+     basicvars.current++;
+     x2 = eval_integer();                /* Get destination x coordinate */
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     y2 = eval_integer();                /* Get destination y coordinate */
+     check_ateol();
+     emulate_moverect(x1, y1, width, height, x2, y2, filled);
+@@ -2007,26 +1852,11 @@ void exec_sound(void) {
+   default:
+     delay = -1;
+     channel = eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     amplitude = eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     pitch = eval_integer();
+-    if (*basicvars.current != ',') {
+-      DEBUGFUNCMSGOUT;
+-      error(ERR_COMISS);
+-      return;
+-    }
+-    basicvars.current++;
++    need_token(',', ERR_COMISS);
+     duration = eval_integer();
+     if (*basicvars.current == ',') {
+       basicvars.current++;
+@@ -2047,12 +1877,7 @@ void exec_stereo(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   channel = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   position = eval_integer();
+   check_ateol();
+   mos_stereo(channel, position);
+@@ -2083,12 +1908,7 @@ void exec_tint(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   colour = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   tint = eval_integer();
+   check_ateol();
+   emulate_tint(colour, tint);
+@@ -2133,12 +1953,7 @@ void exec_voice(void) {
+   stackitem stringtype;
+   basicvars.current++;
+   channel = eval_integer();
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   expression();
+   check_ateol();
+   stringtype = GET_TOPITEM;
 diff --git a/src/keyboard.c b/src/keyboard.c
 index 7646aab..4eaee33 100644
 --- a/src/keyboard.c
@@ -6107,7 +7918,7 @@ index 7646aab..4eaee33 100644
    return tmp ? -1 : 0;                                  /* Return previous Escape state */
  }
 diff --git a/src/lvalue.c b/src/lvalue.c
-index 78fe028..db370b7 100644
+index 78fe028..83f4b4f 100644
 --- a/src/lvalue.c
 +++ b/src/lvalue.c
 @@ -29,6 +29,11 @@
@@ -6122,7 +7933,21 @@ index 78fe028..db370b7 100644
  #include "errors.h"
  #include "variables.h"
  #include "miscprocs.h"
-@@ -484,6 +489,15 @@ static void do_unaryind(lvalue *destination) {
+@@ -323,12 +328,7 @@ static void do_elementvar(lvalue *destination) {
+       return;
+     }
+   }
+-  if (*basicvars.current!=')') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_RPMISS);
+-    return;
+-  }
+-  basicvars.current++;  /* Step past the ')' */
++  need_token(')', ERR_RPMISS);  /* Step past the ')' */
+   destination->typeinfo = vartype = vartype-VAR_ARRAY;  /* Clear the 'array' bit */
+   if (*basicvars.current!='?' && *basicvars.current!='!') {
+ /* There is nothing after the array ref - Finish off and return home */
+@@ -484,6 +484,15 @@ static void do_unaryind(lvalue *destination) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -6138,7 +7963,7 @@ index 78fe028..db370b7 100644
  /*
  ** lvalue_table is a table of functions called to create an lvalue
  ** structure for the different types of variable and so forth. It
-@@ -498,7 +512,7 @@ static void (*lvalue_table[256])(lvalue *) = {
+@@ -498,7 +507,7 @@ static void (*lvalue_table[256])(lvalue *) = {
    bad_token,      bad_token,      bad_token,     bad_token,     /* 14..17 */
    bad_token,      bad_token,      bad_token,     bad_token,     /* 18..1B */
    bad_token,      bad_token,      bad_token,     bad_token,     /* 1C..1F */
@@ -6148,7 +7973,7 @@ index 78fe028..db370b7 100644
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 28..2B */
    bad_syntax,     bad_syntax,     bad_syntax,    bad_syntax,    /* 2C..2F */
 diff --git a/src/mainstate.c b/src/mainstate.c
-index 4ddd020..5dd7c91 100644
+index 4ddd020..3cbbda7 100644
 --- a/src/mainstate.c
 +++ b/src/mainstate.c
 @@ -36,6 +36,13 @@
@@ -6244,9 +8069,48 @@ index 4ddd020..5dd7c91 100644
    if (result != BASFALSE) {     /* Condition still true - Continue with loop */
      if (basicvars.traces.branches) trace_branch(tp, wp->whileaddr);
      basicvars.current = wp->whileaddr;
-@@ -1189,7 +1218,9 @@ void exec_for(void) {
+@@ -961,12 +990,7 @@ void exec_error(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;  /* Skip the ERROR token*/
+   errnumber = eval_integer();
+-  if (*basicvars.current != ',') {     /* Comma missing */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(',', ERR_COMISS);
+   expression();
+   check_ateol();
+   stringtype = GET_TOPITEM;
+@@ -1037,7 +1061,7 @@ void exec_exit(void) {
+       basicvars.current++;      /* Skip the NEXT token */
+       while (!ateol[*basicvars.current]) {
+         if (*basicvars.current == ',') {  /* Multi-variable NEXT not supported */
+-          error(ERR_MULTINEXT);
++          warning(ERR_MULTINEXT);
+           basicvars.current = btmp;
+           error(ERR_EXITFOR);
+           return;
+@@ -1175,21 +1199,13 @@ void exec_for(void) {
+       error(ERR_VARNUM);
+       return;
    }
-   basicvars.current++;
+-  if (*basicvars.current != '=') {     /* '=' is missing */
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_EQMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token('=', ERR_EQMISS);
+   expression();         /* Get the control variable's initial value */
+-  if (*basicvars.current != BASTOKEN_TO) {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_TOMISS);
+-    return;
+-  }
+-  basicvars.current++;
++  need_token(BASTOKEN_TO, ERR_TOMISS);
    switch (forvar.typeinfo) {    /* Assign control variable's initial value */
 -  case VAR_UINT8: forvar.typeinfo = VAR_INTWORD;
 +  case VAR_UINT8:
@@ -6255,7 +8119,7 @@ index 4ddd020..5dd7c91 100644
    case VAR_INTWORD:
      *forvar.address.intaddr = pop_anynum32();
      break;
-@@ -1251,7 +1282,7 @@ void exec_for(void) {
+@@ -1251,7 +1267,7 @@ void exec_for(void) {
    if (isinteger) {      /* Finally, set up the loop control block on the stack and end */
      boolean simple = forvar.typeinfo == VAR_INTWORD && intstep == 1;
      switch(forvar.typeinfo) {
@@ -6264,7 +8128,7 @@ index 4ddd020..5dd7c91 100644
        case VAR_INTLONG: push_int64for(forvar, basicvars.current, intlimit, intstep, simple); break;
        default: 
          DEBUGFUNCMSGOUT;
-@@ -1321,7 +1352,7 @@ void exec_gosub(void) {
+@@ -1321,7 +1337,7 @@ void exec_gosub(void) {
      }
      dest = FIND_EXEC(dest);             /* Move from start of line to first token */
    }
@@ -6273,7 +8137,7 @@ index 4ddd020..5dd7c91 100644
    push_gosub();
    if (basicvars.traces.branches) trace_branch(basicvars.current, dest);
    basicvars.current = dest;
-@@ -1377,7 +1408,7 @@ void exec_blockif(void) {
+@@ -1377,7 +1393,7 @@ void exec_blockif(void) {
    dest = basicvars.current+1;           /* Point at the 'THEN' offset */
    basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
    expression();
@@ -6282,7 +8146,7 @@ index 4ddd020..5dd7c91 100644
    if (basicvars.traces.enabled) {       /* Branch after dealing with debug info */
      if (basicvars.traces.lines) trace_line(GET_LINENO(find_linestart(GET_DEST(dest))));
      if (basicvars.traces.branches) trace_branch(dest, GET_DEST(dest));
-@@ -1396,7 +1427,7 @@ void exec_singlif(void) {
+@@ -1396,7 +1412,7 @@ void exec_singlif(void) {
    here = dest = basicvars.current+1;    /* Point at the 'THEN' offset */
    basicvars.current+=1+2*OFFSIZE;       /* Skip IF token and THEN and ELSE offsets */
    expression();
@@ -6291,7 +8155,7 @@ index 4ddd020..5dd7c91 100644
    dest = GET_DEST(dest);        /* Find code after the 'THEN' or 'ELSE' */
    if (*dest == BASTOKEN_LINENUM)     /* There is a line number there */
      dest = GET_ADDRESS(dest, byte *);
-@@ -1755,13 +1786,12 @@ static stack_for *find_for(void)
+@@ -1755,13 +1771,12 @@ static stack_for *find_for(void)
    return fp;
  }
    
@@ -6306,7 +8170,7 @@ index 4ddd020..5dd7c91 100644
    static float64 floatvalue;
  
    DEBUGFUNCMSGIN;
-@@ -1813,12 +1843,12 @@ void exec_next(void) {
+@@ -1813,12 +1828,12 @@ void exec_next(void) {
          }
          break;
        case VAR_UINT8:           /* Unsigned 8-bit integer value */
@@ -6324,7 +8188,7 @@ index 4ddd020..5dd7c91 100644
          }
          break;
        case VAR_FLOAT:           /* Word-aligned floating point value */
-@@ -1874,6 +1904,94 @@ void exec_next(void) {
+@@ -1874,6 +1889,94 @@ void exec_next(void) {
    DEBUGFUNCMSGOUT;
  }
  
@@ -6419,7 +8283,7 @@ index 4ddd020..5dd7c91 100644
  /*
  ** 'exec_onerror' deals with the Basic 'ON ERROR' statement
  */
-@@ -2135,7 +2253,7 @@ void exec_oscli(void) {
+@@ -2135,7 +2238,7 @@ void exec_oscli(void) {
    basicstring descriptor;
    lvalue response, linecount;
    boolean tofile;
@@ -6428,7 +8292,7 @@ index 4ddd020..5dd7c91 100644
    char respname[FNAMESIZE];
    int count, n;
    FILE *respfile, *respfh;
-@@ -2150,17 +2268,13 @@ void exec_oscli(void) {
+@@ -2150,17 +2253,13 @@ void exec_oscli(void) {
      error(ERR_TYPESTR);
      return;
    }
@@ -6448,7 +8312,7 @@ index 4ddd020..5dd7c91 100644
        DEBUGFUNCMSGOUT;
        error(ERR_STRARRAY);
        return;
-@@ -2175,6 +2289,12 @@ void exec_oscli(void) {
+@@ -2175,6 +2274,12 @@ void exec_oscli(void) {
    }
    check_ateol();
    descriptor = pop_string();
@@ -6461,7 +8325,7 @@ index 4ddd020..5dd7c91 100644
    memmove(oscli_string, descriptor.stringaddr, descriptor.stringlen);   /* Copy string */
    oscli_string[descriptor.stringlen] = asc_NUL;         /* Append a NUL keep OS_CLI happy */
    if (stringtype == STACK_STRTEMP) free_string(descriptor);
-@@ -2182,6 +2302,7 @@ void exec_oscli(void) {
+@@ -2182,6 +2287,7 @@ void exec_oscli(void) {
    if (!tofile) {        /* Response not wanted - Run command and go home */
      mos_oscli(oscli_string, NIL, NULL);
      free(oscli_string);
@@ -6469,7 +8333,7 @@ index 4ddd020..5dd7c91 100644
      DEBUGFUNCMSGOUT;
      return;
    }
-@@ -2190,13 +2311,13 @@ void exec_oscli(void) {
+@@ -2190,13 +2296,13 @@ void exec_oscli(void) {
  */
    respfh=secure_tmpnam(respname);
    if (!respfh) {
@@ -6484,7 +8348,7 @@ index 4ddd020..5dd7c91 100644
    respfile = fopen(respname, "rb");
    if (respfile == 0) return;
    ap = *response.address.arrayaddr;
-@@ -2259,11 +2380,13 @@ void exec_proc(void) {
+@@ -2259,11 +2365,13 @@ void exec_proc(void) {
  
    DEBUGFUNCMSGIN;
    vp = GET_ADDRESS(basicvars.current, variable *);
@@ -6498,7 +8362,7 @@ index 4ddd020..5dd7c91 100644
    dp = vp->varentry.varfnproc;
    basicvars.current+=1+LOFFSIZE;                /* Skip pointer to procedure */
  
-@@ -2715,21 +2838,34 @@ void exec_restore(void) {
+@@ -2715,21 +2823,34 @@ void exec_restore(void) {
  ** 'exec_return' handles returns from GOSUB-type subroutines
  */
  void exec_return(void) {
@@ -6534,7 +8398,21 @@ index 4ddd020..5dd7c91 100644
  }
  
  /*
-@@ -3259,7 +3395,7 @@ void exec_until(void) {
+@@ -2810,12 +2931,7 @@ void exec_swap(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;          /* Skip SWAP token */
+   get_lvalue(&first);
+-  if (*basicvars.current != ',') {
+-    DEBUGFUNCMSGOUT;
+-    error(ERR_COMISS);
+-    return;
+-  }
+-  basicvars.current++;          /* Skip ',' token */
++  need_token(',', ERR_COMISS);          /* Skip ',' token */
+   get_lvalue(&second);
+   check_ateol();
+   if ((first.typeinfo <= VAR_FLOAT || (first.typeinfo >= VAR_INTBYTEPTR && first.typeinfo <= VAR_FLOATPTR)) &&
+@@ -3259,7 +3375,7 @@ void exec_until(void) {
    here = basicvars.current;     /* Note position of UNTIL for trace purposes */
    basicvars.current++;
    expression();
@@ -6543,7 +8421,7 @@ index 4ddd020..5dd7c91 100644
    if (result == BASFALSE) {     /* Condition still false - Continue with loop */
      if (basicvars.traces.branches) trace_branch(here, rp->repeataddr);
      basicvars.current = rp->repeataddr;
-@@ -3361,7 +3497,7 @@ void exec_while(void) {
+@@ -3361,7 +3477,7 @@ void exec_while(void) {
    basicvars.current+=OFFSIZE+1; /* Skip 'WHILE' and 'ENDWHILE' branch offset */
    expr = basicvars.current;
    expression();
@@ -6553,7 +8431,7 @@ index 4ddd020..5dd7c91 100644
      if (*basicvars.current == ':') basicvars.current++; /* Loop body found on same line as WHILE statement */
      if (*basicvars.current == asc_NUL) {        /* Loop body starts on next line */
 diff --git a/src/miscprocs.c b/src/miscprocs.c
-index 731feba..c5b216a 100644
+index 731feba..b92aa9e 100644
 --- a/src/miscprocs.c
 +++ b/src/miscprocs.c
 @@ -444,7 +444,10 @@ boolean amend_line(char line[], int32 linelen) {
@@ -6568,8 +8446,33 @@ index 731feba..c5b216a 100644
    FILE *fdes;
    fdes=tmpfile();
    if (!fdes) return NULL;
+@@ -630,3 +633,12 @@ char *my_strlcpy(char *dest, const char *src, size_t n) {
+ }
+ 
+ #endif
++
++/*
++** 'need_token' moves past a character or token that has to be next in
++** the program, or gives the error if something else is there
++*/
++void need_token(int32 token, int32 errnumber) {
++  if (*basicvars.current != token) error(errnumber);
++  basicvars.current++;
++}
+diff --git a/src/miscprocs.h b/src/miscprocs.h
+index e913efe..742f9f0 100644
+--- a/src/miscprocs.h
++++ b/src/miscprocs.h
+@@ -34,6 +34,7 @@
+ #include "basicdefs.h"
+ 
+ #ifdef TARGET_RISCOS
++extern void need_token(int32, int32);
+ extern int64 llabs(int64);
+ #endif
+ extern boolean read_line(char [], int32);
 diff --git a/src/mos.c b/src/mos.c
-index cfe0165..1c7741c 100644
+index cfe0165..22a4ca8 100644
 --- a/src/mos.c
 +++ b/src/mos.c
 @@ -70,7 +70,9 @@
@@ -6582,7 +8485,7 @@ index cfe0165..1c7741c 100644
  #include <ctype.h>
  #include <time.h>
  #include <errno.h>
-@@ -83,6 +85,9 @@
+@@ -83,10 +85,14 @@
  #include "screen.h"
  #include "keyboard.h"
  #include "miscprocs.h"
@@ -6592,7 +8495,12 @@ index cfe0165..1c7741c 100644
  
  #ifdef TARGET_RISCOS
  #include "kernel.h"
-@@ -173,7 +178,11 @@ static void show_meminfo() {
+ #include "swis.h"
++extern void call_swi(int, _kernel_swi_regs *);  /* In riscos.c */
+ #endif
+ 
+ #ifdef TARGET_DJGPP
+@@ -173,7 +179,11 @@ static void show_meminfo() {
    emulate_printf("  Workspace is at &" FMT_SZX ", size is &" FMT_SZX "\r\n  PAGE = &" FMT_SZX ", HIMEM = &" FMT_SZX "\r\n",
    basicvars.workspace, basicvars.worksize, basicvars.page, basicvars.himem);
    emulate_printf("  stacktop = &" FMT_SZX ", stacklimit = &" FMT_SZX "\r\n", basicvars.stacktop.bytesp, basicvars.stacklimit.bytesp);
@@ -6604,7 +8512,7 @@ index cfe0165..1c7741c 100644
  #ifdef USE_SDL
    emulate_printf("  Video frame buffer is at &" FMT_SZX ", size &%X\r\n", matrixflags.modescreen_ptr, matrixflags.modescreen_sz);
    emulate_printf("  MODE 7 Teletext frame buffer is at &" FMT_SZX "\r\n", MODE7FB);
-@@ -272,7 +281,11 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+@@ -272,7 +282,11 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
    if (parmcount==0 && address>=LOW_MOS && address<=HIGH_MOS)
      emulate_mos(address);
    else {
@@ -6616,7 +8524,7 @@ index cfe0165..1c7741c 100644
    }
  }
  
-@@ -284,8 +297,12 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+@@ -284,8 +298,12 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
  */
  int32 mos_usr(int32 address) {
    if (address>=LOW_MOS && address<=HIGH_MOS) return emulate_mos(address);
@@ -6629,10 +8537,36 @@ index cfe0165..1c7741c 100644
  }
  
  /* =================================================================== */
-@@ -476,6 +493,18 @@ void mos_sound_off(void) {
+@@ -453,22 +471,18 @@ int32 mos_adval(int32 x) {
+ ** 'mos_sound_on' handles the Basic 'SOUND ON' statement
+ */
+ void mos_sound_on(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = 2;        /* Turn on the sound system */
+-  oserror = _kernel_swi(Sound_Enable, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_Enable, &regs);
+ }
+ 
+ /*
+ ** 'mos_sound_off' handles the Basic 'SOUND OFF' statement
+ */
+ void mos_sound_off(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = 1;        /* Turn off the sound system */
+-  oserror = _kernel_swi(Sound_Enable, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_Enable, &regs);
+ }
+ 
+ /*
+@@ -476,25 +490,43 @@ void mos_sound_off(void) {
  ** Note that this code ignores the 'delay' parameter
  */
  void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int32 delay) {
+-  _kernel_oserror *oserror;
 +#ifdef TARGET_TUBE
 +  byte block[8];
 +  block[0] = channel & BYTEMASK;
@@ -6645,13 +8579,14 @@ index cfe0165..1c7741c 100644
 +  block[7] = (duration >> BYTESHIFT) & BYTEMASK;
 +  if (_kernel_osword(7, TOINTADDR(block)) == _kernel_ERROR) error(ERR_CMDFAIL, _kernel_last_oserror()->errmess);
 +#else
-   _kernel_oserror *oserror;
    _kernel_swi_regs regs;
    regs.r[0] = channel;
-@@ -484,8 +513,18 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
+   regs.r[1] = amplitude;
+   regs.r[2] = pitch;
    regs.r[3] = duration;
-   oserror = _kernel_swi(Sound_Enable, &regs, &regs);
-   if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
+-  oserror = _kernel_swi(Sound_Enable, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_Enable, &regs);
 +#endif /* TARGET_TUBE */
  }
  
@@ -6667,7 +8602,121 @@ index cfe0165..1c7741c 100644
  /*
  ** 'mos_wrbeat' implments the Basic statement 'BEATS'
  */
-@@ -618,6 +657,7 @@ void mos_waitdelay(int32 delay) {
+ void mos_wrbeat(int32 barlength) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = barlength;
+-  oserror = _kernel_swi(Sound_QBeat, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_QBeat, &regs);
+ }
+ 
+ /*
+@@ -502,11 +534,9 @@ void mos_wrbeat(int32 barlength) {
+ ** returns the current microbeat.
+ */
+ int32 mos_rdbeat(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = 0;
+-  oserror = _kernel_swi(Sound_QBeat, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_QBeat, &regs);
+   return regs.r[0];
+ }
+ 
+@@ -515,11 +545,9 @@ int32 mos_rdbeat(void) {
+ ** returns the number of microbeats in a bar.
+ */
+ int32 mos_rdbeats(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = -1;
+-  oserror = _kernel_swi(Sound_QBeat, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_QBeat, &regs);
+   return regs.r[0];
+ }
+ 
+@@ -527,22 +555,18 @@ int32 mos_rdbeats(void) {
+ ** 'mos_wrtempo' implements the Basic statement 'TEMPO'
+ */
+ void mos_wrtempo(int32 x) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = x;
+-  oserror = _kernel_swi(Sound_QTempo, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_QTempo, &regs);
+ }
+ 
+ /*
+ ** 'mos_rdtempo' emulates the Basic function 'TEMPO'
+ */
+ int32 mos_rdtempo(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = 0;
+-  oserror = _kernel_swi(Sound_QTempo, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_QTempo, &regs);
+   return regs.r[0];
+ }
+ 
+@@ -550,12 +574,10 @@ int32 mos_rdtempo(void) {
+ **'mos_voice' attaches the voice named to a voice channel
+ */
+ void mos_voice(int32 channel, char *name) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = channel;
+   regs.r[1] = (int)(name);
+-  oserror = _kernel_swi(Sound_AttachNamedVoice, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_AttachNamedVoice, &regs);
+ }
+ 
+ /*
+@@ -563,24 +585,20 @@ void mos_voice(int32 channel, char *name) {
+ ** is define to set the number of voice channels to be used
+ */
+ void mos_voices(int32 count) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = count;    /* Number of voice channels to usse */
+   regs.r[1] = 0;
+   regs.r[2] = 0;
+   regs.r[3] = 0;
+   regs.r[4] = 0;
+-  oserror = _kernel_swi(Sound_Configure, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_Configure, &regs);
+ }
+ 
+ void mos_stereo(int32 channel, int32 position) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = channel;
+   regs.r[1] = position;
+-  oserror = _kernel_swi(Sound_Stereo, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(Sound_Stereo, &regs);
+ }
+ 
+ /*
+@@ -588,10 +606,8 @@ void mos_stereo(int32 channel, int32 position) {
+ ** timer
+ */
+ static int32 read_monotonic(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+-  oserror = _kernel_swi(OS_ReadMonotonicTime, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ReadMonotonicTime, &regs);
+   return regs.r[0];     /* Value of timer is returned in R0 */
+ }
+ 
+@@ -618,6 +634,7 @@ void mos_waitdelay(int32 delay) {
        error(ERR_CMDFAIL, oserror->errmess);
        return;
      }
@@ -6675,7 +8724,7 @@ index cfe0165..1c7741c 100644
      if (regs.r[2]==ESC || basicvars.escape) break;      /* Escape was pressed - Escape from wait */
      delay = target-read_monotonic();
    } while (delay>0);
-@@ -2474,8 +2514,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
+@@ -2474,8 +2491,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
  size_t mos_getswinum(char *name, int32 length, int32 inxflag) {
    int32 ptr;
    int32 xflag=0;
@@ -6741,7 +8790,7 @@ index 1153e34..e6e2161 100644
      inregs[0].i=swino-256;
      swino=SWI_OS_WriteC;
 diff --git a/src/riscos.c b/src/riscos.c
-index 01394ff..c7aff94 100644
+index 01394ff..9575a08 100644
 --- a/src/riscos.c
 +++ b/src/riscos.c
 @@ -55,6 +55,9 @@
@@ -6754,7 +8803,23 @@ index 01394ff..c7aff94 100644
  
  /* RISC OS 3.5 and later mode descriptor */
  
-@@ -119,10 +122,30 @@ void emulate_vdustr(char *string, int32 length) {
+@@ -93,6 +96,15 @@ void emulate_vdu(int32 charvalue) {
+   if (charvalue ==  asc_CR) basicvars.xtab = 0;
+ }
+ 
++/*
++** 'call_swi' makes a RISC OS call and gives an error if it fails. The
++** results replace the parameters in 'regs'. It is also used by mos.c
++*/
++void call_swi(int number, _kernel_swi_regs *regs) {
++  _kernel_oserror *oserror = _kernel_swi(number, regs, regs);
++  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++}
++
+ /*
+ ** 'emulate_vdustr' is called to write a character string to the screen
+ */
+@@ -119,10 +131,30 @@ void emulate_vdustr(char *string, int32 length) {
  void emulate_printf(char *format, ...) {
    int32 length;
    va_list parms;
@@ -6786,7 +8851,59 @@ index 01394ff..c7aff94 100644
    emulate_vdustr(text, length);
  }
  
-@@ -305,6 +328,10 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
+@@ -131,14 +163,12 @@ void emulate_printf(char *format, ...) {
+ ** returns the value of the specified VDU variable
+ */
+ size_t emulate_vdufn(int variable) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   int vdublock[2];
+   vdublock[0] = variable;
+   vdublock[1] = -1;
+   regs.r[0] = regs.r[1] = (int) vdublock;
+-  oserror = _kernel_swi(OS_ReadVduVariables, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ReadVduVariables, &regs);
+   return vdublock[0];
+ }
+ 
+@@ -178,7 +208,6 @@ void emulate_mode(int32 mode) {
+ ** 'levels' intensity levels
+ */
+ static void make_grey_palette(int levels) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   int palette[256], intensity, step, col;
+   step = 255 / (levels - 1);
+@@ -192,8 +221,7 @@ static void make_grey_palette(int levels) {
+   regs.r[2] = (int) &palette[0];
+   regs.r[3] = 0;
+   regs.r[4] = 0;
+-  oserror = _kernel_swi(ColourTrans_WritePalette, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_WritePalette, &regs);
+ }
+ 
+ /*
+@@ -228,7 +256,6 @@ static void set_mode31(int32 xres, int32 yres, int32 bpp) {
+ ** descriptors, that is, RISC OS 3.5 and later
+ **/
+ static void set_modedesc(int32 xres, int32 yres, int32 bpp, int32 rate) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   mode_desc mode;
+ 
+@@ -271,8 +298,7 @@ static void set_modedesc(int32 xres, int32 yres, int32 bpp, int32 rate) {
+   }
+   regs.r[0] = 0;        /* Use OS_ScreenMode 0 - set screen mode */
+   regs.r[1] = (int) &mode;
+-  oserror = _kernel_swi(OS_ScreenMode, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ScreenMode, &regs);
+ }
+ 
+ /*
+@@ -305,6 +331,10 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
    }
    greyscale = colours == 0;
    if (greyscale) colours = greys;
@@ -6797,16 +8914,131 @@ index 01394ff..c7aff94 100644
  
  /* Set up the mode descriptor */
  
-@@ -603,7 +630,7 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+@@ -365,15 +395,13 @@ void emulate_modestr(int32 xres, int32 yres, int32 colours, int32 greys, int32 x
+ ** mode descriptor block
+ */
+ int32 emulate_modefn(void) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   if (riscos31) return (_kernel_osbyte(READ_CHARCURSOR, 0, 0) >> BYTESHIFT) & BYTEMASK;
+ 
+ /* RISC OS 3.5 or later */
+ 
+   regs.r[0] = 1;        /* Return mode specifier for the current screen mode */
+-  oserror = _kernel_swi(OS_ScreenMode, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ScreenMode, &regs);
+   return regs.r[1];     /* Mode specifier is returned in R1 */
+ }
+ 
+@@ -383,13 +411,11 @@ int32 emulate_modefn(void) {
+ ** graphics functions are just pre-packaged calls to this one
+ */
+ void emulate_plot(int32 code, int32 x, int32 y) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = code;
+   regs.r[1] = x;
+   regs.r[2] = y;
+-  oserror = _kernel_swi(OS_Plot, &regs, &regs);
+-  if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_Plot, &regs);
+ }
+ 
+ /*
+@@ -397,12 +423,10 @@ void emulate_plot(int32 code, int32 x, int32 y) {
+ ** the colour number of the point (x,y) on the screen
+ */
+ int32 emulate_pointfn(int32 x, int32 y) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = x;
+   regs.r[1] = y;
+-  oserror = _kernel_swi(OS_ReadPoint, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ReadPoint, &regs);
+   return regs.r[2];         /* OS_ReadPoint returns the colour number in R2 */
+ }
+ 
+@@ -411,12 +435,10 @@ int32 emulate_pointfn(int32 x, int32 y) {
+ ** a function
+ */
+ int32 emulate_tintfn(int32 x, int32 y) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = x;
+   regs.r[1] = y;
+-  oserror = _kernel_swi(OS_ReadPoint, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(OS_ReadPoint, &regs);
+   return regs.r[3];         /* OS_ReadPoint returns the tint number in R3 */
+ }
+ 
+@@ -523,14 +545,12 @@ void emulate_gcol(int32 action, int32 colour, int32 tint) {
+ ** otherwise the foreground colour is altered
+ */
+ int32 emulate_gcolrgb(int32 action, int32 background, int32 red, int32 green, int32 blue) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = (blue << 24) + (green << 16) + (red << 8);
+   regs.r[4] = action;
+   regs.r[3] = 0;
+   if (background) regs.r[3] = 128;
+-  oserror = _kernel_swi(ColourTrans_SetGCOL, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_SetGCOL, &regs);
+   return emulate_colourfn(red, green, blue);
+ }
+ 
+@@ -541,14 +561,12 @@ int32 emulate_gcolrgb(int32 action, int32 background, int32 red, int32 green, in
+ ** number, which it probably is not. This needs to be checked
+ */
+ void emulate_gcolnum(int32 action, int32 background, int32 colnum) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = colnum;
+   regs.r[3] = 0;
+   regs.r[4] = action;
+   if (background) regs.r[3] = 128;      /* Set background colour */
+-  oserror = _kernel_swi(ColourTrans_SetColour, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_SetColour, &regs);
+ }
+ 
+ /*
+@@ -578,13 +596,11 @@ void emulate_mapcolour(int32 colour, int32 physcolour) {
+ ** statement
+ */
+ int32 emulate_setcolour(int32 background, int32 red, int32 green, int32 blue) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = (blue << 24) + (green << 16) + (red << 8);
+   regs.r[3] = 0;
+   if (background) regs.r[3] = 128;      /* Set background colour */
+-  oserror = _kernel_swi(ColourTrans_SetTextColour, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_SetTextColour, &regs);
+   return emulate_colourfn(red, green, blue);
+ }
+ 
+@@ -598,14 +614,12 @@ int32 emulate_setcolour(int32 background, int32 red, int32 green, int32 blue) {
+ ** this is probably incorrect
+ */
+ void emulate_setcolnum(int32 background, int32 colnum) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
    regs.r[0] = colnum;
    regs.r[3] = 512;              /* Set text colour */
    regs.r[4] = 0;
 -  if (background) regs.r[3] = 128;      /* Set background colour */
+-  oserror = _kernel_swi(ColourTrans_SetColour, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
 +  if (background) regs.r[3] |= 128;     /* Set background colour */
-   oserror = _kernel_swi(ColourTrans_SetColour, &regs, &regs);
-   if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_SetColour, &regs);
  }
-@@ -613,6 +640,10 @@ void emulate_setcolnum(int32 background, int32 colnum) {
+ 
+ /*
+@@ -613,6 +627,10 @@ void emulate_setcolnum(int32 background, int32 colnum) {
  ** statement
  */
  void emulate_defcolour(int32 colour, int32 red, int32 green, int32 blue) {
@@ -6817,25 +9049,38 @@ index 01394ff..c7aff94 100644
    emulate_vdu(VDU_LOGCOL);
    emulate_vdu(colour);
    emulate_vdu(16);      /* Set both flash palettes for logical colour to given colour */
-@@ -686,7 +717,17 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
+@@ -628,11 +646,9 @@ void emulate_defcolour(int32 colour, int32 red, int32 green, int32 blue) {
+  * blue components passed to it.
+  */
+ int32 emulate_colourfn(int32 red, int32 green, int32 blue) {
+-  _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = (blue << 24) + (green << 16) + (red << 8);
+-  oserror = _kernel_swi(ColourTrans_ReturnGCOL, &regs, &regs);
+-  if (oserror != NIL) error(ERR_CMDFAIL, oserror->errmess);
++  call_swi(ColourTrans_ReturnGCOL, &regs);
+   return regs.r[0];
+ }
+ 
+@@ -686,7 +702,17 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
  void emulate_drawrect(int32 x1, int32 y1, int32 width, int32 height, boolean isfilled) {
    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1, y1);
    if (isfilled)
 +#ifdef TARGET_TUBE
 +  if (plotrect)
-+    emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
+     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
 +  else {        /* Use two triangles */
 +    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1 + width, y1);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1, y1 + height);
 +    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1 + width, y1 + height);
 +  }
 +#else
-     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
++    emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
 +#endif
    else {
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, width, 0);
      emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, 0, height);
-@@ -735,6 +776,16 @@ boolean init_screen(void) {
+@@ -735,6 +761,16 @@ boolean init_screen(void) {
    regs.r[2] = 255;
    _kernel_swi(OS_Byte, &regs, &regs);
    riscos31 = regs.r[1] < 0xA5;          /* OS Version is returned in R1 */
@@ -6964,9 +9209,18 @@ index 7090504..8d90637 100644
  #define AND_INT(x) basicvars.stacktop.intsp->intvalue&=(x)
  #define AND_UINT8(x) basicvars.stacktop.uint8sp->uint8value&=(x)
 diff --git a/src/statement.c b/src/statement.c
-index b1222f2..b8ee99f 100644
+index b1222f2..461ca2c 100644
 --- a/src/statement.c
 +++ b/src/statement.c
+@@ -217,7 +217,7 @@ static void flag_badline(void) {
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   DEBUGFUNCMSGOUT;
+-  error(*basicvars.current);
++  warning(*basicvars.current);
+ }
+ 
+ /*
 @@ -462,6 +462,9 @@ void exec_fnstatements(byte *lp) {
  ** or the main program
  */
@@ -7089,8 +9343,116 @@ index 8aae47a..ecc8489 100644
  
  #ifndef MAXRECDEPTH
  #define MAXRECDEPTH 4096
+diff --git a/src/tokens.c b/src/tokens.c
+index 2158f37..306ffe9 100644
+--- a/src/tokens.c
++++ b/src/tokens.c
+@@ -531,7 +531,7 @@ static int32 convert_lineno(void) {
+   }
+   if (line>MAXLINENO) {
+     lasterror = ERR_LINENO;
+-    error(WARN_LINENO); /* Line number is too large */
++    warning(WARN_LINENO); /* Line number is too large */
+     line = 0;
+     while (*lp>='0' && *lp<='9') lp++;  /* Skip any remaining digits in line number */
+   }
+@@ -734,7 +734,7 @@ static void copy_token(void) {
+     copy_keyword(n);
+   else {        /* Cannot find token value */
+     lasterror = ERR_SYNTAX;
+-    error(WARN_BADTOKEN);
++    warning(WARN_BADTOKEN);
+   }
+   DEBUGFUNCMSGOUT;
+ }
+@@ -816,7 +816,7 @@ static void copy_number(void) {
+     }
+     if (digits == 0) {  /* Number contains no digits */
+       lasterror = ERR_SYNTAX;
+-      error(WARN_BADHEX);
++      warning(WARN_BADHEX);
+     }
+     break;
+   case '%':             /* Binary number */
+@@ -827,7 +827,7 @@ static void copy_number(void) {
+     }
+     if (digits == 0) {  /* Number contains no digits */
+       lasterror = ERR_SYNTAX;
+-      error(WARN_BADBIN);
++      warning(WARN_BADBIN);
+     }
+     break;
+   default:              /* Integer or floating point number */
+@@ -890,7 +890,7 @@ static void copy_string(void) {
+     lp++;               /* Skip to character after the '"' */
+   else {
+     lasterror = ERR_QUOTEMISS;
+-    error(WARN_QUOTEMISS);      /* No terminating '"' found */
++    warning(WARN_QUOTEMISS);      /* No terminating '"' found */
+     store('"');
+   }
+   DEBUGFUNCMSGOUT;
+@@ -913,7 +913,7 @@ static void copy_other(void) {
+     brackets--;
+     if (brackets < 0) { /* More ')' than '(' */
+       lasterror = ERR_LPMISS;
+-      error(WARN_PARNEST);
++      warning(WARN_PARNEST);
+     }
+     break;
+   case 172:         /* This is a hi-bit char and causes a compiler warning if used directly */
+@@ -1077,11 +1077,11 @@ static void tokenise_source(char *start, boolean haslineno) {
+   next--;                               /* So that the next byte will overwrite the NUL */
+   if (brackets<0) {                     /* Too many ')' in line */
+     lasterror = ERR_LPMISS;
+-    error(WARN_RPAREN);
++    warning(WARN_RPAREN);
+   }
+   else if (brackets>0) {                /* Too many '(' in line */
+     lasterror = ERR_RPMISS;
+-    error(WARN_RPMISS);
++    warning(WARN_RPMISS);
+   }
+   DEBUGFUNCMSGOUT;
+ }
+@@ -1252,7 +1252,7 @@ static void do_number(void) {
+     if (p == NIL) {
+       lasterror = ERR_BADEXPR;
+       DEBUGFUNCMSGOUT;
+-      error(value);     /* Error found in number - flag it */
++      warning(value);     /* Error found in number - flag it */
+       return;
+     }
+     source = p-CAST(&tokenbase[0], char *);     /* Figure out new value of 'source' */
+@@ -2209,7 +2209,7 @@ void reset_linenums(byte *bp) {
+     else if (*bp == BASTOKEN_XLINENUM) {   /* Line number missing - Issue a warning */
+       byte *savedcurr = basicvars.current;
+       basicvars.current = bp;   /* Ensure error message shows the line number of the bad line */
+-      error(WARN_LINEMISS, GET_LINENUM(bp));
++      warning(WARN_LINEMISS, GET_LINENUM(bp));
+       basicvars.current = savedcurr;
+       sp+=1+LINESIZE;   /* Skip the line number in the source */
+     }
+@@ -2469,7 +2469,7 @@ int32 reformat(byte *tp, byte *tokenbuf, int32 ftype) {
+                 p = bbcbyte_token[token2-ACORN_OTHER];          /* C7      */
+               } else {
+                 if(token-ACORNCMD_LOWEST >= 18) {
+-                  error(WARN_BADTOKEN);
++                  warning(WARN_BADTOKEN);
+                 } else {
+                   p = command_token[token-ACORNCMD_LOWEST];       /* C7 8E+n */
+                 }
+@@ -2485,7 +2485,7 @@ int32 reformat(byte *tp, byte *tokenbuf, int32 ftype) {
+                 p = bbcbyte_token[token2-ACORN_OTHER];          /* C6      */
+               } else {
+                 if (token-ACORNOTH_LOWEST >= 8) {
+-                  error(WARN_BADTOKEN);
++                  warning(WARN_BADTOKEN);
+                 } else {
+                   p = other_token[token-ACORNOTH_LOWEST];
+                 }
 diff --git a/src/variables.c b/src/variables.c
-index df5a2cf..0124c97 100644
+index df5a2cf..ed6f32e 100644
 --- a/src/variables.c
 +++ b/src/variables.c
 @@ -112,6 +112,28 @@ static void remove_variable(variable *vptoremove, variable *newvp) {
@@ -7252,3 +9614,16 @@ index df5a2cf..0124c97 100644
    vp->varentry.vararray = ap;
  /* Now zeroise all the array elememts */
    if (vp->varflags==VAR_INTARRAY)
+@@ -820,11 +848,7 @@ static void scan_parmlist(variable *vp) {
+       count++;
+       if (*basicvars.current!=',') break;       /* There is nothing more to do */
+     } while(TRUE);
+-    if (*basicvars.current!=')') {
+-      error(ERR_CORPNEXT);
+-      return;
+-    }
+-    basicvars.current++;        /* Move past ')' */
++    need_token(')', ERR_CORPNEXT);        /* Move past ')' */
+   }
+   if (*basicvars.current==':') basicvars.current++;     /* Body of procedure starts on same line as 'DEF PROC/FN' */
+   while (*basicvars.current==asc_NUL) { /* Body of procedure starts on next line */
