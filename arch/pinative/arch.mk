@@ -17,7 +17,7 @@ OBJCOPY := $(TOOLS)objcopy
 
 # The other CPUs' compilers give every enum 32 bits
 ARCH := -marm -march=armv6zk -mfpu=vfpv2 -mfloat-abi=hard -fno-short-enums -fno-exceptions
-FAST_FLAGS := -O2
+FAST_FLAGS :=			# -O2 is hardly faster than the usual -Os, and Brandy is 8 KB larger
 ROM_CPU :=
 API_BASE := 0x100000
 
@@ -28,13 +28,23 @@ EXTRA_TESTS :=
 $(B)/fdlibm/%.o: FLAGS += -D__LITTLE_ENDIAN
 $(B)/arch/native.o: FLAGS += -Ilibc/include
 
+# With UNIT=yes the compiler sees all of Brandy at once, when it is linked. This saves 4 KB. It passes the
+# tests, but is not the usual way as it saves so little
+UNIT ?= no
+ifeq ($(UNIT),yes)
+$(B)/brandy/%.o: FLAGS += -flto
+$(B)/fdlibm/%.o: FLAGS += -flto
+LINK := $(CC) $(ARCH) -nostdlib -Wl,--gc-sections,--no-warn-rwx-segments,--no-enum-size-warning
+LINK_OPTION := -Wl,
+endif
+
 define compile
 $(CC) $(FLAGS) -std=gnu99 -ffunction-sections -fdata-sections $(1) -MT $@ -MF $(@:.o=.d) -c $< -o $@
 endef
 
 # GCC's own library has the division that the CPU does not
 define link_program
-$(LINK) -T arch/pinative/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filter %.o, $^) \
+$(LINK) -T arch/pinative/program.ld $(LINK_OPTION)--defsym=BASE=$(1) $(LINK_OPTION)-Map=$@.map -o $@.elf $(filter %.o, $^) \
 	$$($(CC) $(ARCH) -print-libgcc-file-name)
 $(OBJCOPY) -O binary $@.elf $@
 endef

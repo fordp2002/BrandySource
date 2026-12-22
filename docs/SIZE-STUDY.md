@@ -96,7 +96,7 @@ The CPU cannot do real arithmetic, so the program brings its own. With a 68882 o
 This is a small part. Two costs could be measured:
 
 - Each function begins and ends with instructions that only a debugger needs: 7 KB.
-- The six busiest files are compiled for speed: 4 KB. On the Pi, with a newer compiler, the same choice costs 20 KB.
+- The six busiest files are compiled for speed: 4 KB. On the Pi, with a newer compiler, the same choice cost 8 KB, so it is no longer made there.
 
 Unused functions are only about 3 KB on the Pi, whose linker removes them. The ARM2's linker does not. Debugging code is already left out.
 
@@ -109,7 +109,7 @@ Measured sizes are of real builds. Estimates are marked.
 | **Done:** one set of routines for array arithmetic | 37 KB | 41 KB | Some speed in array sums, as above |
 | **Done:** the text of `HELP` in a file on the disc | 28 KB | 26 KB | `HELP` needs that disc |
 | 1. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
-| 2. Compile everything for size | 4 KB | 20 KB before the rewrite | Speed. The Pi can spare it, but the ARM2 cannot |
+| 2. Compile everything for size. **Done for the Pi** | 4 KB | 8 KB | Speed: very little on the Pi, but the ARM2 cannot spare it |
 | 3. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
 | 4. Pack the file. It unpacks itself when it starts | 122 KB on disc | 97 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
 | 5. Thumb-2 code, on a Pi 2 or later only | | About 53 KB before the rewrite | A separate program for the first Pi and Zero |
@@ -118,14 +118,14 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## Does the size matter?
 
-- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version is 288 bytes too large, and the ARM2's is far too large. Packed, there is room for `BHELP` and programs too. None of this has been tried.
+- **On a DFS or MMFS disc, yes.** One side of 80 tracks holds 204,288 bytes. The Pi's version fits, with about 8 KB left on that side. The ARM2's does not. Packed, there is room for `BHELP` and programs too. None of this has been tried.
 - **On a 1 MB 68000, somewhat.** Each 10 KB saved is 10 KB more for BASIC programs.
 - **Loading from a floppy**, yes: the time is in proportion.
 - **With 4 MB or a Pi, hardly.**
 
 ## A machine with little memory
 
-The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 141 KB, and 128 KB if the compiler sees the whole program at once. It has not been run there.
+The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 141 KB of code and constants, and 10 KB of variables. It has not been run there.
 
 What Brandy takes besides its code matters as much. If there is less than 1 MB:
 
@@ -142,10 +142,23 @@ So a string there can have 16,384 characters, not 65,536. A longer line in a fil
 
 The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves 168 KB free, and the 68000's 193 KB.
 
+## Compiling Brandy as one unit
+
+A compiler that sees the whole program at once can leave out more. Measured for the Pi, with `FAST_FLAGS=-O2` for the six busiest files compiled for speed and `UNIT=yes` for one unit:
+
+| Pi version | Bytes |
+| --- | ---: |
+| The six busiest files compiled for speed, as before | 204,576 |
+| **All compiled for size, as now** | 196,160 |
+| One unit, busiest files for speed | 219,984 |
+| One unit, all for size | 191,760 |
+
+The last passes every test for both Pis. In the emulator, compiling for size made six short tests of speed at most 9% slower, and most of them no slower. A real Pi has not been tried. For the Pico 2, one unit saves only about 3.5 KB. It is an option for the Pi, and off.
+
 ## What I suggest
 
 1. **Change 1**, for the ARM2. Speed does not suffer.
-2. **Change 2 for the Pi only.**
+2. **Change 2 for the Pi only.** Done.
 3. **Look for the same repetition in the rest**, beginning with assignment, expressions and the statements, and measure each piece in the same way.
 4. **Change 4**, which lets Brandy go on DFS and MMFS discs.
 
