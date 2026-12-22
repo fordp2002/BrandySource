@@ -12,7 +12,6 @@
 
 #include "mosapi.h"
 
-#define MACHINE_NAME "ARM"		/* In the banner */
 #define THIS_MACHINE MACHINE_ARM
 #define THIS_ABI ABI_APCS_26
 
@@ -30,8 +29,14 @@
 	"Prefetch abort", \
 	"Data abort", \
 	"Address exception"
+#define EXCEPTION_DIVIDE -1	/* Which of them is division by 0, or -1 if that is not an exception */
 
 /* Returns the first address after the RAM */
 unsigned int find_memory_limit(void);
+
+/* Returns the exact CPU, and sets the features: see mosapi.h */
+unsigned int identify_cpu(unsigned int *features);
+
+void new_code(void *address, unsigned int length);
 
 #endif

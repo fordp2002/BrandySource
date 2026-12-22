@@ -62,7 +62,14 @@ typedef struct
 	unsigned int pointer;
 } mos_gbpb;
 
-#define MOS_API_VERSION 2
+/* What a CPU has besides its plain instructions: bits in features */
+#define FEATURE_FPU 1
+#define FEATURE_MMU 2
+#define FEATURE_CACHE 4	/* Which may hold old instructions, so new_code matters */
+
+#define DIVISION_BY_ZERO 18	/* The number of that exception, BASIC's for the error. Others have 255. */
+
+#define MOS_API_VERSION 3
 
 typedef struct
 {
@@ -93,6 +100,14 @@ typedef struct
 	unsigned int memory_start;	/* The first address a program may use */
 	unsigned int machine;
 	unsigned int abi;
+	/* From version 3 */
+	unsigned int cpu;	/* The exact one: 2 for an ARM2, or 68000, 68010 and so on */
+	unsigned int features;
+	/* To be called after writing instructions to memory, and before running them */
+	void (*new_code)(void *address, unsigned int length);
+	/* When an instruction cannot be obeyed, handler is called with a description, on the ROM's stack.
+	   If it returns, or is NULL, the ROM prints that and ends the program. */
+	void (*on_exception)(void (*handler)(const mos_error *error));
 } mos_api;
 
 #endif

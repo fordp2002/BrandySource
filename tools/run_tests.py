@@ -24,11 +24,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import graphics
 import make_adfs
-from beeb import BUILD, CPU_BUILD, ROOT, Beeb, TimedOut, free_port
+from beeb import BUILD, CPU, CPU_BUILD, ROOT, Beeb, TimedOut, free_port
 
 OUTPUT = os.path.join(CPU_BUILD, "test")
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
+# The byte order, the kind of CPU and the calling convention that a program's header has
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0)}[CPU]
+HAS_BRANDY = os.path.exists(os.path.join(CPU_BUILD, "BRANDY"))
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
 
 
@@ -40,8 +43,8 @@ def read(name):
 def make_disc(path):
 	if os.path.exists(path):
 		os.remove(path)		# Or make_adfs would keep what the last test saved
-	files = [
-		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
+	files = [f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"] if HAS_BRANDY else []
+	files += [
 		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
 		f"{CPU_BUILD}/tests/api,API,100000,100000",
 	]
@@ -51,14 +54,15 @@ def make_disc(path):
 			files.append(f"{TESTS}/{name},{stem.upper()}")
 	# Files that the ROM must refuse to enter: machine code for something else, and its own kind of
 	# program but for another CPU, or needing a newer ROM
+	order, machine, abi = HEADER
 	for name, words in (
 		("FOREIGN", (0x4C, 0, 0, 0, 0)),
-		("WRONGCPU", (0, 0x72506F43, 1, 4, 0)),
-		("TOONEW", (0, 0x72506F43, 9999, 40, 1)),
+		("WRONGCPU", (0, 0x72506F43, 1, 62, 0)),
+		("TOONEW", (0, 0x72506F43, 9999, machine, abi)),
 	):
 		program = os.path.join(OUTPUT, name)
 		with open(program, "wb") as file:
-			file.write(struct.pack("<5I", *words))
+			file.write(struct.pack(order + "5I", *words))
 		files.append(program + f",{name},80000,80000")
 	for name, chosen, brandy, end in (
 		("GBRANDY", graphics.SCENES, True, "\n"),
@@ -96,7 +100,7 @@ def expect_in(what, got, wanted):
 def test_arith(beeb):
 	"""The compiler's arithmetic and printf() give what they give on a PC."""
 	beeb.type("ARITH")
-	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"))
+	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"), 100)
 	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read("arith.txt").splitlines())
 
 
@@ -108,11 +112,18 @@ def test_api(beeb):
 	beeb.wait_for("Not a program for this co-processor")
 	beeb.type("TOONEW")
 	beeb.wait_for("Program needs a newer co-processor ROM")
-	beeb.start_brandy()
+	if HAS_BRANDY:
+		beeb.start_brandy()
 
 
 def test_model_b_api(beeb):
 	"""api.c on a Model B."""
+	test_api(beeb)
+
+
+def test_floppy_api(beeb):
+	"""api.c on a floppy disc, from which each byte comes with an interrupt."""
+	beeb.type("DIR :4")
 	test_api(beeb)
 
 
@@ -360,23 +371,24 @@ def compare_graphics(beeb, test, letter="G", chosen=graphics.SCENES, different=(
 
 
 KEEP_PICTURES = "KEEP_PICTURES" in os.environ
-FLOPPY = os.path.join(OUTPUT, "floppy.adl")
 OPTIONS = {
 	"two_megabytes": {"memory": 2},
 	"model_b": {"host": "b"},
 	"model_b_api": {"host": "b"},
 	"model_b_graphics": {"host": "b", "gxr": True},
 	"model_b_circles": {"host": "b", "gxr": True},
-	"floppy": {"floppy": FLOPPY},
+	"floppy": {"floppy": os.path.join(OUTPUT, "floppy.adl")},
+	"floppy_api": {"floppy": os.path.join(OUTPUT, "floppy_api.adl")},
 }
 
 
 def run(name):
 	started = time.monotonic()
 	try:
-		if name == "floppy":
-			make_disc(FLOPPY)
-		beeb = start(name, **OPTIONS.get(name, {}))
+		options = OPTIONS.get(name, {})
+		if "floppy" in options:
+			make_disc(options["floppy"])
+		beeb = start(name, **options)
 		try:
 			globals()["test_" + name](beeb)
 		finally:

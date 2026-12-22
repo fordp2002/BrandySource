@@ -44,4 +44,11 @@ void enter_program(const mos_api *api, unsigned int address);
 void set_transfer(unsigned int address, int type);
 void interrupts_on(void);
 
+/* In start.s or machine.c. They move 256 bytes through R3, which says that it has data when it is time to
+   read a byte or, in the other direction, to write one. The host keeps its own time, about 10
+   microseconds a byte. After the last, send_page() must send one more, which the host throws away, so
+   that R3 is not left asking for data. */
+void send_page(const unsigned char *page);
+void receive_page(unsigned char *page);
+
 #endif

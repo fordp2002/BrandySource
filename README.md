@@ -18,6 +18,7 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make setup     once: Beebium's ARM with multiply, a 68000, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh
+	make test CPU=m68k   the 68000's ROM and arithmetic; it has no Brandy yet
 	make compare   Brandy against Acorn's BASIC IV and ARM BASIC
 	make run       a Master 128 to use: type *BRANDY
 
@@ -52,7 +53,7 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls |
-| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2` is the only one so far |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, and `arch/m68k` for the 68000 |
 | `beebium/tube-68000` | A 68000 co-processor for Beebium, for the 68000 version to come. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |

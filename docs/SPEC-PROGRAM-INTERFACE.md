@@ -4,7 +4,7 @@
 
 **Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
 
-Everything here is built and tested on the ARM2. What section 7 says about other CPUs is a plan.
+Everything here is built and tested on the ARM2, and all but section 7 on the 68000. What section 7 says about other CPUs is a plan.
 
 ## 1. How a program arrives
 
@@ -70,8 +70,23 @@ A platform must leave at least 256 KB free for BASIC programs after the ROM, Bra
 | `memory_start` | `unsigned int` | The first address that a program may use | 2 |
 | `machine` | `unsigned int` | The kind of CPU (section 6) | 2 |
 | `abi` | `unsigned int` | The calling convention (section 6) | 2 |
+| `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2, or 68000, 68010, 68020, 68030 or 68040 | 3 |
+| `features` | `unsigned int` | What else the CPU has: 1 for a floating point unit, 2 for an MMU, 4 for caches. Add them together | 3 |
+| `new_code` | Function | `void new_code(void *address, unsigned int length)`. To be called after writing instructions to memory and before running them, as a cache may hold what was there before | 3 |
+| `on_exception` | Function | See below | 3 |
 
 `command_line` is what was typed, so it can begin with `*`, spaces, `/` or `RUN`. The C library's start-up code turns it into `argc` and `argv`. For a program started by OSBYTE 142 it is empty.
+
+**Exceptions.** When the CPU cannot obey an instruction, the ROM prints what happened and where, and ends the program. A program can deal with it instead:
+
+```c
+void on_exception(void (*handler)(const mos_error *error));
+```
+
+- `handler` is called with a description of the exception. The number is 18 for a division by 0 and 255 for any other. Not every CPU has an exception for division by 0: the ARM has no instruction to divide.
+- It runs on the ROM's stack, with interrupts on. It cannot return to the program, but can use `longjmp()`. If it returns, the ROM does as it would have without it.
+- It is called once. The program must call `on_exception` again to be told of the next. `NULL` cancels it.
+- It ends with the program.
 
 **Changing the table**
 
@@ -192,6 +207,18 @@ New interfaces should use `<stdint.h>` types.
 | R0 at entry | `api` |
 | Brandy's load and execution addresses | `&8000`, `&8000` |
 
+### The 68000 platform
+
+| Item | Value |
+| --- | --- |
+| `memory_start` | `&8000` |
+| `memory_limit` | `&100000`, `&3E0000` or `&FE0000` for 1, 4 or 16 MB |
+| `machine`, `abi` | 4, 0 |
+| Mode at entry | Supervisor, with the interrupt mask at 0 |
+| `api` at entry | On the stack, above the return address |
+
+A program must not read the status register, and must touch no odd address with more than a byte, so that it runs on the whole family.
+
 ## 10. Checks
 
 | Check | Test |
@@ -200,6 +227,7 @@ New interfaces should use `<stdint.h>` types.
 | It sees the right amount of memory | `two_megabytes` |
 | A program loads and runs at another address, `&100000` | `api` |
 | The table's version, size and values | `api` |
+| New machine code, and exceptions | `api` |
 | Programs for something else, for another CPU, or needing a newer ROM are refused | `api` |
 | `CALL` and `USR` to machine code: registers, each type of variable, changing them, and errors | `call` |
 | A full 64 variables, and code that uses all of the 16 KB of stack | None |
@@ -207,6 +235,8 @@ New interfaces should use `<stdint.h>` types.
 ## 11. Changes from draft 1
 
 The project plan had the ROM load ELF files and choose where they go. The owner decided on 22 December 2026 to keep to the filing system's addresses, so ELF loading and relocation have gone. `CALL` now follows the Archimedes in place of the plan's own form. The three fields of version 2 are in the ROM, with `memory_start` now meaning the lowest address for programs.
+
+Version 3 of the table came with the 68000: `cpu`, `features`, `new_code` and `on_exception`.
 
 ## 12. Sources
 

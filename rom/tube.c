@@ -110,40 +110,7 @@ static const mos_error *take_error(void)
 #define BEGIN_CALL() if (error_pending || save_context()) { return take_error(); } call_active = 1
 #define END_CALL() call_active = 0; return 0
 
-/*
- * R3 says that it has data when it is time to read a byte or, in the other direction, to write
- * one. The host keeps its own time, about 10 microseconds a byte.
- */
-static void wait_for_turn(void)
-{
-	while ((TUBE_STATUS(3) & DATA_AVAILABLE) == 0)
-	{
-	}
-}
-
-static void send_page(const unsigned char *page)
-{
-	int n;
-	for (n = 0; n < 256; n++)
-	{
-		wait_for_turn();
-		TUBE_DATA(3) = page[n];
-	}
-	wait_for_turn();
-	TUBE_DATA(3) = 0;	/* One more, which the host throws away, so that R3 is not left asking for data */
-}
-
-static void receive_page(unsigned char *page)
-{
-	int n;
-	for (n = 0; n < 256; n++)
-	{
-		wait_for_turn();
-		page[n] = TUBE_DATA(3);
-	}
-}
-
-/* Called by start.s in IRQ mode. Returns 1 to abandon the call under way. */
+/* Called by start.s for an IRQ. Returns 1 to abandon the call under way. */
 int irq_handler(void)
 {
 	if (TUBE_STATUS(1) & DATA_AVAILABLE)

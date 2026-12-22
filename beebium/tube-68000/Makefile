@@ -9,6 +9,7 @@
 #   WORKING   the directory with the clone of Moira and the 68000 compiler
 #   B         where to build
 #   OUTPUT    where the plug-in goes, for Beebium's --extension-dir
+#   ROM       the 68000's CoPro ROM, for the test
 
 NAME := brandysource-68000-coprocessor
 BEEBIUM_LIB ?= /opt/beebium/lib
@@ -32,7 +33,7 @@ LINK := -L$(BEEBIUM_LIB) -Wl,-rpath,$(BEEBIUM_LIB) -Wl,--no-as-needed -lbeebium_
 all: $(OUTPUT)/$(NAME)/$(NAME).so $(OUTPUT)/$(NAME)/manifest.json
 
 test: $(B)/test $(B)/test.rom
-	$(B)/test $(B)/test.rom
+	$(B)/test $(B)/test.rom $(ROM)
 
 $(OUTPUT)/$(NAME)/$(NAME).so: $(OBJS) $(B)/Extension.o $(B)/PluginAbiVersion.o
 	@mkdir -p $(@D)
@@ -49,7 +50,7 @@ $(B)/test: $(OBJS) $(B)/test.o
 $(B)/test.rom: test_rom.s
 	@mkdir -p $(@D)
 	$(M68K)as -m68000 -o $(B)/test_rom.o $<
-	$(M68K)ld -Ttext=0xFFFF0000 --oformat binary -o $@.new $(B)/test_rom.o
+	$(M68K)ld -e 0xFFFF0000 -Ttext=0xFFFF0000 --oformat binary -o $@.new $(B)/test_rom.o
 	truncate -s 16384 $@.new
 	mv $@.new $@
 

@@ -16,6 +16,9 @@ static unsigned char banner_shown = 0xFF;	/* 0xFF until the banner has been sent
 
 static const mos_error *api_oscli(const char *line);
 static const mos_error *api_osbyte(int a, int *x, int *y, int *carry);
+static void api_on_exception(void (*handler)(const mos_error *error));
+
+static void (*exception_handler)(const mos_error *error);	/* The program's */
 
 static mos_api api =
 {
@@ -39,7 +42,11 @@ static mos_api api =
 	tube_osfind,
 	MEMORY_START,
 	THIS_MACHINE,
-	THIS_ABI
+	THIS_ABI,
+	0,
+	0,
+	new_code,
+	api_on_exception
 };
 
 static void print(const char *s)
@@ -51,15 +58,6 @@ static void print(const char *s)
 			tube_oswrch('\r');
 		}
 		tube_oswrch(*s++);
-	}
-}
-
-static void print_hex(unsigned int value)
-{
-	int shift;
-	for (shift = 28; shift >= 0; shift -= 4)
-	{
-		tube_oswrch("0123456789ABCDEF"[(value >> shift) & 15]);
 	}
 }
 
@@ -149,30 +147,65 @@ static const mos_error *api_osbyte(int a, int *x, int *y, int *carry)
 	return error;
 }
 
-/* Called by start.s for an exception nothing should cause */
+static void api_on_exception(void (*handler)(const mos_error *error))
+{
+	exception_handler = handler;
+}
+
+static char *append(char *to, const char *s)
+{
+	while (*s != '\0')
+	{
+		*to++ = *s++;
+	}
+	return to;
+}
+
+/* Called by start.s, with nothing else on the ROM's stack. If this returns, the ROM starts again. */
 void exception(int kind, unsigned int address)
 {
 	static const char *const names[] =
 	{
 		EXCEPTION_NAMES
 	};
-	print("\n");
-	print(names[kind]);
-	print(" near &");
-	print_hex(address);
-	print("\n");
+	static mos_error error;
+	void (*handler)(const mos_error *error) = exception_handler;
+	char *message = append(append(error.message, names[kind]), " near &");
+	int shift;
+	for (shift = 28; shift >= 0; shift -= 4)
+	{
+		*message++ = "0123456789ABCDEF"[(address >> shift) & 15];
+	}
+	*message = '\0';
+	error.number = kind == EXCEPTION_DIVIDE ? DIVISION_BY_ZERO : 255;
+	exception_handler = 0;	/* It may cause another */
+	if (handler != 0)
+	{
+		handler(&error);
+	}
+	print_error(&error);
 }
 
 void rom_main(void)
 {
 	int enter;
 	api.memory_limit = find_memory_limit();
+	api.cpu = identify_cpu(&api.features);
 	interrupts_on();
 	if (banner_shown == 0xFF)
 	{
 		banner_shown = 0;
 		command[0] = '\r';
-		print("\nUniversal CoPro " MACHINE_NAME " ");
+		print("\nUniversal CoPro ");
+		if (api.machine == MACHINE_ARM)
+		{
+			print("ARM");
+		}
+		else
+		{
+			print_decimal(api.cpu);
+		}
+		print(" ");
 		print_decimal(api.memory_limit / 1024);
 		tube_start("K\n\n\r", &enter);
 		if (enter)

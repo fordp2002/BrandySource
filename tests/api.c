@@ -8,6 +8,7 @@
  * FOREIGN, WRONGCPU and TOONEW are made by run_tests.py.
  */
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,10 +16,23 @@
 #include "machine.h"
 
 #define NOT_LOADED_HERE 0x100000
+#define BLOCK_LENGTH 40000	/* Not a multiple of 256 */
 
 extern const mos_api *mos;
 
 static int bad;
+
+static jmp_buf before_exception;
+static mos_error exception_seen;
+
+/* Machine code: a function that returns 42, and an instruction that no CPU of the kind has */
+#ifdef __m68k__
+static const unsigned short returns_42[] = {0x702A, 0x4E75};	/* MOVEQ #42, D0: RTS */
+static const unsigned short undefined[] = {0x4AFC, 0x4E75};	/* ILLEGAL: RTS */
+#else
+static const unsigned int returns_42[] = {0xE3A0002A, 0xE1B0F00E};	/* MOV R0, #42: MOVS PC, R14 */
+static const unsigned int undefined[] = {0xEE000000, 0xE1B0F00E};	/* CDP, for a coprocessor */
+#endif
 
 static void check(const char *what, int got, int wanted)
 {
@@ -37,13 +51,60 @@ static int number(const mos_error *error)
 
 static void check_table(void)
 {
-	check("version", mos->version, 2);
+	check("version", mos->version, 3);
 	check("size", mos->size, sizeof(mos_api));
 	check("memory_start", mos->memory_start, 0x8000);
 	check("machine", mos->machine, THIS_MACHINE);
 	check("abi", mos->abi, THIS_ABI);
 	check("loaded high", (unsigned int)check_table >= NOT_LOADED_HERE, 1);
 	check("command line", strncmp(mos->command_line, "API HERE\r", 9), 0);
+}
+
+/* Runs a copy of some machine code. Each goes to the same place, so that a cache would matter. */
+static int run_code(const void *code, unsigned int length)
+{
+	static int copy[4];
+	memcpy(copy, code, length);
+	mos->new_code(copy, length);
+	return ((int (*)(void))copy)();
+}
+
+static void see_exception(const mos_error *error)
+{
+	exception_seen = *error;
+	longjmp(before_exception, 1);
+}
+
+static void check_exceptions(void)
+{
+#ifdef __m68k__
+	volatile int zero = 0;
+#endif
+	check("new code", run_code(returns_42, sizeof(returns_42)), 42);
+	mos->on_exception(see_exception);
+	if (setjmp(before_exception) == 0)
+	{
+		run_code(undefined, sizeof(undefined));
+		check("undefined instruction", 0, 1);
+	}
+	check("its number", exception_seen.number, 255);
+	check("its message", strstr(exception_seen.message, "nstruction near &0") != NULL, 1);
+#ifdef __m68k__
+	mos->on_exception(see_exception);
+	if (setjmp(before_exception) == 0)
+	{
+		check("division by 0", 7 / zero, 1);	/* GCC does not divide for 1 / zero */
+	}
+	check("division's number", exception_seen.number, DIVISION_BY_ZERO);
+	mos->on_exception(see_exception);
+	if (setjmp(before_exception) == 0)
+	{
+		check("odd address", *(volatile int *)(0x9001 + zero), 1);
+	}
+	check("odd address's message", strncmp(exception_seen.message, "Address error near &0", 21), 0);
+#endif
+	check("code after exceptions", run_code(returns_42, sizeof(returns_42)), 42);
+	mos->on_exception(NULL);
 }
 
 static void check_osbyte(void)
@@ -162,6 +223,68 @@ static void check_files(void)
 	check("a file deleted", a, 1);
 }
 
+static unsigned char pattern(unsigned int n)
+{
+	return n ^ (n >> 8) * 7;
+}
+
+static int is_pattern(const unsigned char *block)
+{
+	unsigned int n;
+	for (n = 0; n < BLOCK_LENGTH; n++)
+	{
+		if (block[n] != pattern(n))
+		{
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/* A block large enough to be sent in every way that the filing system has */
+static void check_blocks(void)
+{
+	unsigned char *block = malloc(BLOCK_LENGTH);
+	mos_file file;
+	mos_gbpb part;
+	int handle = 0;
+	int eof;
+	int a = 0;
+	unsigned int n;
+	for (n = 0; n < BLOCK_LENGTH; n++)
+	{
+		block[n] = pattern(n);
+	}
+	file.load = 0;
+	file.exec = 0;
+	file.start = (unsigned int)block;
+	file.end = (unsigned int)block + BLOCK_LENGTH;
+	check("save a block", number(mos->osfile(&a, "BLOCK", &file)), -1);
+	memset(block, 0, BLOCK_LENGTH);
+	file.load = (unsigned int)block;
+	file.exec = 0;	/* To this address, not the file's own */
+	a = 255;
+	check("load a block", number(mos->osfile(&a, "BLOCK", &file)), -1);
+	check("loaded", is_pattern(block), 1);
+	check("open for output", number(mos->osfind(0x80, "BLOCK2", &handle)), -1);
+	part.handle = handle;
+	part.address = (unsigned int)block;
+	part.count = BLOCK_LENGTH;
+	part.pointer = 0;
+	check("write a block", number(mos->osgbpb(2, &part, &eof)), -1);
+	check("close output", number(mos->osfind(0, NULL, &handle)), -1);
+	memset(block, 0, BLOCK_LENGTH);
+	check("open for input", number(mos->osfind(0x40, "BLOCK2", &handle)), -1);
+	part.handle = handle;
+	part.address = (unsigned int)block;
+	part.count = BLOCK_LENGTH;
+	part.pointer = 0;
+	check("read a block", number(mos->osgbpb(4, &part, &eof)), -1);
+	check("read", is_pattern(block), 1);
+	check("close input", number(mos->osfind(0, NULL, &handle)), -1);
+	free(block);
+}
+
 /* None of these is a program that this ROM can enter. */
 static void check_foreign(void)
 {
@@ -180,10 +303,12 @@ int main(int argc, char *argv[])
 {
 	check("argc", argc, 2);
 	check_table();
+	check_exceptions();
 	check_osbyte();
 	check_osword();
 	check_events();
 	check_files();
+	check_blocks();
 	check_foreign();
 	printf("BAD %d\n", bad);
 	return bad != 0;

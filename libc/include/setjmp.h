@@ -8,8 +8,13 @@
 #ifndef COPRO_SETJMP_H
 #define COPRO_SETJMP_H
 
-/* v1 to v6, sl, fp, sp and the return address */
+#ifdef __m68k__
+/* D2 to D7, A2 to A7 and the return address */
+typedef int jmp_buf[13];
+#else
+/* The ARM's v1 to v6, sl, fp, sp and the return address */
 typedef int jmp_buf[10];
+#endif
 typedef jmp_buf sigjmp_buf;
 
 int setjmp(jmp_buf env);

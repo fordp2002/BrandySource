@@ -4,9 +4,10 @@
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
  *
- *   test ROM
+ *   test ROM COPRO_ROM
  *
- * ROM is test_rom.s, assembled.
+ * ROM is test_rom.s, assembled. COPRO_ROM is the real one, tried here on the CPUs that the plug-in does
+ * not offer yet.
  */
 
 #include "Debug.hpp"
@@ -456,15 +457,65 @@ static void test_debugger()
 	check("write to the ROM refused", refused, true);
 }
 
+/* The CoPro ROM says at the start which CPU and how much memory it has found */
+static void test_copro_rom(const std::vector<uint8_t> &rom)
+{
+	using moira::CPUModel;
+	const struct
+	{
+		CPUModel model;
+		const char *name;
+		uint32_t features;	/* As in mosapi.h: 1 for an FPU, 2 for an MMU, 4 for caches. A 68EC030 also takes the
+							   instruction that looks for an MMU, so it seems to have one. */
+	} cpus[] = {{CPUModel::M68000, "68000", 0}, {CPUModel::M68010, "68010", 0}, {CPUModel::M68EC020, "68020", 4},
+		{CPUModel::M68EC030, "68030", 6}, {CPUModel::M68030, "68030", 6}, {CPUModel::M68LC040, "68040", 6},
+		{CPUModel::M68040, "68040", 7}};
+	const struct
+	{
+		int megabytes;
+		const char *shown;
+	} sizes[] = {{1, "1024K"}, {4, "3968K"}, {16, "16256K"}};
+	for (const auto &cpu : cpus)
+	{
+		for (const auto &size : sizes)
+		{
+			Settings settings;
+			settings.ram = size.megabytes;
+			Machine machine(settings);
+			Board &board = machine.tube.board();
+			board.set_rom(rom);
+			board.setModel(cpu.model);
+			machine.tube.reset();
+			machine.tube.run_until(0);
+			const std::string text = machine.text();
+			const std::string wanted = std::string("\n\rUniversal CoPro ") + cpu.name + " " + size.shown + "\n\n\r";
+			check("CoPro ROM's text", text == wanted || text == "\r\n" + wanted.substr(2), true);
+			/* The table of calls is the first of the ROM's data, at &400 */
+			check("table's version", peek_long(board, 0x400), 3);
+			check(cpu.name, peek_long(board, 0x400 + 4 * 21), uint32_t(std::stoi(cpu.name)));
+			check("its features", peek_long(board, 0x400 + 4 * 22), cpu.features);
+			if (failures)
+			{
+				std::printf("%s %d MB says %s\n", cpu.name, size.megabytes, text.c_str());
+			}
+		}
+	}
+}
+
+static std::vector<uint8_t> read_file(const char *path)
+{
+	std::ifstream file(path, std::ios::binary);
+	return std::vector<uint8_t>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+}
+
 int main(int count, char **arguments)
 {
-	if (count != 2)
+	if (count != 3)
 	{
-		std::puts("test ROM");
+		std::puts("test ROM COPRO_ROM");
 		return 2;
 	}
-	std::ifstream file(arguments[1], std::ios::binary);
-	test_rom.assign((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	test_rom = read_file(arguments[1]);
 	test_map(1, 0x3E0000, 0x100000);
 	test_map(4, 0x3E0000, 0x3E0000);
 	test_map(16, 0xFE0000, 0xFE0000);
@@ -473,6 +524,7 @@ int main(int count, char **arguments)
 	test_busy(16, 48);
 	test_reset();
 	test_debugger();
+	test_copro_rom(read_file(arguments[2]));
 	std::puts(failures ? "FAILED" : "All passed");
 	return failures != 0;
 }

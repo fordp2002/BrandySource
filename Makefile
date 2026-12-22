@@ -5,7 +5,8 @@
 #
 #   make fetch      once, first: gets the compiler, Matrix Brandy and Beebium's source
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
-#                   arch; there is only arm2 so far
+#                   arch. m68k has only the ROM and some tests so far, and needs the compiler that
+#                   tools/build_gcc_m68k.sh builds
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
@@ -39,9 +40,13 @@ endif
 .PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 setup test test-68000 compare run master
 .SECONDARY:
 
-all: rom brandy
-
 include arch/$(CPU)/arch.mk
+
+ifeq ($(BRANDY_READY),no)
+all: rom
+else
+all: rom brandy
+endif
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
@@ -126,7 +131,8 @@ test: all master $(B)/tests/arith $(B)/tests/api
 	$(PYTHON) tools/run_tests.py $(TESTS)
 
 test-68000: plugin-68000
-	$(PLUGIN_68000) test
+	$(MAKE) CPU=m68k rom
+	$(PLUGIN_68000) test ROM=$(CURDIR)/$(SHARED)/m68k/copro.rom
 	$(PYTHON) tools/test_68000.py $(SHARED)/plugin/tube-68000/test.rom $(SHARED)/plugin/tube-68000/test.log
 
 compare: all master
@@ -137,8 +143,8 @@ run: rom disc master
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
 $(B)/tests/api: BASE := $(API_BASE)
-$(B)/tests/%: BASE ?= 0x8000
-$(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
+$(B)/tests/arith: BASE := 0x8000
+$(B)/tests/arith $(B)/tests/api: $(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(BASE))
 
 $(B)/tests/%.o: tests/%.c
@@ -151,7 +157,7 @@ $(B)/rom/%.o: rom/%.c
 
 $(B)/arch/%.o: arch/$(CPU)/%.c
 	@mkdir -p $(@D)
-	$(call compile,-fno-builtin -Iinclude -Iarch/$(CPU))
+	$(call compile,-fno-builtin -Iinclude -Iarch/$(CPU) -Irom)
 
 $(B)/arch/%.o: arch/$(CPU)/%.s
 	@mkdir -p $(@D)

@@ -27,8 +27,8 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
 	turn_on_gxr() must then turn on. With ours=False, tube can be one of Acorn's own co-processors: "65c102"
-	for the Master's internal one, or "aes" for the ARM Evaluation System. Or it can be our 68000 plug-in with its settings, "68000:rom=...".
-	"""
+	for the Master's internal one, or "aes" for the ARM Evaluation System.
+	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
 	if machine:
@@ -38,7 +38,11 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 	if floppy:
 		command += ["--floppy", f"0:{os.path.abspath(floppy)}"]
 	if ours:
-		command += ["--extension-dir", EXTENSIONS, "--tube-aes", f"rom={ROM}:multiply=on:ram={memory}"]
+		command += ["--extension-dir", EXTENSIONS]
+		if CPU == "m68k":
+			command += ["--tube-68000", f"rom={ROM}:ram={memory}"]
+		else:
+			command += ["--tube-aes", f"rom={ROM}:multiply=on:ram={memory}"]
 	elif tube == "65c102":
 		command += ["--tube-65c102", "at=internal-tube"]
 	elif tube is not None and tube.startswith("68000:"):
