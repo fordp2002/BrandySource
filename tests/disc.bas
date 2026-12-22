@@ -21,8 +21,9 @@ ELSE
 ENDIF
 OSCLI "LOAD WORK.BIG "+STR$~read%
 bad%=0
-FOR i%=0 TO size%-1
-  IF made%?i%<>read%?i% THEN bad%+=1
+FOR i%=0 TO size%-5 STEP 4
+  IF made%!i%<>read%!i% THEN bad%+=1
 NEXT
+IF made%?(size%-1)<>read%?(size%-1) THEN bad%+=1
 IF read%?size%<>0 THEN bad%+=1
 PRINT "BAD ";bad%

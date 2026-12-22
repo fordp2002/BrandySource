@@ -19,16 +19,18 @@ EXTENSIONS = os.environ.get("BEEBIUM_EXTENSIONS", os.path.join(ROOT, "../working
 BUILD = os.path.join(ROOT, "build")
 CPU = os.environ.get("CPU", "arm2")		# Which co-processor of ours: a directory in arch
 CPU_BUILD = os.path.join(BUILD, CPU)
+MODEL = os.environ.get("MODEL", "68000")		# With m68k, which of the family the emulator has
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None, cpu=CPU, clock=8):
+def server_command(port, disc, machine=None, floppy=None, memory=4, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=8):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
 	turn_on_gxr() must then turn on. With ours=False, tube can be one of Acorn's own co-processors: "65c102"
 	for the Master's internal one, or "aes" for the ARM Evaluation System.
 	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB.
-	cpu is which co-processor of ours to have, and clock is the 68000's speed in MHz, 8 or 16."""
+	cpu is which co-processor of ours to have. model is which of the 68000 family, and clock is its speed
+	in MHz, 8 or 16."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute
 	if machine:
@@ -41,7 +43,7 @@ def server_command(port, disc, machine=None, floppy=None, memory=4, host="master
 		rom = os.path.join(BUILD, cpu, "copro.rom")
 		command += ["--extension-dir", EXTENSIONS]
 		if cpu == "m68k":
-			command += ["--tube-68000", f"rom={rom}:ram={memory}:clock={clock}"]
+			command += ["--tube-68000", f"rom={rom}:cpu={model}:ram={memory}:clock={clock}"]
 		else:
 			command += ["--tube-aes", f"rom={rom}:multiply=on:ram={memory}"]
 	elif tube == "65c102":

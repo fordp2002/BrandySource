@@ -17,16 +17,13 @@ enum
 	REGISTER_PC = 16,
 	REGISTER_SR,
 	REGISTER_USP,
-	REGISTER_SSP
+	REGISTER_SSP,
+	REGISTER_VBR,
+	REGISTER_SFC,
+	REGISTER_DFC
 };
 
-Debug::Debug(Tube &tube)
-	: tube_(tube),
-	board_(tube.board())
-{
-}
-
-static beebium::cpu::CpuDescriptor describe()
+static beebium::cpu::CpuDescriptor describe(bool has_vbr)
 {
 	using beebium::cpu::RegisterRole;
 	beebium::cpu::CpuDescriptor cpu;
@@ -46,14 +43,26 @@ static beebium::cpu::CpuDescriptor describe()
 		{"C", "V", "Z", "N", "X", "", "", "", "I0", "I1", "I2", "", "", "S", "", "T"}});
 	cpu.registers.push_back({"USP", 32, RegisterRole::None, {}});
 	cpu.registers.push_back({"SSP", 32, RegisterRole::None, {}});
+	if (has_vbr)
+	{
+		cpu.registers.push_back({"VBR", 32, RegisterRole::None, {}});
+		cpu.registers.push_back({"SFC", 8, RegisterRole::None, {}});
+		cpu.registers.push_back({"DFC", 8, RegisterRole::None, {}});
+	}
 	cpu.signals = {"IRQ", "NMI"};
 	return cpu;
 }
 
+Debug::Debug(Tube &tube)
+	: tube_(tube),
+	board_(tube.board()),
+	cpu_(describe(board_.has_vbr()))
+{
+}
+
 const beebium::cpu::CpuDescriptor &Debug::cpu_descriptor() const
 {
-	static const beebium::cpu::CpuDescriptor cpu = describe();
-	return cpu;
+	return cpu_;
 }
 
 uint64_t Debug::register_value(size_t index) const
@@ -75,6 +84,18 @@ uint64_t Debug::register_value(size_t index) const
 		case REGISTER_SSP:
 		{
 			return board_.getISP();
+		}
+		case REGISTER_VBR:
+		{
+			return board_.getVBR();
+		}
+		case REGISTER_SFC:
+		{
+			return board_.getSFC();
+		}
+		case REGISTER_DFC:
+		{
+			return board_.getDFC();
 		}
 		default:
 		{
@@ -111,6 +132,21 @@ void Debug::set_register_value(size_t index, uint64_t value)
 		case REGISTER_SSP:
 		{
 			board_.setISP(word);
+			break;
+		}
+		case REGISTER_VBR:
+		{
+			board_.setVBR(word);
+			break;
+		}
+		case REGISTER_SFC:
+		{
+			board_.setSFC(uint8_t(word));
+			break;
+		}
+		case REGISTER_DFC:
+		{
+			board_.setDFC(uint8_t(word));
 			break;
 		}
 		default:

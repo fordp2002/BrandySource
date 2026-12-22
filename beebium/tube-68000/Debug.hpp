@@ -62,6 +62,7 @@ private:
 
 	Tube &tube_;
 	Board &board_;
+	beebium::cpu::CpuDescriptor cpu_;
 	std::function<void(const std::function<void()> &)> quiescer_;
 	std::vector<beebium::BreakpointEntry> breakpoints_;
 	std::vector<beebium::WatchpointEntry> watchpoints_;

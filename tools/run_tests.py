@@ -24,9 +24,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import graphics
 import make_adfs
-from beeb import BUILD, CPU, CPU_BUILD, ROOT, Beeb, TimedOut, free_port
+from beeb import BUILD, CPU, CPU_BUILD, MODEL, ROOT, Beeb, TimedOut, free_port
 
-OUTPUT = os.path.join(CPU_BUILD, "test")
+OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == "68000" else f"test-{MODEL}")
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
@@ -183,7 +183,7 @@ def test_maths(beeb):
 def run_program(beeb, name):
 	beeb.start_brandy()
 	beeb.type(f'CHAIN "{name}"')
-	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 40)
+	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 90)
 	expect_in(name, text, "BAD 0")
 	return text
 

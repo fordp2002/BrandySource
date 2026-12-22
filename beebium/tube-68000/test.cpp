@@ -81,10 +81,11 @@ static void poke_words(Board &board, uint32_t address, const std::vector<uint16_
 	}
 }
 
-static void test_map(int megabytes, uint32_t tube_base, uint32_t ram_end)
+static void test_map(const char *cpu, int megabytes, uint32_t tube_base, uint32_t ram_end)
 {
 	RecordingTube tube;
 	Settings settings;
+	settings.cpu = cpu;
 	settings.ram = megabytes;
 	Board board(settings, tube);
 	board.set_rom(test_rom);
@@ -119,7 +120,8 @@ static void test_map(int megabytes, uint32_t tube_base, uint32_t ram_end)
 	{
 		board.step(INT64_MAX);
 	}
-	check("Tube accesses", tube.record == "R2 W4=146 R0 R2 R3 R7 W7=0 ", true);
+	/* Only the 68000 reads before CLR writes */
+	check("Tube accesses", tube.record == (board.has_vbr() ? "R2 W4=146 R0 R2 R3 W7=0 " : "R2 W4=146 R0 R2 R3 R7 W7=0 "), true);
 	check("D0", board.getD(0) & 0xFFFF, 0x9292);
 	check("D1", board.getD(1), 0x90909292);
 	check("D2", board.getD(2) & 0xFF, 0x93);
@@ -154,6 +156,64 @@ static void test_map(int megabytes, uint32_t tube_base, uint32_t ram_end)
 		check("its level", (board.getSR() >> 8) & 7, line.irq ? (line.nmi ? 7 : 2) : 5);
 		poke_words(board, line.vector, {0, 0});
 	}
+}
+
+/* A 68010 does not fetch a loop of two short instructions again. One that uses the Tube must give the same if
+   it often has to wait, and the debugger must be able to leave it. Returns the time it takes. */
+static int64_t run_loop(const char *cpu, int64_t at_once, std::string &record)
+{
+	RecordingTube tube;
+	Settings settings;
+	settings.cpu = cpu;
+	Board board(settings, tube);
+	board.set_rom(test_rom);
+	board.restart();
+	/* 1: MOVE.B (A1),(A0)+: DBRA D0,1b: MOVEQ #1,D1 */
+	poke_words(board, 0x8000, {0x10D1, 0x51C8, 0xFFFC, 0x7201});
+	board.setA(0, 0x9000);
+	board.setA(1, 0xFFFE0005);
+	board.setD(0, 99);
+	board.setD(1, 0);
+	board.move_pc(0x8000);
+	const int64_t start = board.time();
+	int64_t limit = at_once == 0 ? INT64_MAX : start;
+	while (board.getD(1) == 0)
+	{
+		while (!board.step(limit))
+		{
+			limit += at_once;
+		}
+	}
+	check("bytes of a loop", board.getA(0), 0x9064);
+	check("last of them", board.peek(0x9063), 0x95);
+	const int64_t taken = board.time() - start;
+
+	poke_words(board, 0x8008, {0x7202});
+	board.setA(0, 0x9000);
+	board.setD(0, 99);
+	board.move_pc(0x8000);
+	for (int n = 0; n < 7; n++)
+	{
+		board.step(INT64_MAX);
+	}
+	board.move_pc(0x8008);
+	board.step(INT64_MAX);
+	check("leaving a loop", board.getD(1), 2);
+	record = tube.record;
+	return taken;
+}
+
+static void test_loop(const char *cpu)
+{
+	std::string record;
+	const int64_t time = run_loop(cpu, 0, record);
+	for (int64_t at_once : {1, 3, 50})
+	{
+		std::string other;
+		check("time of a loop that waits", run_loop(cpu, at_once, other), time);
+		check("its use of the Tube", other == record, true);
+	}
+	std::printf("%s: 100 bytes from the Tube in a loop take %lld cycles\n", cpu, (long long)time);
 }
 
 /* A 68000 with the test ROM, and a made-up BBC */
@@ -299,9 +359,10 @@ static std::vector<uint8_t> only(const std::vector<uint8_t> &pairs, uint8_t reg)
 	return values;
 }
 
-static void test_busy(int clock, int nmi_cycles)
+static void test_busy(const char *cpu, int clock, int nmi_cycles)
 {
 	Settings settings;
+	settings.cpu = cpu;
 	settings.clock = clock;
 	settings.ram = 1;
 	const Result result = run_busy(settings, 8, nmi_cycles);
@@ -310,7 +371,7 @@ static void test_busy(int clock, int nmi_cycles)
 	check("register 1 by interrupt", only(irqs, 1) == only(result.irq_sent, 1), true);
 	check("register 4 by interrupt", only(irqs, 4) == only(result.irq_sent, 4), true);
 	check("echoes", result.echoed == result.echo_sent, true);
-	std::printf("%d MHz: %zu NMIs %d us apart, %zu interrupts, %zu echoes\n", clock, result.nmi_sent.size(), nmi_cycles / 2, irqs.size() / 2,
+	std::printf("%s at %d MHz: %zu NMIs %d us apart, %zu interrupts, %zu echoes\n", cpu, clock, result.nmi_sent.size(), nmi_cycles / 2, irqs.size() / 2,
 		result.echoed.size());
 	for (uint64_t at_once : {1, 3})
 	{
@@ -355,9 +416,10 @@ static size_t register_index(const Debug &debug, const std::string &name)
 	return registers.size();
 }
 
-static void test_debugger()
+static void test_debugger(const char *cpu)
 {
 	Settings settings;
+	settings.cpu = cpu;
 	Machine machine(settings);
 	Debug &debug = machine.debug;
 	Board &board = machine.tube.board();
@@ -379,6 +441,19 @@ static void test_debugger()
 	}
 	debug.set_register_value(register_index(debug, "SR"), 0x2715);
 	check("SR", debug.register_value(register_index(debug, "SR")), 0x2715);
+
+	const char *newer[] = {"VBR", "SFC", "DFC"};
+	for (const char *name : newer)
+	{
+		const size_t index = register_index(debug, name);
+		check(name, index < debug.cpu_descriptor().registers.size(), board.has_vbr());
+		if (board.has_vbr())
+		{
+			debug.set_register_value(index, 5);
+			check(name, debug.register_value(index), 5);
+			debug.set_register_value(index, 0);
+		}
+	}
 
 	const uint64_t sequence = debug.sequence();
 	check("time of a step", debug.step_instruction(), 16);
@@ -548,14 +623,22 @@ int main(int count, char **arguments)
 		return 2;
 	}
 	test_rom = read_file(arguments[1]);
-	test_map(1, 0x3E0000, 0x100000);
-	test_map(4, 0x3E0000, 0x3E0000);
-	test_map(16, 0xFE0000, 0xFE0000);
-	test_busy(8, 48);		/* A floppy disc's speed. This leaves an 8 MHz CPU little time for the rest. */
-	test_busy(8, 96);
-	test_busy(16, 48);
+	for (const char *cpu : {"68000", "68010"})
+	{
+		test_map(cpu, 1, 0x3E0000, 0x100000);
+		test_map(cpu, 4, 0x3E0000, 0x3E0000);
+		test_map(cpu, 16, 0xFE0000, 0xFE0000);
+		test_loop(cpu);
+		test_busy(cpu, 8, 48);	/* A floppy disc's speed. This leaves an 8 MHz CPU little time for the rest. */
+		test_busy(cpu, 8, 96);
+		test_busy(cpu, 16, 48);
+		test_debugger(cpu);
+		if (failures)
+		{
+			std::printf("with a %s\n", cpu);
+		}
+	}
 	test_reset();
-	test_debugger();
 	test_copro_rom(read_file(arguments[2]));
 	std::puts(failures ? "FAILED" : "All passed");
 	return failures != 0;

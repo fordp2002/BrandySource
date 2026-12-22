@@ -1,5 +1,5 @@
 /*
- * Board.cpp - a 68000 and its memory, as on hoglet's CoPro6502 FPGA board
+ * Board.cpp - a 68000 or 68010 and its memory, as on hoglet's CoPro6502 FPGA board
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -19,10 +19,11 @@ Board::Board(const Settings &settings, TubePort &tube)
 	: tube_(tube),
 	ram_(size_t(settings.ram) << 20),
 	rom_(0x4000, 0xFF),
+	has_vbr_(settings.cpu != "68000"),
 	address_mask_(settings.ram == 16 ? 0xFFFFFF : 0x3FFFFF),
 	top_(address_mask_ & 0xFFF80000)
 {
-	setModel(moira::CPUModel::M68000);
+	setModel(settings.cpu == "68010" ? moira::CPUModel::M68010 : moira::CPUModel::M68000);
 }
 
 bool Board::rom_size_is_good(size_t size)
@@ -288,6 +289,7 @@ uint32_t Board::region_base(int bank) const
 void Board::move_pc(uint32_t address)
 {
 	const int64_t start = clock;
+	flags &= ~moira::State::LOOPING;	/* A 68010 may have been in a loop that it had not to fetch again */
 	peeking_ = true;
 	jump(address);
 	peeking_ = false;

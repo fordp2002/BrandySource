@@ -37,10 +37,13 @@ MACHINES = {
 	"basic4": {"ours": False, "tube": "65c102"},
 	"arm": {"ours": False, "tube": "aes", "prompt": "A*"},
 	"brandy": {"cpu": "arm2"},
-	"br68000": {"cpu": "m68k"},
+	"br68000": {"cpu": "m68k", "model": "68000"},
 }
 # Those whose speed is measured as well
-FASTER = {"br68000-16": {"cpu": "m68k", "clock": 16}}
+ONLY_SPEED = {
+	"br68000-16": {"cpu": "m68k", "model": "68000", "clock": 16},
+	"br68010": {"cpu": "m68k", "model": "68010"},
+}
 OURS = ("brandy", "br68000")
 # This prints PAGE, which comes after Brandy itself, and that is not the same size on both
 MAY_DIFFER = {"HIMEM PAGE order"}
@@ -105,7 +108,7 @@ def start(which, name, files):
 	stem = os.path.join(OUTPUT, f"{which}-{name}")
 	if os.path.exists(stem + ".dat"):
 		os.remove(stem + ".dat")
-	options = {**MACHINES, **FASTER}[which]
+	options = {**MACHINES, **ONLY_SPEED}[which]
 	if "cpu" in options:
 		files = files + [os.path.join(BUILD, options["cpu"], "BRANDY") + ",BRANDY,8000,8000"]
 	elif which == "arm":
@@ -247,7 +250,7 @@ def main(path=os.path.join(OUTPUT, "report.txt")):
 		for key, title, tests, lines, machines in parts:
 			program = make_program(tests, lines)
 			running[key] = {which: pool.submit(run, which, program, key, len(tests)) for which in machines}
-		speeds = {which: pool.submit(speed, which) for which in (*MACHINES, *FASTER)}
+		speeds = {which: pool.submit(speed, which) for which in (*MACHINES, *ONLY_SPEED)}
 		with open(path, "w", encoding="utf-8") as report:
 			for key, title, tests, lines, machines in parts:
 				report.write(f"\n=== {title} ===\n")

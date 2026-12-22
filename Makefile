@@ -6,7 +6,8 @@
 #   make fetch      once, first: gets the compiler, Matrix Brandy and Beebium's source
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
 #                   arch: CPU=m68k is for the 68000, and needs the compiler that
-#                   tools/build_gcc_m68k.sh builds
+#                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010 tests or runs
+#                   the same programs on a 68010
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command
@@ -28,11 +29,13 @@ BRANDY_SRC ?= $(WORKING)/MatrixBrandy/src
 BEEBIUM_VERSION ?= 0.27.0
 HOST ?= master
 HELP ?= yes
+# With CPU=m68k, which of the family to emulate. The same programs run on them all.
+MODEL ?= 68000
 
 # What is made for every CPU, and for this one
 SHARED := build
 B := $(SHARED)/$(CPU)
-PYTHON := CPU=$(CPU) $(SHARED)/venv/bin/python
+PYTHON := CPU=$(CPU) MODEL=$(MODEL) $(SHARED)/venv/bin/python
 
 ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))

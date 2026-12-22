@@ -22,7 +22,8 @@
 			"type": "string",
 			"default": "68000",
 			"choices": [
-				{"value": "68000", "label": "68000", "description": "The only one so far."}
+				{"value": "68000", "label": "68000", "description": "The first of the family."},
+				{"value": "68010", "label": "68010", "description": "A little faster, and leaves more on the stack for an exception."}
 			],
 			"required": false,
 			"description": "Which member of the 68000 family."

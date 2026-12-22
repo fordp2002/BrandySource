@@ -24,8 +24,8 @@ def check(what, got, wanted):
 		raise SystemExit(f"FAILED {what}: {got!r}, not {wanted!r}")
 
 
-def try_settings(rom, log, ram, clock):
-	beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:ram={ram}:clock={clock}", prompt="BASIC")
+def try_settings(rom, log, model, ram, clock):
+	beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:cpu={model}:ram={ram}:clock={clock}", prompt="BASIC")
 	try:
 		check("title", TITLE in beeb.text(), True)
 		beeb.type("HELLO")
@@ -68,14 +68,14 @@ def try_settings(rom, log, ram, clock):
 			cycles = (host.cycle_count - start[0], debugger.cycle_count - start[1])
 			host.run()
 			check("clock", abs(cycles[1] / cycles[0] - clock / 2) < 0.001, True)
-			print(f"ok   {ram} MB, {clock} MHz, at {cycles[0] / 2e6 / taken:.0f} times a BBC's speed")
+			print(f"ok   {model}, {ram} MB, {clock} MHz, at {cycles[0] / 2e6 / taken:.0f} times a BBC's speed")
 	finally:
 		beeb.close()
 
 
 def main(rom, log):
-	for ram, clock in ((1, 8), (4, 8), (16, 16)):
-		try_settings(rom, log, ram, clock)
+	for model, ram, clock in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16)):
+		try_settings(rom, log, model, ram, clock)
 
 
 if __name__ == "__main__":

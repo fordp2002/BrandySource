@@ -20,7 +20,7 @@
 
 struct Settings
 {
-	std::string cpu = "68000";
+	std::string cpu = "68000";	/* Or 68010 */
 	int clock = 8;		/* MHz: 8 or 16 */
 	int ram = 4;		/* MB: 1, 4 or 16 */
 	std::string rom;	/* The path of its file */
@@ -88,6 +88,11 @@ public:
 	{
 		return rom_.size();
 	}
+	/* Whether it has the registers that came with the 68010 */
+	bool has_vbr() const
+	{
+		return has_vbr_;
+	}
 	bool booting() const
 	{
 		return booting_;
@@ -144,6 +149,7 @@ private:
 	/* Moira's functions that read and write memory are const, so what they change is mutable */
 	mutable std::vector<uint8_t> ram_;
 	std::vector<uint8_t> rom_;
+	bool has_vbr_;
 	uint32_t address_mask_;
 	uint32_t top_;			/* The bits that are 1 in the addresses of the top half megabyte */
 	mutable bool booting_ = true;
