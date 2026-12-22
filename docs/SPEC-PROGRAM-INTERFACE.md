@@ -4,7 +4,7 @@
 
 **Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
 
-Everything here is built and tested on the ARM2, except section 7.
+Everything here is built and tested on the ARM2. What section 7 says about other CPUs is a plan.
 
 ## 1. How a program arrives
 
@@ -93,7 +93,7 @@ A platform must leave at least 256 KB free for BASIC programs after the ROM, Bra
 
 `abi` is 0 for the CPU's standard C calling convention. The only other value so far is 1, for APCS-26 on 26-bit ARMs.
 
-## 7. `CALL` and `USR` in BASIC (not built)
+## 7. `CALL` and `USR` in BASIC
 
 These follow BBC BASIC on the Archimedes, as the *BBC BASIC Reference Manual* describes it under `CALL`.
 
@@ -113,9 +113,23 @@ These follow BBC BASIC on the Archimedes, as the *BBC BASIC Reference Manual* de
 
 - **A string information block** is 5 bytes: the string's address, low byte first, and its length. It need not be at a multiple of 4.
 - **An array** begins with one word for each subscript, its largest value plus 1, then a word of 0, the total number of elements, and the elements. If the word that should hold the array's address is less than 16, the array has not been dimensioned.
-- `!x` can be at any address. The other integers and the reals are aligned.
+- `!x`, `|x` and `$x` can be at any address. Every other integer and real is at a multiple of 4.
 
-Brandy keeps strings and arrays in other forms, and strings can be longer than 255 characters. It must make the forms above for the call, and copy back what the machine code changed. A string too long for the block is an error. Brandy's other types, 64-bit integers and bytes, have no Archimedes number and are an error.
+The code can change any of these:
+
+- **Numbers and numeric arrays** are the variables themselves, not copies. It must not change the words before an array's elements.
+- **A string** can be changed where it is, or made shorter by changing the length in its block. To make it longer, the code puts the new string somewhere else and changes both the address and the length. BASIC copies the string when the code returns, so the string accumulator will do. Exchanging the blocks of two strings exchanges the strings, which is a quick way to sort an array.
+- The blocks and the parameter list are made for one `CALL`. Their addresses mean nothing after it.
+
+These are errors in BASIC, and the code is not entered:
+
+| Cause | Number |
+| --- | --- |
+| A string longer than 255 characters, also in an array | 19 |
+| A 64-bit integer or a byte variable (`x%%`, `x&`, `]x`), or an array of them. They have no Archimedes type | 6 |
+| An array that has not been dimensioned | 14 |
+| More than 64 variables | 31 |
+| An address that is not a multiple of 4, or is outside BASIC's workspace and what is above it | 242 |
 
 ### On 26-bit ARM
 
@@ -127,11 +141,13 @@ Brandy keeps strings and arrays in other forms, and strings can be longer than 2
 | R10 | The number of parameters |
 | R11 | BASIC's string accumulator, 256 bytes |
 | R12 | Undefined. On the Archimedes, the current statement |
-| R13 | A full, descending stack |
+| R13 | A full, descending stack, with at least 16 KB free |
 | R14 | The return address |
 
-- The code returns with `MOV PC, R14` or `MOVS PC, R14`. With `MOVS` and V set, R0 points to an error for BASIC to report, a word with its number and then the text ended by 0.
-- `USR` returns R0. It has no parameters.
+- The code returns with `MOV PC, R14` or `MOVS PC, R14`. It can change every register except R13.
+- **To report an error from `CALL`**, it returns with V set and R0 pointing to the error: a word with its number, then the text ended by 0. `ORRS PC, R14, #&10000000` does that. V is clear at entry, so `MOVS PC, R14` means no error. `MOV PC, R14` leaves V as the code's last arithmetic or comparison set it, so `MOVS` is safer. BASIC ignores V if R0 is not a possible address.
+- The table's functions give errors in another form, with a byte for the number. The code must copy such an error to report it.
+- `USR` returns R0. It has no parameters, and ignores V.
 - R14 does not point to the Archimedes' table of BASIC's own values and routines. Those are the inside of Acorn's interpreter. Machine code that uses them will not work.
 - There are no SWIs. Machine code that calls the operating system must use the table in R8.
 
@@ -185,7 +201,8 @@ New interfaces should use `<stdint.h>` types.
 | A program loads and runs at another address, `&100000` | `api` |
 | The table's version, size and values | `api` |
 | Programs for something else, for another CPU, or needing a newer ROM are refused | `api` |
-| `CALL` to machine code | Not built |
+| `CALL` and `USR` to machine code: registers, each type of variable, changing them, and errors | `call` |
+| A full 64 variables, and code that uses all of the 16 KB of stack | None |
 
 ## 11. Changes from draft 1
 

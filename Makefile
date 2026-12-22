@@ -42,7 +42,7 @@ LIB_OBJS := $(LIBC_OBJS) $(FDLIBM_OBJS) $(RUNTIME_OBJS)
 
 BRANDY_PARTS := assign brandy commands convert editor errors evaluate fileio functions heap iostate \
 	keyboard lvalue mainstate miscprocs mos mos_sys riscos stack statement strings tokens variables
-BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel)
+BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel call callcode)
 BRANDY_FLAGS := -DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
 	-Wno-unused -Ibrandy -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
 
@@ -147,7 +147,7 @@ $(B)/fdlibm/%.o: third_party/fdlibm/%.c
 	@mkdir -p $(@D)
 	$(call compile,-w -Ilibc/include)
 
-$(B)/brandy/kernel.o: brandy/kernel.c
+$(B)/brandy/kernel.o $(B)/brandy/call.o: $(B)/brandy/%.o: brandy/%.c
 	@mkdir -p $(@D)
 	$(call compile,$(BRANDY_FLAGS))
 

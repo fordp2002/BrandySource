@@ -351,6 +351,44 @@ index 7646aab..4eaee33 100644
    basicvars.escape=FALSE;                               /* Clear pending Escape         */
    return tmp ? -1 : 0;                                  /* Return previous Escape state */
  }
+diff --git a/src/mainstate.c b/src/mainstate.c
+index 4ddd020..5e61e37 100644
+--- a/src/mainstate.c
++++ b/src/mainstate.c
+@@ -51,6 +51,9 @@
+ #include "mainstate.h"
+ #include "keyboard.h"
+ #include "mos_sys.h"
++#ifdef TARGET_TUBE
++#include "call.h"
++#endif
+ 
+ #define MAXWHENS 500            /* maximum number of WHENs allowed per CASE statement */
+ 
+@@ -110,9 +113,14 @@ void exec_oscmd(void) {
+ 
+ /*
+ ** 'exec_call' deals with the Basic 'CALL' statement. This is not
+-** supported at the moment
++** supported at the moment, except on a BBC Micro's second processor
+ */
+ void exec_call(void) {
++#ifdef TARGET_TUBE
++  DEBUGFUNCMSGIN;
++  basicvars.current++;
++  tube_call(eval_integer());
++#else
+   int32 address, parmcount, parameters[1];
+ 
+   DEBUGFUNCMSGIN;
+@@ -121,6 +129,7 @@ void exec_call(void) {
+   address = eval_integer();
+   check_ateol();
+   mos_call(address, parmcount, parameters);
++#endif
+   DEBUGFUNCMSGOUT;
+ }
+ 
 diff --git a/src/miscprocs.c b/src/miscprocs.c
 index 731feba..c5b216a 100644
 --- a/src/miscprocs.c
@@ -368,7 +406,7 @@ index 731feba..c5b216a 100644
    fdes=tmpfile();
    if (!fdes) return NULL;
 diff --git a/src/mos.c b/src/mos.c
-index cfe0165..7111c19 100644
+index cfe0165..c9f013c 100644
 --- a/src/mos.c
 +++ b/src/mos.c
 @@ -70,7 +70,9 @@
@@ -381,7 +419,42 @@ index cfe0165..7111c19 100644
  #include <ctype.h>
  #include <time.h>
  #include <errno.h>
-@@ -476,6 +478,18 @@ void mos_sound_off(void) {
+@@ -83,6 +85,9 @@
+ #include "screen.h"
+ #include "keyboard.h"
+ #include "miscprocs.h"
++#ifdef TARGET_TUBE
++#include "call.h"
++#endif
+ 
+ #ifdef TARGET_RISCOS
+ #include "kernel.h"
+@@ -272,7 +277,11 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+   if (parmcount==0 && address>=LOW_MOS && address<=HIGH_MOS)
+     emulate_mos(address);
+   else {
++#ifdef TARGET_TUBE
++    tube_call_code(address, NIL, 0);
++#else
+     error(ERR_UNSUPPORTED);
++#endif
+   }
+ }
+ 
+@@ -284,8 +293,12 @@ void mos_call(int32 address, int32 parmcount, int32 parameters []) {
+ */
+ int32 mos_usr(int32 address) {
+   if (address>=LOW_MOS && address<=HIGH_MOS) return emulate_mos(address);
++#ifdef TARGET_TUBE
++  return tube_usr(address);
++#else
+   error(ERR_UNSUPPORTED);
+   return 0;
++#endif
+ }
+ 
+ /* =================================================================== */
+@@ -476,6 +489,18 @@ void mos_sound_off(void) {
  ** Note that this code ignores the 'delay' parameter
  */
  void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int32 delay) {
@@ -400,25 +473,26 @@ index cfe0165..7111c19 100644
    _kernel_oserror *oserror;
    _kernel_swi_regs regs;
    regs.r[0] = channel;
-@@ -484,7 +498,17 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
+@@ -484,8 +509,18 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
    regs.r[3] = duration;
    oserror = _kernel_swi(Sound_Enable, &regs, &regs);
    if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
 +#endif /* TARGET_TUBE */
-+}
-+
+ }
+ 
 +#ifdef TARGET_TUBE
 +/*
 +** 'mos_envelope' passes the 14 parameters of 'ENVELOPE' to the host
 +*/
 +void mos_envelope(byte parameters[]) {
 +  if (_kernel_osword(8, TOINTADDR(parameters)) == _kernel_ERROR) error(ERR_CMDFAIL, _kernel_last_oserror()->errmess);
- }
++}
 +#endif
- 
++
  /*
  ** 'mos_wrbeat' implments the Basic statement 'BEATS'
-@@ -618,6 +642,7 @@ void mos_waitdelay(int32 delay) {
+ */
+@@ -618,6 +653,7 @@ void mos_waitdelay(int32 delay) {
        error(ERR_CMDFAIL, oserror->errmess);
        return;
      }
@@ -426,7 +500,7 @@ index cfe0165..7111c19 100644
      if (regs.r[2]==ESC || basicvars.escape) break;      /* Escape was pressed - Escape from wait */
      delay = target-read_monotonic();
    } while (delay>0);
-@@ -2474,8 +2499,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
+@@ -2474,8 +2510,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
  size_t mos_getswinum(char *name, int32 length, int32 inxflag) {
    int32 ptr;
    int32 xflag=0;
@@ -653,10 +727,59 @@ index 8aae47a..7494739 100644
  
  #ifdef __NetBSD__
 diff --git a/src/variables.c b/src/variables.c
-index df5a2cf..d7fb3c1 100644
+index df5a2cf..0124c97 100644
 --- a/src/variables.c
 +++ b/src/variables.c
-@@ -176,8 +176,8 @@ void exec_clear_himem(void) {
+@@ -112,6 +112,28 @@ static void remove_variable(variable *vptoremove, variable *newvp) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
++/*
++** 'array_header' returns the size of what comes before the elements of an
++** array. On a second processor, machine code that 'CALL' passes a numeric
++** array to finds there the size of each dimension, a zero and the number of
++** elements, as it does on the Archimedes.
++*/
++static size_t array_header(int32 flags, size_t dimcount) {
++#ifdef TARGET_TUBE
++  if (flags!=VAR_STRARRAY) return ALIGN((dimcount+2)*sizeof(int32));
++#endif
++  return 0;
++}
++
++/*
++** 'free_offheap' disposes of an array that is not on the Basic heap
++*/
++static void free_offheap(variable *vp) {
++  basicarray *ap = vp->varentry.vararray;
++  free(ap->arraystart.uint8base-array_header(vp->varflags, ap->dimcount));
++  free(ap);
++}
++
+ void clear_offheaparrays() {
+   variable *vp;
+   int n;
+@@ -124,8 +146,7 @@ void clear_offheaparrays() {
+         case VAR_INTARRAY: case VAR_UINT8ARRAY: case VAR_INT64ARRAY: case VAR_FLOATARRAY: case VAR_STRARRAY: {
+           if (vp->varentry.vararray!=NIL) {     /* Array bounds are undefined */
+             if (vp->varentry.vararray->offheap) {
+-              free(vp->varentry.vararray->arraystart.arraybase);
+-              free(vp->varentry.vararray);
++              free_offheap(vp);
+               vp->varentry.vararray=NULL;
+               remove_variable(vp, vp->varflink);
+             }
+@@ -159,8 +180,7 @@ void exec_clear_himem(void) {
+           error(ERR_OFFHEAPARRAY);
+           return;
+         }
+-        free(vp->varentry.vararray->arraystart.arraybase);
+-        free(vp->varentry.vararray);
++        free_offheap(vp);
+         vp->varentry.vararray=NULL;
+         remove_variable(vp, vp->varflink);
+         break;
+@@ -176,8 +196,8 @@ void exec_clear_himem(void) {
  */
  static void list_varlist(char which, library *lp) {
    variable *vp;
@@ -667,7 +790,7 @@ index df5a2cf..d7fb3c1 100644
    int done = 0, columns = 0, next, len = 0, n, width;
  
    DEBUGFUNCMSGIN;
-@@ -250,8 +250,8 @@ static void list_varlist(char which, library *lp) {
+@@ -250,8 +270,8 @@ static void list_varlist(char which, library *lp) {
          }
          case VAR_INTARRAY: case VAR_UINT8ARRAY: case VAR_INT64ARRAY: case VAR_FLOATARRAY: case VAR_STRARRAY: {
            int i;
@@ -678,7 +801,7 @@ index df5a2cf..d7fb3c1 100644
            basicarray *ap;
  #ifdef DEBUG
            if (basicvars.debug_flags.variables)
-@@ -397,8 +397,8 @@ void list_variables(char which) {
+@@ -397,8 +417,8 @@ void list_variables(char which) {
    DEBUGFUNCMSGIN;
    width = (basicvars.printwidth==0 ? PRINTWIDTH : basicvars.printwidth);
    if (which==' ') {     /* List everything */
@@ -689,7 +812,47 @@ index df5a2cf..d7fb3c1 100644
      int columns = 0, atpercent, len, next;
      emulate_printf("Static integer variables:\r\n");
      for (n='A'; n<='Z'; n++) {
-@@ -601,8 +601,8 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+@@ -508,7 +528,7 @@ void list_libraries() {
+ void define_array(variable *vp, boolean islocal, boolean offheap) {
+   int32 bounds[1+MAXDIMS];
+   int32 elemsize = 0;
+-  size_t n, dimcount, size;
++  size_t n, dimcount, size, header;
+   basicarray *ap;
+ 
+   DEBUGFUNCMSGIN;
+@@ -568,6 +588,7 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+     return;
+   }
+   basicvars.current++;  /* Skip the ')' */
++  header = array_header(vp->varflags, dimcount);
+ /* Now create the array and initialise it */
+   if (islocal) {        /* Acquire memory from stack for a local array */
+     if (offheap) {
+@@ -576,7 +597,7 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+         error(ERR_BADDIM, vp->varname);     /* There is not enough memory available for the descriptor */
+         return;
+       }
+-      ap->arraystart.arraybase = malloc(size*elemsize); /* Grab memory for array proper */
++      ap->arraystart.arraybase = malloc(size*elemsize+header); /* Grab memory for array proper */
+     } else {
+       ap = alloc_stackmem(sizeof(basicarray));  /* Grab memory for array descriptor */
+       if (ap==NIL) {
+@@ -586,7 +607,7 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+       if (vp->varflags==VAR_STRARRAY)   /* Grab memory for array and mark it as string array */
+         ap->arraystart.arraybase = alloc_stackstrmem(size*elemsize);
+       else {    /* Grab memory for numeric array */
+-        ap->arraystart.arraybase = alloc_stackmem(size*elemsize);
++        ap->arraystart.arraybase = alloc_stackmem(size*elemsize+header);
+       }
+     }
+   }
+@@ -597,18 +618,18 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+         error(ERR_BADDIM, vp->varname);     /* There is not enough memory available for the descriptor */
+         return;
+       }
+-      ap->arraystart.arraybase = malloc(size*elemsize); /* Grab memory for array proper */
++      ap->arraystart.arraybase = malloc(size*elemsize+header); /* Grab memory for array proper */
      } else {
        ap = allocmem(sizeof(basicarray), 0);             /* Grab memory for array descriptor */
        if (ap==NIL) {
@@ -700,3 +863,29 @@ index df5a2cf..d7fb3c1 100644
          STRLCPY(tmpvarname, vp->varname, tmpvarnameLen);
          remove_variable(vp, vp->varflink);
          error(ERR_BADDIM, tmpvarname);  /* There is not enough memory available for the descriptor */
+         return;
+       }
+-      ap->arraystart.arraybase = allocmem(size*elemsize, 0);    /* Grab memory for array proper */
++      ap->arraystart.arraybase = allocmem(size*elemsize+header, 0);    /* Grab memory for array proper */
+     }
+   }
+   if (ap->arraystart.arraybase==NIL) {
+@@ -616,11 +637,18 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+     error(ERR_BADDIM, vp->varname);     /* There is not enough memory */
+     return;
+   }
++  ap->arraystart.uint8base+=header;
+   ap->dimcount = dimcount;
+   ap->arrsize = size;
+   ap->offheap = offheap;
+   ap->parent = vp;
+   for (n=0; n<dimcount; n++) ap->dimsize[n] = bounds[n];
++  if (header>0) {       /* These end where the elements start */
++    int32 *words = ap->arraystart.intbase-(dimcount+2);
++    for (n=0; n<dimcount; n++) words[n] = bounds[n];
++    words[dimcount] = 0;
++    words[dimcount+1] = size;
++  }
+   vp->varentry.vararray = ap;
+ /* Now zeroise all the array elememts */
+   if (vp->varflags==VAR_INTARRAY)

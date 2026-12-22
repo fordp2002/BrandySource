@@ -151,6 +151,11 @@ def test_machine(beeb):
 	run_program(beeb, "MACHINE")
 
 
+def test_call(beeb):
+	"""call.bas: CALL and USR to machine code."""
+	run_program(beeb, "CALL")
+
+
 def test_model_b(beeb):
 	"""machine.bas again on a Model B, which has fewer kinds of PLOT."""
 	run_program(beeb, "MACHINE")

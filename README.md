@@ -75,6 +75,13 @@ Master's own BASIC IV draws the same with `PLOT` and `VDU`, and the screens must
 A Model B with the Graphics Extension ROM draws the same, except for a few pixels at the edges of
 circles in modes 0, 2 and 5. Those are the ROM's own: BASIC II on the same machine draws them too.
 
+## Machine code
+
+`CALL` and `USR` run ARM code as BBC BASIC on the Archimedes does, with the same registers and list of
+variables, but with the ROM's table of calls in place of SWIs. [The program
+interface](docs/SPEC-PROGRAM-INTERFACE.md), section 7, has the details, and `tests/call.bas` has
+examples. There is no assembler in Brandy, so the code must come from a file or from `DATA`.
+
 ## Two traps in C for this compiler
 
 - **Flags.** Under APCS-26 a function must return with the caller's flags unchanged, and GCC relies
