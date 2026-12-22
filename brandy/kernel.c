@@ -1,0 +1,458 @@
+/*
+ * kernel.c - RISC OS system calls, turned into the CoPro ROM's calls to the BBC Micro
+ *
+ * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
+ * Licence: GPL-3.0
+ *
+ * This lets Matrix Brandy's own RISC OS screen, keyboard, file and sound code run almost
+ * unchanged. A call the BBC Micro has no match for gives an error.
+ */
+
+#include <string.h>
+#include "crt.h"
+#include "common.h"
+#include "target.h"
+#include "basicdefs.h"
+#include "kernel.h"
+#include "swis.h"
+
+#define CARRY 0x10000
+#define VDU_PLOT 25
+#define LONGEST_LINE 254	/* What the host's line buffer holds */
+#define NOT_AVAILABLE 254	/* "Bad command" */
+
+/* The bytes that OSWORD calls 0 to 20 send to and receive from the host */
+static const unsigned char send_lengths[] =
+{
+	0, 0, 5, 0, 5, 4, 5, 8, 14, 4, 1, 1, 5, 0, 8, 25, 16, 13, 0, 8, 128
+};
+
+static const unsigned char receive_lengths[] =
+{
+	0, 5, 0, 5, 0, 5, 0, 0, 0, 5, 9, 5, 0, 8, 25, 1, 13, 13, 128, 8, 128
+};
+
+typedef struct
+{
+	const char *name;
+	int number;
+} call_name;
+
+/* What a program can name in SYS */
+static const call_name call_names[] =
+{
+	{"OS_WriteC", OS_WriteC},
+	{"OS_Write0", OS_Write0},
+	{"OS_NewLine", OS_NewLine},
+	{"OS_ReadC", OS_ReadC},
+	{"OS_CLI", OS_CLI},
+	{"OS_Byte", OS_Byte},
+	{"OS_Word", OS_Word},
+	{"OS_File", OS_File},
+	{"OS_Args", OS_Args},
+	{"OS_BGet", OS_BGet},
+	{"OS_BPut", OS_BPut},
+	{"OS_GBPB", OS_GBPB},
+	{"OS_Find", OS_Find},
+	{"OS_ReadLine", OS_ReadLine},
+	{"OS_GetEnv", OS_GetEnv},
+	{"OS_ReadPoint", OS_ReadPoint},
+	{"OS_SWINumberFromString", OS_SWINumberFromString},
+	{"OS_ReadMonotonicTime", OS_ReadMonotonicTime},
+	{"OS_Plot", OS_Plot},
+	{"OS_WriteN", OS_WriteN},
+	{"OS_WriteI", OS_WriteI}
+};
+
+static _kernel_oserror last_error;
+
+static _kernel_oserror *set_error(int number, const char *message)
+{
+	last_error.errnum = number;
+	strncpy(last_error.errmess, message, sizeof(last_error.errmess) - 1);
+	return &last_error;
+}
+
+static _kernel_oserror *host_error(const mos_error *error)
+{
+	return error == NULL ? NULL : set_error(error->number, error->message);
+}
+
+_kernel_oserror *_kernel_last_oserror(void)
+{
+	return &last_error;
+}
+
+static const mos_error *do_osword(int a, unsigned char *block)
+{
+	int send;
+	int receive;
+	if (a >= 0x80)
+	{
+		send = block[0];
+		receive = block[1];
+	}
+	else if (a < (int)sizeof(send_lengths))
+	{
+		send = send_lengths[a];
+		receive = receive_lengths[a];
+	}
+	else
+	{
+		send = 16;
+		receive = 16;
+	}
+	return mos->osword(a, block, send, receive);
+}
+
+static const mos_error *do_osargs(int a, int handle, int *value, int *result)
+{
+	const mos_error *error;
+	if (a == 5)
+	{
+		/* Whether the file is at its end: OSBYTE &7F */
+		int x = handle;
+		int y = 0;
+		int carry;
+		error = mos->osbyte(0x7F, &x, &y, &carry);
+		*value = x;
+		return error;
+	}
+	*result = a;
+	return mos->osargs(result, handle, (unsigned int *)value);
+}
+
+static const mos_error *do_read_line(_kernel_swi_regs *r, int *carry)
+{
+	int max = r->r[1] > LONGEST_LINE ? LONGEST_LINE : r->r[1];
+	int min_char = r->r[2] < ' ' ? ' ' : r->r[2];
+	return mos->read_line((char *)r->r[0], max, min_char, r->r[3], &r->r[1], carry);
+}
+
+static const mos_error *do_osfile(_kernel_swi_regs *r)
+{
+	mos_file file;
+	const mos_error *error;
+	file.load = r->r[2];
+	file.exec = r->r[3];
+	file.start = r->r[4];
+	file.end = r->r[5];
+	error = mos->osfile(&r->r[0], (const char *)r->r[1], &file);
+	r->r[2] = file.load;
+	r->r[3] = file.exec;
+	r->r[4] = file.start;
+	r->r[5] = file.end;
+	return error;
+}
+
+static const mos_error *do_osgbpb(_kernel_swi_regs *r, int *carry)
+{
+	mos_gbpb block;
+	const mos_error *error;
+	block.handle = r->r[1];
+	block.address = r->r[2];
+	block.count = r->r[3];
+	block.pointer = r->r[4];
+	error = mos->osgbpb(r->r[0], &block, carry);
+	r->r[2] = block.address;
+	r->r[3] = block.count;
+	r->r[4] = block.pointer;
+	return error;
+}
+
+static const mos_error *do_read_point(_kernel_swi_regs *r)
+{
+	unsigned char block[5];
+	const mos_error *error;
+	block[0] = r->r[0];
+	block[1] = r->r[0] >> 8;
+	block[2] = r->r[1];
+	block[3] = r->r[1] >> 8;
+	error = do_osword(9, block);
+	r->r[2] = block[4] == 0xFF ? -1 : block[4];
+	r->r[3] = 0;	/* Tint */
+	r->r[4] = block[4] == 0xFF ? -1 : 0;	/* Off the screen */
+	return error;
+}
+
+static void do_plot(const _kernel_swi_regs *r)
+{
+	mos->oswrch(VDU_PLOT);
+	mos->oswrch(r->r[0] & 0xFF);
+	mos->oswrch(r->r[1] & 0xFF);
+	mos->oswrch((r->r[1] >> 8) & 0xFF);
+	mos->oswrch(r->r[2] & 0xFF);
+	mos->oswrch((r->r[2] >> 8) & 0xFF);
+}
+
+static _kernel_oserror *find_call(_kernel_swi_regs *r)
+{
+	const char *name = (const char *)r->r[1];
+	int x_bit = 0;
+	unsigned int n;
+	if (*name == 'X')
+	{
+		name++;
+		x_bit = 0x20000;
+	}
+	for (n = 0; n < sizeof(call_names) / sizeof(call_names[0]); n++)
+	{
+		if (strcmp(name, call_names[n].name) == 0)
+		{
+			r->r[0] = call_names[n].number | x_bit;
+			return NULL;
+		}
+	}
+	return set_error(NOT_AVAILABLE, "SWI name not known");
+}
+
+_kernel_oserror *_kernel_swi_c(int number, _kernel_swi_regs *in, _kernel_swi_regs *out, int *carry)
+{
+	_kernel_swi_regs r = *in;
+	const mos_error *error = NULL;
+	_kernel_oserror *result;
+	int n;
+	*carry = 0;
+	number &= ~0x20000;	/* The X bit: errors are always returned here */
+	switch (number)
+	{
+		case OS_WriteC:
+			{
+				mos->oswrch(r.r[0] & 0xFF);
+			}
+			break;
+		case OS_Write0:
+			{
+				const char *s = (const char *)r.r[0];
+				while (*s != '\0')
+				{
+					mos->oswrch(*s++);
+				}
+				r.r[0] = (int)(s + 1);
+			}
+			break;
+		case OS_WriteN:
+			{
+				for (n = 0; n < r.r[1]; n++)
+				{
+					mos->oswrch(((const char *)r.r[0])[n]);
+				}
+			}
+			break;
+		case OS_NewLine:
+			{
+				mos->oswrch('\n');
+				mos->oswrch('\r');
+			}
+			break;
+		case OS_ReadC:
+			{
+				error = mos->osrdch(&r.r[0], carry);
+			}
+			break;
+		case OS_CLI:
+			{
+				error = mos->oscli((const char *)r.r[0]);
+			}
+			break;
+		case OS_Byte:
+			{
+				r.r[1] &= 0xFF;
+				r.r[2] &= 0xFF;
+				error = mos->osbyte(r.r[0] & 0xFF, &r.r[1], &r.r[2], carry);
+			}
+			break;
+		case OS_Word:
+			{
+				error = do_osword(r.r[0] & 0xFF, (unsigned char *)r.r[1]);
+			}
+			break;
+		case OS_File:
+			{
+				error = do_osfile(&r);
+			}
+			break;
+		case OS_Args:
+			{
+				error = do_osargs(r.r[0], r.r[1], &r.r[2], &r.r[0]);
+			}
+			break;
+		case OS_BGet:
+			{
+				error = mos->osbget(r.r[1], &r.r[0], carry);
+			}
+			break;
+		case OS_BPut:
+			{
+				error = mos->osbput(r.r[1], r.r[0] & 0xFF);
+			}
+			break;
+		case OS_GBPB:
+			{
+				error = do_osgbpb(&r, carry);
+			}
+			break;
+		case OS_Find:
+			{
+				if (r.r[0] == 0)
+				{
+					error = mos->osfind(0, NULL, &r.r[1]);
+				}
+				else
+				{
+					error = mos->osfind(r.r[0], (const char *)r.r[1], &r.r[0]);
+				}
+			}
+			break;
+		case OS_ReadLine:
+			{
+				error = do_read_line(&r, carry);
+			}
+			break;
+		case OS_GetEnv:
+			{
+				r.r[0] = (int)mos->command_line;
+				r.r[1] = mos->memory_limit;
+			}
+			break;
+		case OS_ReadPoint:
+			{
+				error = do_read_point(&r);
+			}
+			break;
+		case OS_ReadMonotonicTime:
+			{
+				unsigned char block[5];
+				error = do_osword(1, block);
+				r.r[0] = block[0] | (block[1] << 8) | (block[2] << 16) | (block[3] << 24);
+			}
+			break;
+		case OS_Plot:
+			{
+				do_plot(&r);
+			}
+			break;
+		case OS_SWINumberFromString:
+			{
+				result = find_call(&r);
+				if (result != NULL)
+				{
+					return result;
+				}
+			}
+			break;
+		default:
+			{
+				if (number < OS_WriteI || number > OS_WriteI + 0xFF)
+				{
+					return set_error(NOT_AVAILABLE, "Not available on this computer");
+				}
+				mos->oswrch(number & 0xFF);
+			}
+			break;
+	}
+	*out = r;
+	return host_error(error);
+}
+
+_kernel_oserror *_kernel_swi(int number, _kernel_swi_regs *in, _kernel_swi_regs *out)
+{
+	int carry;
+	return _kernel_swi_c(number, in, out, &carry);
+}
+
+int _kernel_osbyte(int a, int x, int y)
+{
+	int carry = 0;
+	x &= 0xFF;
+	y &= 0xFF;
+	if (host_error(mos->osbyte(a, &x, &y, &carry)) != NULL)
+	{
+		return _kernel_ERROR;
+	}
+	return x | (y << 8) | (carry != 0 ? CARRY : 0);
+}
+
+int _kernel_osword(int a, int *block)
+{
+	return host_error(do_osword(a, (unsigned char *)block)) != NULL ? _kernel_ERROR : 0;
+}
+
+int _kernel_oscli(const char *command)
+{
+	return host_error(mos->oscli(command)) != NULL ? _kernel_ERROR : 0;
+}
+
+int _kernel_oswrch(int c)
+{
+	mos->oswrch(c & 0xFF);
+	return 0;
+}
+
+int _kernel_osrdch(void)
+{
+	int c;
+	int escape;
+	return host_error(mos->osrdch(&c, &escape)) != NULL ? _kernel_ERROR : c;
+}
+
+int _kernel_osbget(unsigned int handle)
+{
+	int c;
+	int eof;
+	if (host_error(mos->osbget(handle, &c, &eof)) != NULL)
+	{
+		return _kernel_ERROR;
+	}
+	return eof ? -1 : c;
+}
+
+int _kernel_osargs(int a, unsigned int handle, int value)
+{
+	int result;
+	return host_error(do_osargs(a, handle, &value, &result)) != NULL ? _kernel_ERROR : value;
+}
+
+int _kernel_osfind(int mode, const char *name)
+{
+	int handle = 0;
+	return host_error(mos->osfind(mode, name, &handle)) != NULL ? _kernel_ERROR : handle;
+}
+
+/* The ROM keeps the host's Escape flag up to date, so this costs little. */
+void tube_poll_escape(void)
+{
+	if (*mos->escape_flag != 0)
+	{
+		basicvars.escape = TRUE;
+	}
+}
+
+void tube_acknowledge_escape(void)
+{
+	(void) _kernel_osbyte(126, 0, 0);
+}
+
+/* OSWORD 14 gives the time as text on a Master, or whatever clock ROM a Model B has. */
+int tube_read_clock(char *text)
+{
+	unsigned char block[25];
+	int length = 0;
+	memset(block, 0, sizeof(block));
+	if (host_error(do_osword(14, block)) != NULL || block[0] < ' ')
+	{
+		return 0;
+	}
+	while (length < 24 && block[length] >= ' ')
+	{
+		text[length] = block[length];
+		length++;
+	}
+	return length;
+}
+
+/* What function calls can use. The rest is for whatever the last of them calls. */
+unsigned int tube_stack_size(void)
+{
+	return mos->memory_limit - (unsigned int)stack_base - 0x8000;
+}

@@ -1,0 +1,26 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Tests in Beebium",
+			"type": "debugpy",
+			"request": "launch",
+			"program": "${workspaceFolder}/tools/run_tests.py",
+			"cwd": "${workspaceFolder}",
+			"console": "integratedTerminal",
+			"preLaunchTask": "Build"
+		},
+		{
+			"name": "Run in Beebium",
+			"type": "debugpy",
+			"request": "launch",
+			"program": "${workspaceFolder}/tools/run.py",
+			"args": [
+				"build/brandy.adl"
+			],
+			"cwd": "${workspaceFolder}",
+			"console": "integratedTerminal",
+			"preLaunchTask": "Make the disc"
+		}
+	]
+}

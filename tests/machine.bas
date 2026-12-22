@@ -1,0 +1,30 @@
+REM machine.bas - what depends on the BBC Micro
+REM Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026
+REM Licence: GPL-3.0
+bad%=0
+MODE 1
+GCOL 0,1:MOVE 100,100:DRAW 200,100:PROCcheck("DRAW",POINT(150,100),1)
+GCOL 0,2:MOVE 300,300:MOVE 400,300:PLOT 85,350,400:PROCcheck("PLOT",POINT(350,340),2)
+PROCcheck("empty",POINT(600,600),0):PROCcheck("off screen",POINT(-10,0),-1)
+RECTANGLE FILL 700,700,50,50:PROCcheck("RECTANGLE",POINT(720,720),2)
+PROCcheck("MODE",MODE,1)
+MODE 7
+PRINT TAB(5,3);"X";:PROCcheck("POS",POS,6):PROCcheck("VPOS",VPOS,3)
+PRINT TAB(0,5);
+A%=135:VDU 31,5,3:PROCcheck("OSBYTE 135",((USR&FFF4) AND &FF00) DIV 256,88):VDU 31,0,5
+TIME=0:T%=TIME:WAIT 50:T%=TIME-T%:PROCcheck("WAIT",T%>=49 AND T%<60,TRUE)
+T%=TIME:K%=INKEY(20):T%=TIME-T%:PROCcheck("INKEY",K%,-1):PROCcheck("INKEY's wait",T%>=19 AND T%<30,TRUE)
+PROCcheck("key up",INKEY(-99),0)
+ENVELOPE 1,1,0,0,0,0,0,0,126,-4,0,-4,126,100
+SOUND 1,1,100,2:SOUND &11,-5,50,2
+SYS "OS_Byte",0,1 TO ,X%:PROCcheck("SYS",X%,1)
+SYS "OS_ReadMonotonicTime" TO T%:PROCcheck("SYS clock",T%>0,TRUE)
+PROCcheck("ADVAL",ADVAL(-1),0)
+PROCcheck("recursion",FNsum(200),20100)
+PRINT "BAD ";bad%
+END
+DEF FNsum(N%):IF N%=0 THEN =0
+=N%+FNsum(N%-1)
+DEF PROCcheck(what$,got,wanted)
+IF got<>wanted PRINT what$;": got ";got;" not ";wanted:bad%+=1
+ENDPROC

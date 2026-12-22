@@ -1,0 +1,175 @@
+--- a/src/extensions/acorn-aes-coprocessor/AesOptions.cpp
++++ b/src/extensions/acorn-aes-coprocessor/AesOptions.cpp
+@@ -15,7 +15,7 @@
+ // version 2.3.1, 9 December 2026.
+ 
+ // The table of switches, by name: sets and checks each AesOptions field (AesOptions.hpp) from a
+-// name and a value. Three are Beebium settings (manifest.json); the rest change by editing a
++// name and a value. Four are Beebium settings (manifest.json); the rest change by editing a
+ // default.
+ //
+ // Why a table: every switch is one row, so the plugin's settings
+@@ -95,7 +95,7 @@
+ }  // namespace
+ 
+ // The table itself. The keys are the switches' dotted names: time.rom_wait for time_rom_wait.
+-// Beebium offers three of these (manifest.json); the rest are changed by editing their defaults.
++// Beebium offers four of these (manifest.json); the rest are changed by editing their defaults.
+ // A behaviour with no alternative in the code, such as ram.absent_write, has no row: there is
+ // nothing to choose. The table is built once, on first use. FIELD(name) makes the small function
+ // that finds that field in an AesOptions.
+@@ -108,6 +108,7 @@
+         choice<A::MachineCheck>("access.check", FIELD(access_check), {{"off", A::MachineCheck::Off}, {"log", A::MachineCheck::Log}, {"abort", A::MachineCheck::Abort}}),
+ 
+         choice<C::ResetR14>("cpu.reset_r14", FIELD(cpu.reset_r14), {{"r15-minus-4", C::ResetR14::R15Minus4}, {"r15", C::ResetR14::R15}}),
++        choice<bool>("multiply", FIELD(cpu.multiply), {{"off", false}, {"on", true}}),
+ 
+         choice<A::RamPowerOn>("ram.power_on", FIELD(ram_power_on), {{"zero", A::RamPowerOn::Zero}, {"random", A::RamPowerOn::Random}}),
+         choice<A::BootLatch>("boot.latch", FIELD(boot_latch), {{"any-write", A::BootLatch::AnyWrite}, {"ram-writes-only", A::BootLatch::RamWritesOnly}}),
+--- a/src/extensions/acorn-aes-coprocessor/AesOptions.hpp
++++ b/src/extensions/acorn-aes-coprocessor/AesOptions.hpp
+@@ -16,8 +16,8 @@
+ 
+ // Every switch for the AES board: behaviours the emulator may need to change, each with its
+ // default. docs/arm1-and-aes.md, Part 2, explains them. Each field is the switch's name
+-// with _ for the dot: time_rom_wait is time.rom_wait. Beebium offers three as settings, rom, ram
+-// and abort, filled in through set_option when the machine is built. To change any other, edit
++// with _ for the dot: time_rom_wait is time.rom_wait. Beebium offers four as settings, rom, ram,
++// abort and multiply, filled in through set_option when the machine is built. To change any other, edit
+ // its default here or in ArmOptions and rebuild; the test options_defaults_are_in_range checks
+ // the edit, because Beebium does not see these.
+ 
+@@ -80,7 +80,7 @@
+ };
+ 
+ // One row per switch, named by its dotted name (time.rom_wait): how to set it from text and read it
+-// back. See AesOptions.cpp for why the switches are a table. Three are also in manifest.json.
++// back. See AesOptions.cpp for why the switches are a table. Four are also in manifest.json.
+ struct OptionRow {
+     std::string key;
+     std::vector<std::string> choices;  // For a number, its least and greatest. Empty for a path.
+--- a/src/extensions/acorn-aes-coprocessor/ArmCore.cpp
++++ b/src/extensions/acorn-aes-coprocessor/ArmCore.cpp
+@@ -294,6 +294,13 @@
+     }
+     if (!condition(ir >> 28)) return;
+ 
++    // MUL and MLA: bits 22 to 27 clear and 1001 in bits 4 to 7 (DOC, DS87 6.4). The ARM1 has
++    // neither and runs the code as data processing, so this needs the multiply setting.
++    if (opt_.multiply && (ir & 0x0FC000F0) == 0x00000090) {
++        exec_multiply(ir);
++        return;
++    }
++
+     switch (top >> 1) {
+         case 0: case 1: exec_data(ir); break;
+         case 2: case 3: exec_single(ir); break;
+@@ -393,6 +400,41 @@
+     return by_reg ? reg(rn) : first_cycle_reg(rn);
+ }
+ 
++// MUL and MLA, the ARM2's multiplies, run only with the multiply setting on: Rd = Rm * Rs, plus Rn
++// if bit 21 is set, keeping the low 32 bits. Bit 20 (S) sets the flags. Rd is bits 16 to 19, Rn 12
++// to 15, Rs 8 to 11 and Rm 0 to 3, so Rd and Rn are the other way round from data processing.
++// DOC, DS87 6.4 and 9.3. Cycles: its own fetch and m internal cycles, 1 to 16 by the size of Rs.
++void ArmCore::exec_multiply(uint32_t ir) {
++    const int rd = (ir >> 16) & 15;
++    const int rn = (ir >> 12) & 15;
++    const int rs = (ir >> 8) & 15;
++    const int rm = ir & 15;
++    // R15 as Rs is the PC alone, + 8; as Rn it has the flags and mode, + 8; as Rm it has them,
++    // + 12 (DOC, DS87 6.4.4). Rn and Rs are read in the first cycle and Rm after it.
++    const uint32_t multiplier = rs == 15 ? pc_from_instruction(8) : first_cycle_reg(rs);
++    uint32_t result = 0;
++    if (bit(ir, 21)) result = rn == 15 ? r15_from_instruction(8) : first_cycle_reg(rn);
++    // The first cycle puts the start value in Rd, so with Rd as Rm the number to multiply is lost:
++    // MUL gives 0 (DOC, DS87 6.4.1). MLA's result is then "meaningless"; here, a guess, it is Rn.
++    if (rd != rm) result += (rm == 15 ? r15_from_instruction(12) : reg(rm)) * multiplier;
++
++    // m, the internal cycles: 1 for a multiplier of 0 or 1, and otherwise the m for which it is
++    // from 2^(2m-3) to 2^(2m-1) - 1, to a limit of 16 (DOC, DS87 9.16).
++    int cycles = 1;
++    while (cycles < 16 && (multiplier >> (2 * cycles - 1)) != 0) cycles++;
++    for (int i = 0; i < cycles; i++) bus_.internal(pc_from_instruction(12));
++    // DS87 9.3 gives the last cycle the same signals as a shift by a register's (9.2), after which
++    // the real AES makes the next fetch non-sequential (exec_data), so it is taken to here too (INF).
++    next_fetch_sequential_ = false;
++
++    if (rd != 15) reg(rd) = result;  // R15 is protected (DOC, DS87 6.4.3).
++    if (bit(ir, 20)) {
++        // V is unaffected. C becomes "meaningless" (DOC, DS87 6.4.2); here, a guess, it is kept.
++        set_flag(kFlagN, bit(result, 31));
++        set_flag(kFlagZ, result == 0);
++    }
++}
++
+ // Data processing. Bit 25 means operand 2 is an immediate; bits 21 to 24 are the operation; bit
+ // 20 (S) says whether to set the flags; bits 16 to 19 are Rn, 12 to 15 Rd, and 0 to 11 operand 2:
+ // either 8 bits rotated right by twice bits 8 to 11, or a register as shifted_rm reads it.
+--- a/src/extensions/acorn-aes-coprocessor/ArmCore.hpp
++++ b/src/extensions/acorn-aes-coprocessor/ArmCore.hpp
+@@ -26,10 +26,14 @@
+ // cpu.x, listed with its choices in AesOptions.cpp and carried inside AesOptions as its `cpu`
+ // member. What each decides:
+ //   reset_r14:          what R14_svc holds after reset: R15 less 4, or R15.
++// One switch is not a doubt about the AES but an extension to it, offered as a setting:
++//   multiply:           whether the ARM2's MUL and MLA are obeyed. Off, their codes run as the
++//                       data processing instructions the ARM1 takes them for.
+ struct ArmOptions {
+     enum class ResetR14 { R15Minus4, R15 };
+ 
+     ResetR14 reset_r14 = ResetR14::R15Minus4;
++    bool multiply = false;
+ };
+ 
+ // The bus: the only way the core reaches memory. The core knows nothing of RAM, ROM or timing;
+@@ -163,7 +167,8 @@
+     uint32_t rn_value(int rn, bool by_reg);
+     // Runs one instruction, by its class.
+     void execute(uint32_t ir);
+-    // One function per class: data processing, LDR and STR, LDM and STM, B and BL.
++    // One function per class: MUL and MLA, data processing, LDR and STR, LDM and STM, B and BL.
++    void exec_multiply(uint32_t ir);
+     void exec_data(uint32_t ir);
+     void exec_single(uint32_t ir);
+     void exec_block(uint32_t ir);
+--- a/src/extensions/acorn-aes-coprocessor/beebium/AesExtension.cpp
++++ b/src/extensions/acorn-aes-coprocessor/beebium/AesExtension.cpp
+@@ -75,7 +75,7 @@
+     // 6.67 MHz (for display only), then AESulator's version (CMakeLists.txt passes it in).
+     char clock[32];
+     std::snprintf(clock, sizeof clock, "%.2f MHz", clock_hz() / 1e6);
+-    std::cout << "  " << cpu_name() << " (" << clock << ") coprocessor, AESulator " AES_VERSION "\n";
++    std::cout << "  " << cpu_name() << (options.cpu.multiply ? " with MUL and MLA" : "") << " (" << clock << ") coprocessor, AESulator " AES_VERSION "\n";
+ }
+ 
+ // Stops the AES: unplugs it from the socket, then frees the parts, the debugger's link first
+--- a/src/extensions/acorn-aes-coprocessor/manifest.json
++++ b/src/extensions/acorn-aes-coprocessor/manifest.json
+@@ -67,6 +67,26 @@
+             ],
+             "required": false,
+             "description": "An emulator aid: whether the ARM1 is told when it accesses memory that isn't emulated."
++        },
++        {
++            "key": "multiply",
++            "label": "Multiply instructions",
++            "type": "string",
++            "default": "off",
++            "choices": [
++                {
++                    "value": "off",
++                    "label": "Off (as hardware)",
++                    "description": "The ARM1 as it was, without multiply instructions."
++                },
++                {
++                    "value": "on",
++                    "label": "On",
++                    "description": "The ARM2's MUL and MLA are obeyed."
++                }
++            ],
++            "required": false,
++            "description": "An extension: whether the ARM1 also has the ARM2's MUL and MLA, for programs compiled for the ARM2."
+         }
+     ]
+ }

@@ -1,0 +1,613 @@
+diff --git a/src/basicdefs.h b/src/basicdefs.h
+index 378f374..a36913d 100644
+--- a/src/basicdefs.h
++++ b/src/basicdefs.h
+@@ -33,6 +33,14 @@
+ #include "common.h"
+ #include "target.h"
+ 
++/* The host sets a flag when Escape is pressed, so it has to be looked at */
++#ifdef TARGET_TUBE
++extern void tube_poll_escape(void);
++#define POLL_ESCAPE tube_poll_escape()
++#else
++#define POLL_ESCAPE
++#endif
++
+ /* Debug statement handler */
+ #ifdef DEBUG
+ #ifdef TARGET_RISCOS
+diff --git a/src/brandy.c b/src/brandy.c
+index 33f6eff..3fc4dd1 100644
+--- a/src/brandy.c
++++ b/src/brandy.c
+@@ -33,15 +33,17 @@
+ #ifndef TARGET_RISCOS
+ #include <pthread.h>
+ #endif
+-#ifndef TARGET_MINGW
++#if !defined(TARGET_MINGW) && !defined(TARGET_TUBE)
+ #include <sys/mman.h>
+ #endif
+ #ifdef USE_SDL
+ #include <SDL.h>
+ #endif /* USE_SDL */
++#ifndef TARGET_TUBE
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <fcntl.h>
++#endif
+ #include "common.h"
+ #include "basicdefs.h"
+ #include "tokens.h"
+@@ -118,6 +120,9 @@ int main(int argc, char *argv[]) {
+   check_configfile();
+   check_cmdline(argc, argv);
+   init2();
++#ifdef TARGET_TUBE
++  basicvars.maxrecdepth = tube_stack_size() / TUBE_STACK_PER_CALL;
++#endif
+   gpio_init();
+   run_interpreter(0);
+   return EXIT_FAILURE;
+@@ -374,7 +379,7 @@ static void check_configfile() {
+   conffname=malloc(1024);
+   if(conffname == NULL) return;
+   memset(conffname, 0, 1024);
+-#ifdef TARGET_RISCOS
++#if defined(TARGET_RISCOS) && !defined(TARGET_TUBE)
+   snprintf(conffname, 1023, "<Brandy$Dir>.brandyrc");
+ #endif
+ #ifdef TARGET_MINGW
+diff --git a/src/commands.c b/src/commands.c
+index 633a7d4..d0c0c2f 100644
+--- a/src/commands.c
++++ b/src/commands.c
+@@ -461,6 +461,7 @@ static void list_program(void) {
+       return;
+     }
+ #endif
++    POLL_ESCAPE;
+     if (basicvars.escape) {
+       DEBUGFUNCMSGOUT;
+       error(ERR_ESCAPE);
+@@ -714,7 +715,21 @@ static void print_help(void) {
+   DEBUGFUNCMSGOUT;
+ }
+ 
+-#ifdef TARGET_RISCOS
++#ifdef TARGET_TUBE
++/*
++** 'EDIT' is not supported, as there is no editor to call
++*/
++static void invoke_editor(void) {
++  DEBUGFUNCMSGIN;
++  DEBUGFUNCMSGOUT;
++  error(ERR_UNSUPPORTED);
++}
++
++static void exec_editor(void) {
++  invoke_editor();
++}
++
++#elif defined(TARGET_RISCOS)
+ /*
+ ** 'invoke_editor' invokes an editor. The Basic program current in memory
+ ** is written to a temporary file and then a text editor invoked to edit
+diff --git a/src/editor.c b/src/editor.c
+index ef5c68c..8161cc3 100644
+--- a/src/editor.c
++++ b/src/editor.c
+@@ -978,7 +978,7 @@ void read_library(char *name, boolean onheap) {
+ ** 'write_text' is called to save a program in text form
+ */
+ void write_text(char *name, FILE *fhandle) {
+-#ifdef TARGET_RISCOS
++#if defined(TARGET_RISCOS) && !defined(TARGET_TUBE)
+   _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+ #endif
+@@ -1007,7 +1007,7 @@ void write_text(char *name, FILE *fhandle) {
+     bp+=GET_LINELEN(bp);
+   }
+   fclose(savefile);
+-#ifdef TARGET_RISCOS
++#if defined(TARGET_RISCOS) && !defined(TARGET_TUBE)
+   regs.r[0] = 18; /* Set file type */
+   regs.r[1] = (size_t)name;
+   regs.r[2] = 0xFD1; /* File type of BASIC stored as text */
+diff --git a/src/errors.c b/src/errors.c
+index 2067588..b0e79e7 100644
+--- a/src/errors.c
++++ b/src/errors.c
+@@ -26,7 +26,11 @@
+ #include <unistd.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef TARGET_TUBE
++#include "kernel.h"
++#else
+ #include <signal.h>
++#endif
+ #include <setjmp.h>
+ #include <stdarg.h>
+ #include "common.h"
+@@ -98,6 +102,7 @@ static HANDLE sigintthread = NULL;     /* Thread number for Escape key watching
+ static char errortext[200];     /* Copy of text of last error for REPORT */
+ static int errortext_size = 200;
+ 
++#ifndef TARGET_TUBE
+ /*
+ ** 'handle_signal' deals with any signals raised during program execution.
+ ** Under some operating systems raising a signal causes the signal handler
+@@ -160,6 +165,7 @@ static void handle_signal(int signo) {
+   }
+   DEBUGFUNCMSGOUT;
+ }
++#endif /* TARGET_TUBE */
+ 
+ #ifdef TARGET_MINGW
+ /*
+@@ -203,6 +209,7 @@ void watch_signals(void) {
+ void init_errors(void) {
+   DEBUGFUNCMSGIN;
+   errortext[0] = asc_NUL;
++#ifndef TARGET_TUBE     /* There are no signals */
+   if (basicvars.misc_flags.trapexcp) {  /* Want program to trap exceptions */
+ #if defined(TARGET_MINGW) || defined(TARGET_DJGPP) || defined(__TARGET_SCL__)
+ #ifndef TARGET_MINGW
+@@ -257,6 +264,7 @@ void init_errors(void) {
+ 
+ #endif /* TARGET_MINGW | TARGET_DJGPP */
+   }
++#endif /* TARGET_TUBE */
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -267,6 +275,7 @@ void init_errors(void) {
+ */
+ void restore_handlers(void) {
+   DEBUGFUNCMSGIN;
++#ifndef TARGET_TUBE
+   if (basicvars.misc_flags.trapexcp) {
+     (void) signal(SIGFPE, SIG_DFL);
+     (void) signal(SIGSEGV, SIG_DFL);
+@@ -282,6 +291,7 @@ void restore_handlers(void) {
+     if (sigintthread != NULL) TerminateThread(sigintthread, 0);
+ #endif
+   }
++#endif /* TARGET_TUBE */
+   DEBUGFUNCMSGOUT;
+ }
+ 
+@@ -874,6 +884,10 @@ void error(int32 errnumber, ...) {
+   vsnprintf(errortext, errortext_size, errortable[errnumber].msgtext, parms);
+   va_end(parms);
+   if (errortable[errnumber].equiverror != -1) basicvars.error_number = errortable[errnumber].equiverror;
++#ifdef TARGET_TUBE
++  /* Give 'ERR' the host's own number, as programs written for it expect */
++  if (errnumber == ERR_CMDFAIL && _kernel_last_oserror()->errnum != 0) basicvars.error_number = _kernel_last_oserror()->errnum;
++#endif
+   if (basicvars.current==NIL)           /* Not running a program */
+     basicvars.error_line = 0;
+   else {
+diff --git a/src/fileio.c b/src/fileio.c
+index 38ab8bd..42d1e9d 100644
+--- a/src/fileio.c
++++ b/src/fileio.c
+@@ -31,7 +31,9 @@
+ #include <string.h>
+ #include <math.h>
+ #include <unistd.h>
++#ifndef TARGET_TUBE
+ #include <sys/types.h>
++#endif
+ #include "common.h"
+ #include "miscprocs.h"
+ #include "target.h"
+@@ -509,12 +511,47 @@ void fileio_printint64(int32 handle, int64 value) {
+ ** 'fileio_printfloat' writes an eight byte floating point value to a file
+ ** in binary preceded with 0x88 to mark it as floating point.
+ */
++#ifdef TARGET_TUBE
++/* Uses Acorn's five byte format (see 'fileio_getnumber'), so that the BBC
++** Micro's own Basic can read the file */
++void fileio_printfloat(int32 handle, float64 value) {
++  int32 exponent, n;
++  uint32 mantissa = 0;
++  float64 fraction = frexp(fabs(value), &exponent);
++  if (fraction != 0.0) {
++    fraction = floor(fraction * 4294967296.0 + 0.5);
++    if (fraction >= 4294967296.0) {     /* Rounded up to a power of 2 */
++      fraction = 2147483648.0;
++      exponent++;
++    }
++    exponent += 0x80;
++    if (exponent > 0xFF) {
++      error(ERR_RANGE);
++      return;
++    }
++    if (exponent > 0) {
++      mantissa = (uint32)fraction & 0x7FFFFFFF;
++      if (value < 0) mantissa |= 0x80000000;
++    }
++    else {      /* Too small, so write zero */
++      exponent = 0;
++    }
++  }
++  fileio_bput(handle, PRINT_FLOAT5);
++  for (n = 0; n < 4; n++) {
++    fileio_bput(handle, mantissa & BYTEMASK);
++    mantissa = mantissa >> BYTESHIFT;
++  }
++  fileio_bput(handle, exponent);
++}
++#else
+ void fileio_printfloat(int32 handle, float64 value) {
+   char temp[sizeof(float64)];
+   fileio_bput(handle, PRINT_FLOAT);
+   memmove(temp, &value, sizeof(float64));
+   fileio_bputstr(handle, temp, sizeof(float64));
+ }
++#endif /* TARGET_TUBE */
+ 
+ /*
+ ** 'fileio_printstring' writes a string to a file. If the length of the
+diff --git a/src/functions.c b/src/functions.c
+index 1f59ad3..203ecf3 100644
+--- a/src/functions.c
++++ b/src/functions.c
+@@ -425,12 +425,19 @@ static void fn_right(void) {
+ */
+ static void fn_timedol(void) {
+   size_t length;
++#ifndef TARGET_TUBE
+   time_t thetime;
++#endif
+   char *cp;
+ 
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  extern int tube_read_clock(char *);
++  length = tube_read_clock(basicvars.stringwork);
++#else
+   thetime = time(NIL);
+   length = strftime(basicvars.stringwork, MAXSTRING, TIMEFORMAT, localtime(&thetime));
++#endif
+   cp = alloc_string(length);
+   memcpy(cp, basicvars.stringwork, length);
+   push_strtemp(length, cp);
+diff --git a/src/heap.c b/src/heap.c
+index 15f7064..f8ab4cb 100644
+--- a/src/heap.c
++++ b/src/heap.c
+@@ -116,7 +116,11 @@ boolean init_workspace(size_t heapsize) {
+   DEBUGFUNCMSGIN;
+   basicvars.misc_flags.usedmmap = 0;
+   if (heapsize==0)
++#ifdef TARGET_TUBE
++    heapsize = (largest_free_block() - TUBE_HEAP_RESERVE) & ~(size_t)0x3FF;
++#else
+     heapsize = DEFAULTSIZE;
++#endif
+   else if (heapsize<MINSIZE)
+     heapsize = MINSIZE;
+   else if (heapsize>0xFFFFFC00ull)
+diff --git a/src/iostate.c b/src/iostate.c
+index ff036ec..7a89c48 100644
+--- a/src/iostate.c
++++ b/src/iostate.c
+@@ -732,11 +732,12 @@ void exec_ellipse(void) {
+ */
+ void exec_envelope(void) {
+   int32 n;
++  byte block[14];
+ 
+   DEBUGFUNCMSGIN;
+   basicvars.current++;
+   for (n=1; n<14; n++) {        /* Do the first 13 parameters */
+-    (void) eval_integer();
++    block[n-1] = eval_integer();
+     if (*basicvars.current != ',') {
+       DEBUGFUNCMSGOUT;
+       error(ERR_COMISS);
+@@ -744,8 +745,13 @@ void exec_envelope(void) {
+     }
+     basicvars.current++;
+   }
+-  (void) eval_integer();
++  block[13] = eval_integer();
+   check_ateol();
++#ifdef TARGET_TUBE
++  mos_envelope(block);
++#else
++  (void) block;
++#endif
+   DEBUGFUNCMSGOUT;
+ }
+ 
+diff --git a/src/keyboard.c b/src/keyboard.c
+index 7646aab..4eaee33 100644
+--- a/src/keyboard.c
++++ b/src/keyboard.c
+@@ -300,6 +300,9 @@ void kbd_quit() {
+ 
+ int kbd_escack() {
+   byte tmp=basicvars.escape;
++#ifdef TARGET_TUBE
++  tube_acknowledge_escape();
++#endif
+   basicvars.escape=FALSE;                               /* Clear pending Escape         */
+   return tmp ? -1 : 0;                                  /* Return previous Escape state */
+ }
+diff --git a/src/miscprocs.c b/src/miscprocs.c
+index 731feba..c5b216a 100644
+--- a/src/miscprocs.c
++++ b/src/miscprocs.c
+@@ -444,7 +444,10 @@ boolean amend_line(char line[], int32 linelen) {
+ ** ** NO CHECK IS MADE.
+ */
+ FILE *secure_tmpnam(char *name) {
+-#ifdef TARGET_MINGW
++#ifdef TARGET_TUBE      /* No suitable place, and nothing that could use the file */
++  errno = EINVAL;
++  return NULL;
++#elif defined(TARGET_MINGW)
+   FILE *fdes;
+   fdes=tmpfile();
+   if (!fdes) return NULL;
+diff --git a/src/mos.c b/src/mos.c
+index cfe0165..7111c19 100644
+--- a/src/mos.c
++++ b/src/mos.c
+@@ -70,7 +70,9 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
++#ifndef TARGET_TUBE
+ #include <dirent.h>
++#endif
+ #include <ctype.h>
+ #include <time.h>
+ #include <errno.h>
+@@ -476,6 +478,18 @@ void mos_sound_off(void) {
+ ** Note that this code ignores the 'delay' parameter
+ */
+ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int32 delay) {
++#ifdef TARGET_TUBE
++  byte block[8];
++  block[0] = channel & BYTEMASK;
++  block[1] = (channel >> BYTESHIFT) & BYTEMASK;
++  block[2] = amplitude & BYTEMASK;
++  block[3] = (amplitude >> BYTESHIFT) & BYTEMASK;
++  block[4] = pitch & BYTEMASK;
++  block[5] = (pitch >> BYTESHIFT) & BYTEMASK;
++  block[6] = duration & BYTEMASK;
++  block[7] = (duration >> BYTESHIFT) & BYTEMASK;
++  if (_kernel_osword(7, TOINTADDR(block)) == _kernel_ERROR) error(ERR_CMDFAIL, _kernel_last_oserror()->errmess);
++#else
+   _kernel_oserror *oserror;
+   _kernel_swi_regs regs;
+   regs.r[0] = channel;
+@@ -484,7 +498,17 @@ void mos_sound(int32 channel, int32 amplitude, int32 pitch, int32 duration, int3
+   regs.r[3] = duration;
+   oserror = _kernel_swi(Sound_Enable, &regs, &regs);
+   if (oserror!=NIL) error(ERR_CMDFAIL, oserror->errmess);
++#endif /* TARGET_TUBE */
++}
++
++#ifdef TARGET_TUBE
++/*
++** 'mos_envelope' passes the 14 parameters of 'ENVELOPE' to the host
++*/
++void mos_envelope(byte parameters[]) {
++  if (_kernel_osword(8, TOINTADDR(parameters)) == _kernel_ERROR) error(ERR_CMDFAIL, _kernel_last_oserror()->errmess);
+ }
++#endif
+ 
+ /*
+ ** 'mos_wrbeat' implments the Basic statement 'BEATS'
+@@ -618,6 +642,7 @@ void mos_waitdelay(int32 delay) {
+       error(ERR_CMDFAIL, oserror->errmess);
+       return;
+     }
++    POLL_ESCAPE;
+     if (regs.r[2]==ESC || basicvars.escape) break;      /* Escape was pressed - Escape from wait */
+     delay = target-read_monotonic();
+   } while (delay>0);
+@@ -2474,8 +2499,8 @@ void mos_getswiname(size_t swino, size_t namebuf, size_t buflen, int32 inxflag)
+ size_t mos_getswinum(char *name, int32 length, int32 inxflag) {
+   int32 ptr;
+   int32 xflag=0;
+-  int32 namebufferLen = 128;
+-  char namebuffer[namebufferLen];
++  char namebuffer[128];
++  int32 namebufferLen = sizeof(namebuffer);
+ 
+   if (name[0] == 'X') {
+     name++;
+diff --git a/src/mos.h b/src/mos.h
+index 5f2a2cc..ce3260a 100644
+--- a/src/mos.h
++++ b/src/mos.h
+@@ -28,6 +28,9 @@
+ #include "common.h"
+ 
+ extern void  mos_oscli(char *, char *, FILE *);
++#ifdef TARGET_TUBE
++extern void mos_envelope(byte []);
++#endif
+ extern int32 mos_adval(int32);
+ extern void  mos_sound_on(void);
+ extern void  mos_sound_off(void);
+diff --git a/src/mos_sys.c b/src/mos_sys.c
+index 1153e34..e6e2161 100644
+--- a/src/mos_sys.c
++++ b/src/mos_sys.c
+@@ -25,8 +25,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifndef TARGET_TUBE
+ #include <sys/types.h>
+ #include <sys/stat.h>
++#endif
+ #include <unistd.h>
+ #include "target.h"
+ #if defined(TARGET_UNIX) || defined(TARGET_MINGW)
+@@ -114,8 +116,13 @@ static gpio2rpistruct rpiboards[]={
+  {255,255},
+ };
+ 
+-static int outstringLen = 65536;
+-static char outstring[65536];
++#ifdef TARGET_TUBE
++#define OUTSTRINGSIZE 1024
++#else
++#define OUTSTRINGSIZE 65536
++#endif
++static int outstringLen = OUTSTRINGSIZE;
++static char outstring[OUTSTRINGSIZE];
+ 
+ static char*ostype=BRANDY_OS;
+ static char*cputype=CPUTYPE;
+@@ -282,7 +289,7 @@ void mos_sys_ext(size_t swino, sysparm inregs[], size_t outregs[], int32 xflag,
+   SDL_SysWMinfo wmInfo;
+ #endif
+ 
+-  memset(outstring,0,65536); /* Clear the output string buffer */
++  memset(outstring,0,OUTSTRINGSIZE); /* Clear the output string buffer */
+   if ((swino >= 256) && (swino <= 511)) { /* Handle the OS_WriteI block */
+     inregs[0].i=swino-256;
+     swino=SWI_OS_WriteC;
+diff --git a/src/riscos.c b/src/riscos.c
+index 01394ff..7f134ea 100644
+--- a/src/riscos.c
++++ b/src/riscos.c
+@@ -119,9 +119,14 @@ void emulate_vdustr(char *string, int32 length) {
+ void emulate_printf(char *format, ...) {
+   int32 length;
+   va_list parms;
++#ifdef TARGET_TUBE
++  char text [8192];             /* The stack is not large */
++#else
+   char text [MAXSTRING];
++#endif
+   va_start(parms, format);
+-  length = vsnprintf(text, MAXSTRING, format, parms);
++  length = vsnprintf(text, sizeof(text), format, parms);
++  if (length >= sizeof(text)) length = sizeof(text) - 1;        /* Some was left out */
+   va_end(parms);
+   emulate_vdustr(text, length);
+ }
+@@ -686,7 +691,15 @@ void emulate_circle(int32 x, int32 y, int32 radius, boolean isfilled) {
+ void emulate_drawrect(int32 x1, int32 y1, int32 width, int32 height, boolean isfilled) {
+   emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1, y1);
+   if (isfilled)
++#ifdef TARGET_TUBE      /* Use two triangles, as a Model B cannot plot rectangles */
++  {
++    emulate_plot(DRAW_SOLIDLINE + MOVE_ABSOLUTE, x1 + width, y1);
++    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1, y1 + height);
++    emulate_plot(FILL_TRIANGLE + DRAW_ABSOLUTE, x1 + width, y1 + height);
++  }
++#else
+     emulate_plot(FILL_RECTANGLE + DRAW_RELATIVE, width, height);
++#endif
+   else {
+     emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, width, 0);
+     emulate_plot(DRAW_SOLIDLINE + DRAW_RELATIVE, 0, height);
+@@ -735,6 +748,9 @@ boolean init_screen(void) {
+   regs.r[2] = 255;
+   _kernel_swi(OS_Byte, &regs, &regs);
+   riscos31 = regs.r[1] < 0xA5;          /* OS Version is returned in R1 */
++#ifdef TARGET_TUBE
++  riscos31 = TRUE;                      /* As far as screen modes go */
++#endif
+   return TRUE;
+ }
+ 
+diff --git a/src/statement.c b/src/statement.c
+index b1222f2..fbe7ae6 100644
+--- a/src/statement.c
++++ b/src/statement.c
+@@ -471,6 +471,7 @@ static void exec_statements(byte *lp) {
+       while(TRUE) sleep(10); /* Stop processing while threads are stopped */
+     }
+ #endif
++    POLL_ESCAPE;
+     if (basicvars.escape) {
+       DEBUGFUNCMSGOUT;
+       error(ERR_ESCAPE);
+diff --git a/src/target.h b/src/target.h
+index 8aae47a..7494739 100644
+--- a/src/target.h
++++ b/src/target.h
+@@ -177,8 +177,20 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #define DIR_SEPS ".:"
+ #define DIR_SEP  '.'
+ #define NOTEKGFX 1
++#ifdef TARGET_TUBE
++/* A second processor on a BBC Micro's Tube. It uses the RISC OS code, with
++** the RISC OS calls turned into calls to the BBC Micro. TARGET_TUBE marks
++** what has to differ. The recursion limit is set when the size of the
++** stack is known. */
++#undef BRANDY_OS
++#define BRANDY_OS "BBC Micro Tube"
++#define TUBE_HEAP_RESERVE 0x10000       /* Left for files, installed libraries and so on */
++#define TUBE_STACK_PER_CALL 512         /* Stack that each level of function call can use */
++extern unsigned int tube_stack_size(void);
++#else
+ /* It scales itself, but this gets close to maxing out the WimpSlot */
+ #define MAXRECDEPTH 119808
++#endif /* TARGET_TUBE */
+ #endif
+ 
+ #ifdef __NetBSD__
+diff --git a/src/variables.c b/src/variables.c
+index df5a2cf..d7fb3c1 100644
+--- a/src/variables.c
++++ b/src/variables.c
+@@ -176,8 +176,8 @@ void exec_clear_himem(void) {
+ */
+ static void list_varlist(char which, library *lp) {
+   variable *vp;
+-  int temp_size = 320;
+-  char temp[temp_size];
++  char temp[320];
++  int temp_size = sizeof(temp);
+   int done = 0, columns = 0, next, len = 0, n, width;
+ 
+   DEBUGFUNCMSGIN;
+@@ -250,8 +250,8 @@ static void list_varlist(char which, library *lp) {
+         }
+         case VAR_INTARRAY: case VAR_UINT8ARRAY: case VAR_INT64ARRAY: case VAR_FLOATARRAY: case VAR_STRARRAY: {
+           int i;
+-          int temp2_size = 20;
+-          char temp2[temp2_size];
++          char temp2[20];
++          int temp2_size = sizeof(temp2);
+           basicarray *ap;
+ #ifdef DEBUG
+           if (basicvars.debug_flags.variables)
+@@ -397,8 +397,8 @@ void list_variables(char which) {
+   DEBUGFUNCMSGIN;
+   width = (basicvars.printwidth==0 ? PRINTWIDTH : basicvars.printwidth);
+   if (which==' ') {     /* List everything */
+-    int temp_size = 40;
+-    char n, temp[temp_size];
++    char n, temp[40];
++    int temp_size = sizeof(temp);
+     int columns = 0, atpercent, len, next;
+     emulate_printf("Static integer variables:\r\n");
+     for (n='A'; n<='Z'; n++) {
+@@ -601,8 +601,8 @@ void define_array(variable *vp, boolean islocal, boolean offheap) {
+     } else {
+       ap = allocmem(sizeof(basicarray), 0);             /* Grab memory for array descriptor */
+       if (ap==NIL) {
+-        int tmpvarnameLen = 256;
+-        char tmpvarname[tmpvarnameLen];
++        char tmpvarname[256];
++        int tmpvarnameLen = sizeof(tmpvarname);
+         STRLCPY(tmpvarname, vp->varname, tmpvarnameLen);
+         remove_variable(vp, vp->varflink);
+         error(ERR_BADDIM, tmpvarname);  /* There is not enough memory available for the descriptor */

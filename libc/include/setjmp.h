@@ -1,0 +1,20 @@
+/*
+ * setjmp.h - jumps between functions
+ *
+ * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
+ * Licence: GPL-3.0
+ */
+
+#ifndef COPRO_SETJMP_H
+#define COPRO_SETJMP_H
+
+/* v1 to v6, sl, fp, sp and the return address */
+typedef int jmp_buf[10];
+typedef jmp_buf sigjmp_buf;
+
+int setjmp(jmp_buf env);
+void longjmp(jmp_buf env, int value) __attribute__((noreturn));
+#define sigsetjmp(env, save) setjmp(env)
+#define siglongjmp(env, value) longjmp((env), (value))
+
+#endif

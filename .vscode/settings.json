@@ -1,0 +1,24 @@
+{
+	"editor.insertSpaces": false,
+	"editor.tabSize": 3,
+	"editor.detectIndentation": false,
+	"editor.wordWrap": "off",
+	"files.eol": "\n",
+	"files.insertFinalNewline": true,
+	"files.trimTrailingWhitespace": true,
+	"files.associations": {
+		"*.h": "c",
+		"*.bas": "plaintext"
+	},
+	"C_Cpp.default.includePath": [
+		"${workspaceFolder}/include",
+		"${workspaceFolder}/libc/include",
+		"${workspaceFolder}/libc",
+		"${workspaceFolder}/brandy"
+	],
+	"C_Cpp.default.cStandard": "gnu99",
+	"python.defaultInterpreterPath": "${workspaceFolder}/build/venv/bin/python",
+	"python.analysis.extraPaths": [
+		"tools"
+	]
+}
