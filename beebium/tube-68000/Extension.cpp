@@ -1,5 +1,5 @@
 /*
- * Extension.cpp - a 68000 or 68010 co-processor for Beebium: its settings, and starting and stopping it
+ * Extension.cpp - a 68000, 68010 or 68020 co-processor for Beebium: its settings, and starting and stopping it
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -117,7 +117,7 @@ private:
 	Settings read_settings() const
 	{
 		Settings settings;
-		settings.cpu = std::to_string(number("cpu", "68000", {68000, 68010}));
+		settings.cpu = std::to_string(number("cpu", "68000", {68000, 68010, 68020}));
 		settings.clock = number("clock", "8", {8, 16});
 		settings.ram = number("ram", "4", {1, 4, 16});
 		settings.rom = setting("rom", "");

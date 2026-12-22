@@ -144,6 +144,7 @@ save_context:
 
 | void enter_program(const mos_api *api, unsigned int address) - the program may use any register
 enter_program:
+	jsr	new_code		| The program has just come in by the Tube
 	move.l	8(%sp), %a0
 	move.l	4(%sp), -(%sp)
 	jsr	(%a0)
@@ -310,6 +311,13 @@ identified:
 	move.l	(%sp)+, 4 * 4
 	move.l	%d2, (%a0)
 	move.l	%d0, exact_cpu
+	cmp.l	#68020, %d0		| The instruction cache is made ready and turned on. That of the 68040 is not
+	blo	1f			| the same, and stays off.
+	cmp.l	#68040, %d0
+	beq	1f
+	moveq	#9, %d1
+	.word	0x4E7B, 0x1002		| MOVEC D1, CACR
+1:
 	movem.l	(%sp)+, %d2-%d3/%a2-%a3
 	rts
 
@@ -317,8 +325,8 @@ not_this_cpu:
 	move.l	%a3, %sp
 	jmp	(%a2)
 
-| void new_code(void *address, unsigned int length) - forgets old instructions, if a program has turned
-| on the cache that holds them
+| void new_code(void *address, unsigned int length) - forgets old instructions, if there is a cache
+| that holds them
 new_code:
 	cmp.l	#68020, exact_cpu
 	blo	2f

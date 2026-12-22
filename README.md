@@ -23,7 +23,7 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 For the 68000, build its compiler once with `tools/build_gcc_m68k.sh ../working`, then add `CPU=m68k`,
 as in `make CPU=m68k run`. Its files are in `build/m68k`. `make compare` always runs both.
-Add `MODEL=68010` as well for a 68010, which runs the same programs.
+Add `MODEL=68010` or `MODEL=68020` as well for one of those, which run the same programs.
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
@@ -57,7 +57,7 @@ about four seconds.
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls |
 | `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, and `arch/m68k` for the 68000 |
-| `beebium/tube-68000` | A 68000 or 68010 co-processor for Beebium. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
+| `beebium/tube-68000` | A 68000, 68010 or 68020 co-processor for Beebium. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |

@@ -77,6 +77,10 @@ start:
 
 	movem.l	pattern, %d0-%d7/%a0-%a6
 	swi	"GetEnv", GetEnv, D0+D1
+	cmp.l	#0x400000, %d1		| Of 4 MB. A 68020 has enough addresses to need none of it for the Tube
+	bne	1f
+	move.l	#0x3E0000, %d1
+1:
 	expect	"memory limit", l, %d1, 0x3E0000
 
 | Together these print ABCDEFGHI

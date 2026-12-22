@@ -45,7 +45,7 @@ def try_settings(rom, log, model, ram, clock):
 			check("A5", registers["A5"], 0xFFFE0000)
 			regions = {r.name: (r.base_address, r.size) for r in
 				stub.GetMemoryRegions(debugger_pb2.GetMemoryRegionsRequest()).regions}
-			top = 0xF80000 if ram == 16 else 0x380000
+			top = 0xFFF80000 if model == "68020" else 0xF80000 if ram == 16 else 0x380000
 			check("regions", regions, {"ram": (0, ram << 20), "tube": (top + 0x60000, 8), "rom": (top + 0x70000, 0x4000)})
 			language = stub.PeekMemory(debugger_pb2.PeekMemoryRequest(address=0x8000, length=0x4000)).data
 			with open(os.path.join(BEEBIUM, "../share/beebium/roms/bbc-basic_2.rom"), "rb") as file:
@@ -74,7 +74,7 @@ def try_settings(rom, log, model, ram, clock):
 
 
 def main(rom, log):
-	for model, ram, clock in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16)):
+	for model, ram, clock in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16), ("68020", 16, 16)):
 		try_settings(rom, log, model, ram, clock)
 
 

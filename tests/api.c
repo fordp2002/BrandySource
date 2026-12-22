@@ -96,12 +96,27 @@ static void check_exceptions(void)
 		check("division by 0", 7 / zero, 1);	/* GCC does not divide for 1 / zero */
 	}
 	check("division's number", exception_seen.number, DIVISION_BY_ZERO);
+	/* Before the 68020 a number cannot be read at an odd address, and on no CPU can an instruction */
 	mos->on_exception(see_exception);
 	if (setjmp(before_exception) == 0)
 	{
-		check("odd address", *(volatile int *)(0x9001 + zero), 1);
+		const volatile unsigned char *bytes = (const volatile unsigned char *)0x9001 + zero;
+		int value = *(const volatile int *)bytes;
+		check("no odd addresses", mos->cpu >= 68020, 1);
+		check("odd address", value, bytes[0] << 24 | bytes[1] << 16 | bytes[2] << 8 | bytes[3]);
 	}
-	check("odd address's message", strncmp(exception_seen.message, "Address error near &0", 21), 0);
+	else
+	{
+		check("odd addresses", mos->cpu < 68020, 1);
+		check("odd address's message", strncmp(exception_seen.message, "Address error near &0", 21), 0);
+	}
+	exception_seen.message[0] = '\0';
+	mos->on_exception(see_exception);
+	if (setjmp(before_exception) == 0)
+	{
+		((void (*)(void))(0x9001 + zero))();
+	}
+	check("odd code's message", strncmp(exception_seen.message, "Address error near &0", 21), 0);
 #endif
 	check("code after exceptions", run_code(returns_42, sizeof(returns_42)), 42);
 	mos->on_exception(NULL);

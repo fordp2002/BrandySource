@@ -97,7 +97,10 @@ static void test_map(const char *cpu, int megabytes, uint32_t tube_base, uint32_
 	check("stack pointer", board.getA(7), 0x8000);
 	check("start", board.getPC0(), 0xFFFF0008);
 	check("ROM no longer at 0", board.peek(2), 0);
-	check("time of a reset", board.time(), 40);
+	if (!board.has_cache())		/* The 68020's times are not exact */
+	{
+		check("time of a reset", board.time(), 40);
+	}
 
 	check("ROM", peek_long(board, 0xFFFF0004), 0xFFFF0008);
 	check("ROM, where it is decoded", peek_long(board, tube_base + 0x10004), 0xFFFF0008);
@@ -120,12 +123,30 @@ static void test_map(const char *cpu, int megabytes, uint32_t tube_base, uint32_
 	{
 		board.step(INT64_MAX);
 	}
-	/* Only the 68000 reads before CLR writes */
-	check("Tube accesses", tube.record == (board.has_vbr() ? "R2 W4=146 R0 R2 R3 W7=0 " : "R2 W4=146 R0 R2 R3 R7 W7=0 "), true);
-	check("D0", board.getD(0) & 0xFFFF, 0x9292);
-	check("D1", board.getD(1), 0x90909292);
 	check("D2", board.getD(2) & 0xFF, 0x93);
-	check("address error", board.getPC0(), 0xA000);
+	if (board.has_cache())
+	{
+		/* It uses each register for itself, and can write at an odd address */
+		check("Tube accesses", tube.record == "R2 R3 W4=146 W5=147 R0 R1 R2 R3 R3 W7=0 ", true);
+		check("D0", board.getD(0) & 0xFFFF, 0x9293);
+		check("D1", board.getD(1), 0x90919293);
+		check("long word at an odd address", peek_long(board, 0x9001), 0x90919293);
+		/* MOVE.L &9001,D3: MOVE.W &9003,D4 */
+		poke_words(board, 0x8000, {0x2639, 0x0000, 0x9001, 0x3839, 0x0000, 0x9003});
+		board.move_pc(0x8000);
+		board.step(INT64_MAX);
+		board.step(INT64_MAX);
+		check("D3", board.getD(3), 0x90919293);
+		check("D4", board.getD(4) & 0xFFFF, 0x9293);
+	}
+	else
+	{
+		/* Only the 68000 reads before CLR writes */
+		check("Tube accesses", tube.record == (board.has_vbr() ? "R2 W4=146 R0 R2 R3 W7=0 " : "R2 W4=146 R0 R2 R3 R7 W7=0 "), true);
+		check("D0", board.getD(0) & 0xFFFF, 0x9292);
+		check("D1", board.getD(1), 0x90909292);
+		check("address error", board.getPC0(), 0xA000);
+	}
 
 	/* Interrupt levels */
 	const struct
@@ -201,6 +222,42 @@ static int64_t run_loop(const char *cpu, int64_t at_once, std::string &record)
 	check("leaving a loop", board.getD(1), 2);
 	record = tube.record;
 	return taken;
+}
+
+/* A 68020 with its cache on keeps old instructions until it is told of new ones, but not if the debugger writes them */
+static void test_cache()
+{
+	RecordingTube tube;
+	Settings settings;
+	settings.cpu = "68020";
+	Board board(settings, tube);
+	board.set_rom(test_rom);
+	board.restart();
+	/* MOVEQ #1,D1: MOVE.W #&7202,&8000 (the first instruction, to be MOVEQ #2,D1): BRA to the start */
+	const std::vector<uint16_t> code = {0x7201, 0x33FC, 0x7202, 0x0000, 0x8000, 0x60F4};
+	for (bool is_on : {false, true})
+	{
+		poke_words(board, 0x8000, code);
+		board.setCACR(is_on ? 9 : 0);
+		board.move_pc(0x8000);
+		for (int n = 0; n < 4; n++)
+		{
+			board.step(INT64_MAX);
+		}
+		check("old instruction in the cache", board.getD(1), is_on ? 1 : 2);
+	}
+	board.setCACR(9);
+	board.move_pc(0x8000);
+	board.step(INT64_MAX);
+	check("after it is cleared", board.getD(1), 2);
+	poke_words(board, 0x8000, {0x7203});
+	board.move_pc(0x8000);
+	board.step(INT64_MAX);
+	check("after the debugger writes it", board.getD(1), 3);
+	board.write_ram(0x8001, 4);
+	board.move_pc(0x8000);
+	board.step(INT64_MAX);
+	check("after it writes the RAM as a region", board.getD(1), 4);
 }
 
 static void test_loop(const char *cpu)
@@ -442,12 +499,16 @@ static void test_debugger(const char *cpu)
 	debug.set_register_value(register_index(debug, "SR"), 0x2715);
 	check("SR", debug.register_value(register_index(debug, "SR")), 0x2715);
 
-	const char *newer[] = {"VBR", "SFC", "DFC"};
-	for (const char *name : newer)
+	const struct
+	{
+		const char *name;
+		bool is_there;
+	} newer[] = {{"VBR", board.has_vbr()}, {"SFC", board.has_vbr()}, {"DFC", board.has_vbr()}, {"CAAR", board.has_cache()}};
+	for (const auto &[name, is_there] : newer)
 	{
 		const size_t index = register_index(debug, name);
-		check(name, index < debug.cpu_descriptor().registers.size(), board.has_vbr());
-		if (board.has_vbr())
+		check(name, index < debug.cpu_descriptor().registers.size(), is_there);
+		if (is_there)
 		{
 			debug.set_register_value(index, 5);
 			check(name, debug.register_value(index), 5);
@@ -456,7 +517,8 @@ static void test_debugger(const char *cpu)
 	}
 
 	const uint64_t sequence = debug.sequence();
-	check("time of a step", debug.step_instruction(), 16);
+	const uint64_t taken = debug.step_instruction();
+	check("time of a step", board.has_cache() ? taken > 0 && taken < 16 : taken == 16, true);
 	check("PC after a step", debug.register_value(pc), 0x8006);
 	check("sequence", debug.sequence() > sequence, true);
 	machine.advance(1000, 8);
@@ -484,8 +546,9 @@ static void test_debugger(const char *cpu)
 	check("times round the loop", debug.register_value(d0), 0x1234 + 1000);
 	debug.step_over_breakpoints_once();
 	debug.resume();
-	machine.advance(12, 1);
+	machine.advance(board.has_cache() ? 4 : 12, 1);		/* Less than the loop takes */
 	check("goes on", hits, 1000);
+	check("past it", debug.register_value(pc) != 0x800E, true);
 	debug.set_breakpoint_entries({});
 	debug.pause();
 
@@ -516,14 +579,15 @@ static void test_debugger(const char *cpu)
 
 	const auto regions = debug.get_memory_regions();
 	check("regions", regions.size(), 3);
-	check("Tube's region", regions[1].base_address, 0x3E0000);
-	check("region", debug.peek_region("rom", 0x3F0007), 8);
+	const uint32_t top = board.has_cache() ? 0xFFF80000 : 0x380000;
+	check("Tube's region", regions[1].base_address, top + 0x60000);
+	check("region", debug.peek_region("rom", top + 0x70007), 8);
 	debug.write_region("ram", 0x9000, 0x77);
 	check("write to a region", debug.peek(0x9000), 0x77);
 	bool refused = false;
 	try
 	{
-		debug.write_region("rom", 0x3F0000, 0);
+		debug.write_region("rom", top + 0x70000, 0);
 	}
 	catch (const std::invalid_argument &)
 	{
@@ -617,17 +681,20 @@ static std::vector<uint8_t> read_file(const char *path)
 
 int main(int count, char **arguments)
 {
+	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	if (count != 3)
 	{
 		std::puts("test ROM COPRO_ROM");
 		return 2;
 	}
 	test_rom = read_file(arguments[1]);
-	for (const char *cpu : {"68000", "68010"})
+	test_cache();
+	for (const char *cpu : {"68000", "68010", "68020"})
 	{
-		test_map(cpu, 1, 0x3E0000, 0x100000);
-		test_map(cpu, 4, 0x3E0000, 0x3E0000);
-		test_map(cpu, 16, 0xFE0000, 0xFE0000);
+		const bool is_wide = std::string(cpu) == "68020";
+		test_map(cpu, 1, is_wide ? 0xFFFE0000 : 0x3E0000, 0x100000);
+		test_map(cpu, 4, is_wide ? 0xFFFE0000 : 0x3E0000, is_wide ? 0x400000 : 0x3E0000);
+		test_map(cpu, 16, is_wide ? 0xFFFE0000 : 0xFE0000, is_wide ? 0x1000000 : 0xFE0000);
 		test_loop(cpu);
 		test_busy(cpu, 8, 48);	/* A floppy disc's speed. This leaves an 8 MHz CPU little time for the rest. */
 		test_busy(cpu, 8, 96);

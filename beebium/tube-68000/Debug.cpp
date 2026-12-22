@@ -20,15 +20,17 @@ enum
 	REGISTER_SSP,
 	REGISTER_VBR,
 	REGISTER_SFC,
-	REGISTER_DFC
+	REGISTER_DFC,
+	REGISTER_CACR,
+	REGISTER_CAAR
 };
 
-static beebium::cpu::CpuDescriptor describe(bool has_vbr)
+static beebium::cpu::CpuDescriptor describe(const Board &board)
 {
 	using beebium::cpu::RegisterRole;
 	beebium::cpu::CpuDescriptor cpu;
 	cpu.family = "68000";
-	cpu.address_bits = 24;
+	cpu.address_bits = board.has_cache() ? 32 : 24;
 	cpu.little_endian = false;
 	for (int n = 0; n < 8; n++)
 	{
@@ -40,14 +42,20 @@ static beebium::cpu::CpuDescriptor describe(bool has_vbr)
 	}
 	cpu.registers.push_back({"PC", 32, RegisterRole::ProgramCounter, {}});
 	cpu.registers.push_back({"SR", 16, RegisterRole::Flags,
-		{"C", "V", "Z", "N", "X", "", "", "", "I0", "I1", "I2", "", "", "S", "", "T"}});
+		{"C", "V", "Z", "N", "X", "", "", "", "I0", "I1", "I2", "", board.has_cache() ? "M" : "", "S",
+		board.has_cache() ? "T0" : "", board.has_cache() ? "T1" : "T"}});
 	cpu.registers.push_back({"USP", 32, RegisterRole::None, {}});
 	cpu.registers.push_back({"SSP", 32, RegisterRole::None, {}});
-	if (has_vbr)
+	if (board.has_vbr())
 	{
 		cpu.registers.push_back({"VBR", 32, RegisterRole::None, {}});
 		cpu.registers.push_back({"SFC", 8, RegisterRole::None, {}});
 		cpu.registers.push_back({"DFC", 8, RegisterRole::None, {}});
+	}
+	if (board.has_cache())
+	{
+		cpu.registers.push_back({"CACR", 32, RegisterRole::None, {}});
+		cpu.registers.push_back({"CAAR", 32, RegisterRole::None, {}});
 	}
 	cpu.signals = {"IRQ", "NMI"};
 	return cpu;
@@ -56,7 +64,7 @@ static beebium::cpu::CpuDescriptor describe(bool has_vbr)
 Debug::Debug(Tube &tube)
 	: tube_(tube),
 	board_(tube.board()),
-	cpu_(describe(board_.has_vbr()))
+	cpu_(describe(board_))
 {
 }
 
@@ -96,6 +104,14 @@ uint64_t Debug::register_value(size_t index) const
 		case REGISTER_DFC:
 		{
 			return board_.getDFC();
+		}
+		case REGISTER_CACR:
+		{
+			return board_.getCACR();
+		}
+		case REGISTER_CAAR:
+		{
+			return board_.getCAAR();
 		}
 		default:
 		{
@@ -147,6 +163,16 @@ void Debug::set_register_value(size_t index, uint64_t value)
 		case REGISTER_DFC:
 		{
 			board_.setDFC(uint8_t(word));
+			break;
+		}
+		case REGISTER_CACR:
+		{
+			board_.setCACR(word);
+			break;
+		}
+		case REGISTER_CAAR:
+		{
+			board_.setCAAR(word);
 			break;
 		}
 		default:
@@ -307,7 +333,7 @@ void Debug::write_region(std::string_view name, uint32_t address, uint8_t value)
 	{
 		throw std::invalid_argument("region '" + std::string(name) + "' cannot be written by the debugger");
 	}
-	board_.ram()[address] = value;
+	board_.write_ram(address, value);
 	tube_.count_event();
 }
 

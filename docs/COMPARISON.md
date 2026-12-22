@@ -41,7 +41,8 @@ ClockSp 2.01 gives the speed of a BBC Micro that would run BASIC II as fast. A r
 | `GOSUB` | 4.25 | 16.12 | 13.97 | 4.94 |
 | **Combined average** | **5.09** | **35.71** | **18.45** | **3.24** |
 
-With the 68000 at 16 MHz the average is 6.48, and with a 68010 at 8 MHz it is 3.36. Nothing has been done yet to make Brandy faster on either CPU.
+With the 68000 at 16 MHz the average is 6.48, and with a 68010 at 8 MHz it is 3.36.
+With a 68020 it is 6.14 at 8 MHz and 12.33 at 16 MHz, but the emulator's timing of that CPU is only approximate. Nothing has been done yet to make Brandy faster on either CPU.
 
 "The same" leaves out the order of CR and LF at the end of a line: Acorn's send LF first, Brandy CR.
 "Same calls" leaves out reading and setting the clock, and what each BASIC does after an error.

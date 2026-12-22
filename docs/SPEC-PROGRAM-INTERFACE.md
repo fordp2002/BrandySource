@@ -72,7 +72,7 @@ A platform must leave at least 256 KB free for BASIC programs after the ROM, Bra
 | `abi` | `unsigned int` | The calling convention (section 6) | 2 |
 | `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2, or 68000, 68010, 68020, 68030 or 68040 | 3 |
 | `features` | `unsigned int` | What else the CPU has: 1 for a floating point unit, 2 for an MMU, 4 for caches. Add them together | 3 |
-| `new_code` | Function | `void new_code(void *address, unsigned int length)`. To be called after writing instructions to memory and before running them, as a cache may hold what was there before | 3 |
+| `new_code` | Function | `void new_code(void *address, unsigned int length)`. To be called after writing instructions to memory and before running them, as a cache may hold what was there before. The instruction cache of a 68020 or 68030 is on when a program starts | 3 |
 | `on_exception` | Function | See below | 3 |
 
 `command_line` is what was typed, so it can begin with `*`, spaces, `/` or `RUN`. The C library's start-up code turns it into `argc` and `argv`. For a program started by OSBYTE 142 it is empty.
@@ -222,7 +222,7 @@ New interfaces should use `<stdint.h>` types.
 | Item | Value |
 | --- | --- |
 | `memory_start` | `&8000` |
-| `memory_limit` | `&100000`, `&3E0000` or `&FE0000` for 1, 4 or 16 MB |
+| `memory_limit` | `&100000`, `&3E0000` or `&FE0000` for 1, 4 or 16 MB. On a 68020, `&100000`, `&400000` or `&1000000` |
 | `machine`, `abi` | 4, 0 |
 | Mode at entry | Supervisor, with the interrupt mask at 0 |
 | `api` at entry | On the stack, above the return address |

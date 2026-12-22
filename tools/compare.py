@@ -43,6 +43,8 @@ MACHINES = {
 ONLY_SPEED = {
 	"br68000-16": {"cpu": "m68k", "model": "68000", "clock": 16},
 	"br68010": {"cpu": "m68k", "model": "68010"},
+	"br68020-8": {"cpu": "m68k", "model": "68020", "clock": 8},
+	"br68020-16": {"cpu": "m68k", "model": "68020", "clock": 16},
 }
 OURS = ("brandy", "br68000")
 # This prints PAGE, which comes after Brandy itself, and that is not the same size on both

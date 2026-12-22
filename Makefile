@@ -6,8 +6,8 @@
 #   make fetch      once, first: gets the compiler, Matrix Brandy and Beebium's source
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
 #                   arch: CPU=m68k is for the 68000, and needs the compiler that
-#                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010 tests or runs
-#                   the same programs on a 68010
+#                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010 or MODEL=68020
+#                   tests or runs the same programs on one of those
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000
 #                   HELP=no with any of these leaves out the text of BASIC's HELP command

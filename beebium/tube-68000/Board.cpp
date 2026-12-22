@@ -1,5 +1,5 @@
 /*
- * Board.cpp - a 68000 or 68010 and its memory, as on hoglet's CoPro6502 FPGA board
+ * Board.cpp - a 68000, 68010 or 68020 and its memory, as on hoglet's CoPro6502 FPGA board
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
@@ -14,16 +14,36 @@ using moira::u8;
 static const int TUBE_BANK = 6;		/* Which 64 KB of the top half megabyte */
 static const int ROM_BANK = 7;
 
+static moira::CPUModel model_named(const std::string &cpu)
+{
+	if (cpu == "68020")
+	{
+		return moira::CPUModel::M68020;
+	}
+	return cpu == "68010" ? moira::CPUModel::M68010 : moira::CPUModel::M68000;
+}
+
+/* A 68020 has 32 bits of address */
+static uint32_t address_lines(const Settings &settings)
+{
+	if (settings.cpu == "68020")
+	{
+		return 0xFFFFFFFF;
+	}
+	return settings.ram == 16 ? 0xFFFFFF : 0x3FFFFF;
+}
+
 /* As the FPGA board does, 1 and 4 MB drop all but 22 bits of an address. 16 MB needs the 68000's 24. */
 Board::Board(const Settings &settings, TubePort &tube)
 	: tube_(tube),
 	ram_(size_t(settings.ram) << 20),
 	rom_(0x4000, 0xFF),
 	has_vbr_(settings.cpu != "68000"),
-	address_mask_(settings.ram == 16 ? 0xFFFFFF : 0x3FFFFF),
+	has_cache_(settings.cpu == "68020"),
+	address_mask_(address_lines(settings)),
 	top_(address_mask_ & 0xFFF80000)
 {
-	setModel(settings.cpu == "68010" ? moira::CPUModel::M68010 : moira::CPUModel::M68000);
+	setModel(model_named(settings.cpu));
 }
 
 bool Board::rom_size_is_good(size_t size)
@@ -189,19 +209,26 @@ u8 Board::read8(u32 address) const
 	return value;
 }
 
-/* The Tube has eight data lines and is on both halves of the CPU's 16, so a word is one access, to
-   the register with the even number, and has its byte twice */
+/* The memory of a 68020 is 32 bits wide. It asks each device for its width, and does the rest. */
+u8 Board::dsack(u32 address) const
+{
+	const bool is_tube = is_top(address) && ((address >> 16) & 7) == TUBE_BANK;
+	return is_tube ? moira::DSACK_8 : moira::DSACK_32;
+}
+
+/* The Tube has eight data lines and is on both halves of a 68000's 16, so a word is one access, to
+   the register with the even number, and has its byte twice. A 68020 makes two accesses. Its words can be at odd
+   addresses. */
 u16 Board::read16(u32 address) const
 {
 	address &= address_mask_;
 	if (!peeking_ && watch_ == nullptr && !is_top(address) && !is_rom_at_0(address))
 	{
-		const uint8_t *at = &ram_[address & (ram_.size() - 2)];
-		return u16(at[0] << 8 | at[1]);
+		return u16(ram_[address & (ram_.size() - 1)] << 8 | ram_[(address + 1) & (ram_.size() - 1)]);
 	}
 	const uint8_t high = read8(address);
-	const bool is_tube = is_top(address) && ((address >> 16) & 7) == TUBE_BANK;
-	return u16(high << 8 | (is_tube ? high : read8(address + 1)));
+	const bool is_once = !has_cache_ && is_top(address) && ((address >> 16) & 7) == TUBE_BANK;
+	return u16(high << 8 | (is_once ? high : read8(address + 1)));
 }
 
 u32 Board::read32(u32 address) const
@@ -241,7 +268,7 @@ void Board::write16(u32 address, u16 value) const
 {
 	address &= address_mask_;
 	write8(address, u8(value >> 8));
-	if (!is_top(address) || ((address >> 16) & 7) != TUBE_BANK)
+	if (has_cache_ || !is_top(address) || ((address >> 16) & 7) != TUBE_BANK)
 	{
 		write8(address + 1, u8(value));
 	}
@@ -276,8 +303,14 @@ bool Board::poke(uint32_t address, uint8_t value)
 	{
 		return false;
 	}
-	ram_[address & (ram_.size() - 1)] = value;
+	write_ram(address, value);
 	return true;
+}
+
+void Board::write_ram(uint32_t address, uint8_t value)
+{
+	ram_[address & (ram_.size() - 1)] = value;
+	iCache.flush();		/* It may be an instruction */
 }
 
 uint32_t Board::region_base(int bank) const

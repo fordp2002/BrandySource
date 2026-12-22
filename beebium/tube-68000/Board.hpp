@@ -20,7 +20,7 @@
 
 struct Settings
 {
-	std::string cpu = "68000";	/* Or 68010 */
+	std::string cpu = "68000";	/* Or 68010 or 68020 */
 	int clock = 8;		/* MHz: 8 or 16 */
 	int ram = 4;		/* MB: 1, 4 or 16 */
 	std::string rom;	/* The path of its file */
@@ -76,6 +76,7 @@ public:
 	/* For the debugger. These change nothing else and take no time. */
 	uint8_t peek(uint32_t address) const;
 	bool poke(uint32_t address, uint8_t value);	/* false where there is no RAM */
+	void write_ram(uint32_t address, uint8_t value);	/* Even where the ROM is over it */
 	uint32_t region_base(int bank) const;	/* 6 for the Tube, 7 for the ROM */
 	void move_pc(uint32_t address);
 	void set_watch(DataWatch *watch);
@@ -88,10 +89,14 @@ public:
 	{
 		return rom_.size();
 	}
-	/* Whether it has the registers that came with the 68010 */
+	/* Whether it has the registers that came with the 68010, and with the 68020 */
 	bool has_vbr() const
 	{
 		return has_vbr_;
+	}
+	bool has_cache() const
+	{
+		return has_cache_;
 	}
 	bool booting() const
 	{
@@ -143,6 +148,7 @@ private:
 	void write8(moira::u32 address, moira::u8 value) const override;
 	void write16(moira::u32 address, moira::u16 value) const override;
 	void write32(moira::u32 address, moira::u32 value) const override;
+	moira::u8 dsack(moira::u32 address) const override;
 	void willAccessBus(moira::u32 address, moira::Size size, bool is_write) override;
 
 	TubePort &tube_;
@@ -150,6 +156,7 @@ private:
 	mutable std::vector<uint8_t> ram_;
 	std::vector<uint8_t> rom_;
 	bool has_vbr_;
+	bool has_cache_;
 	uint32_t address_mask_;
 	uint32_t top_;			/* The bits that are 1 in the addresses of the top half megabyte */
 	mutable bool booting_ = true;
