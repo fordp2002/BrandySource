@@ -23,6 +23,7 @@ import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
+import arrays
 import graphics
 import make_adfs
 from beeb import BUILD, CPU, CPU_BUILD, MODEL, ROOT, Beeb, TimedOut, free_port
@@ -83,13 +84,19 @@ def make_files():
 		with open(text, "w", encoding="ascii", newline="") as file:
 			file.write("".join(line + end for line in graphics.program(chosen, brandy)))
 		files.append(text)
+	text = os.path.join(OUTPUT, "ARRAYS")
+	with open(text, "w", encoding="ascii", newline="") as file:
+		file.write("".join(line + "\n" for line in arrays.program()))
+	files.append(text)
 	return files
 
 
 def make_disc(path):
 	if os.path.exists(path):
 		os.remove(path)		# Or make_adfs would keep what the last test saved
-	make_adfs.main([path] + DISC_FILES)
+	# There is no room on a floppy for the largest program, which no test needs there
+	files = [file for file in DISC_FILES if not path.endswith(".adl") or os.path.basename(file) != "ARRAYS"]
+	make_adfs.main([path] + files)
 
 
 def start(name, **options):
@@ -210,6 +217,16 @@ def run_program(beeb, name):
 	return text
 
 
+def read_output(test, name):
+	"""Returns a text file that a test's program has written to its disc, and keeps a copy."""
+	with open(os.path.join(OUTPUT, test + ".dat"), "rb") as file:
+		files = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
+	output = next(item.data for item in files if item.key() == name.encode("ascii")).decode("ascii")
+	with open(os.path.join(OUTPUT, test + ".out"), "w", encoding="ascii") as file:
+		file.write(output)
+	return output
+
+
 def test_files(beeb):
 	"""files.bas: reading, writing, *SAVE, *LOAD and errors from the filing system."""
 	expect_in("error", run_program(beeb, "FILES"), "214 Cannot find file 'NOTHERE'")
@@ -218,11 +235,7 @@ def test_files(beeb):
 def test_numbers(beeb):
 	"""numbers.bas: numbers of every size give what they gave before Brandy was made faster."""
 	run_program(beeb, "NUMBERS")
-	with open(os.path.join(OUTPUT, "numbers.dat"), "rb") as file:
-		files = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
-	output = next(item.data for item in files if item.key() == b"NUMOUT").decode("ascii")
-	with open(os.path.join(OUTPUT, "numbers.out"), "w", encoding="ascii") as file:
-		file.write(output)
+	output = read_output("numbers", "NUMOUT")
 	results = {}
 	for line in output.splitlines():
 		name, result = line.split(" ", 1)
@@ -231,6 +244,14 @@ def test_numbers(beeb):
 		f"{name} {len(values)} {hashlib.md5(' '.join(values).encode()).hexdigest()}\n" for name, values in results.items()
 	)
 	expect("results of each kind, how many, and their MD5; all are in numbers.out", summary, read("numbers.txt"))
+
+
+def test_arrays(beeb):
+	"""arrays.py: arithmetic on whole arrays, for every operator and pair of types."""
+	beeb.start_brandy()
+	beeb.type('CHAIN "ARRAYS"')
+	beeb.wait_for("DONE", 90)
+	expect("arrays", "\n".join(arrays.check(read_output("arrays", "ARROUT"))), "")
 
 
 def test_machine(beeb):

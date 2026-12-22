@@ -2,19 +2,19 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 is 303,000 bytes (296 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 265,200 (259 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
-1. **The largest cause found is how the program is written, not that it is in C.** Its largest part, array arithmetic, has a separate routine for each operator and each type. Written again in C as one routine, and built with the same compiler, it takes 13 KB instead of 48 KB.
-2. **The repetition also hides faults.** Of 288 array sums tried, the original gets 52 wrong or stops with an error. The short version gets them all right.
-3. **`HELP` is the next largest saving**: 28 KB, most of it text that could be on the disc.
-4. **About 67 KB can go from the ARM2 version, and 73 KB from the Pi's**: from 296 KB to 229 KB, and from 265 KB to 192 KB. These builds were made and measured, but are trials, not finished work.
-5. **What remains is still over three times the size of Acorn's.** Part is features that Acorn's does not have. How much of the rest is more repetition has not been measured.
+1. **The largest cause found is how the program is written, not that it is in C.** Its largest part, array arithmetic, had a separate routine for each operator and each type. Written again in C as one set of routines, and built with the same compiler, it makes Brandy 37 KB smaller on the ARM2 and 41 KB smaller on the Pi.
+2. **The repetition also hid faults.** Of 288 array sums tried, the original gets 52 wrong or stops with an error. Now all are right.
+3. **The text of `HELP` is the next largest saving**: 28 KB, which could be on the disc.
+4. **With `HELP` on the disc and two compiler options**, it would be 225 KB on the ARM2 and 190 KB on the Pi. Both were built and measured, but not tested.
+5. **That is still over three times the size of Acorn's.** Part is features that Acorn's does not have. How much of the rest is more repetition has not been measured.
 
 ## Where the bytes are
 
-The ARM2 version. Sizes come from the compiler's output and the linker's map.
+The ARM2 version, before array arithmetic was rewritten. Sizes come from the compiler's output and the linker's map.
 
 | Part | Bytes | Share |
 | --- | ---: | ---: |
@@ -37,42 +37,47 @@ The ARM2 version. Sizes come from the compiler's output and the linker's map.
 
 ## Why
 
-### Every operation on arrays is written out for every pair of types
+### Every operation on arrays was written out for every pair of types
 
-Brandy has four numeric types: 32-bit, 64-bit and byte integers, and reals. `+` with an array of 32-bit integers on its right has ten separate loops, for what can be on its left. There are 24 such functions, for six operators and four types, and another 32 for assignments such as `a()+=1`.
+Brandy has four numeric types: 32-bit, 64-bit and byte integers, and reals. `+` with an array of 32-bit integers on its right had ten separate loops, for what can be on its left. There were 24 such functions, for six operators and four types, 32 more for assignments such as `a()+=1`, and four for `a()=b()`.
 
-To see what this costs, those 56 functions were replaced with one loop that is told the operator and the types. The common sums, `+`, `-` and `*` on two 32-bit or two real operands, keep short loops of their own for speed. All of it is C.
+Now one function takes a number or an array from BASIC's stack, and another does the arithmetic, told the operator and the types. `+`, `-` and `*` on two 32-bit or two real operands have short loops of their own, for speed. All of it is C.
 
-| | Now | One routine |
+| | Before | After |
 | --- | ---: | ---: |
-| Array arithmetic, ARM2 | 48,108 | 13,336 |
-| `BRANDY`, ARM2 | 303,000 | 268,228 |
-| `BRANDY`, Pi | 271,264 | 231,792 |
-| Lines in `evaluate.c` and `assign.c` | 8,920 | About 6,500 |
+| `BRANDY`, ARM2 | 303,000 | 265,200 |
+| `BRANDY`, 68000 | 266,372 | 236,576 |
+| `BRANDY`, 68030 and 68882 | 231,668 | 203,880 |
+| `BRANDY`, Pi | 271,264 | 229,696 |
+| Lines in `evaluate.c` and `assign.c` | 8,920 | 6,060 |
 | Array sums that are right, of 288 | 236 | 288 |
 
 The sums were every pair of types, with an array on either side or both, for `+ - * / DIV MOD`. The right answers were worked out separately, in Python. Matrix Brandy 1.23.6 as published, on a PC, gave these faults among others:
 
-- `2.5+a%()` stops with "The interpreter has gone wrong".
+- `2.5+a%()`, `a()+(b()*2)` and `a()=2` stop with "The interpreter has gone wrong".
 - `a%()+n%%` reads the 32-bit array as if it were 64-bit, and gives rubbish.
-- `a%()/3` and `3/a%()` give errors.
+- `a%()/3` and `3/a%()` give errors, and `a%()+b%()+c%()` is refused.
 - `a()^=2` and `b&()^=2` do `AND` instead of a power.
 
-It is slower. These are times on the emulated ARM2, in hundredths of a second, for the same number of sums each way:
+`tests/arrays.py` now tests these and more: 623 cases, with strings, errors and the limits of each type.
 
-| Sum | Now | One routine |
+One thing is stricter. Storing a 64-bit number that is too large in an array of 32-bit integers is now an error, as it is for a single variable. It used to store the wrong number.
+
+Array sums are slower. These are times on the emulated ARM2, in hundredths of a second, for the same number of sums each way:
+
+| Sum | Before | After |
 | --- | ---: | ---: |
-| `c%()=a%()+b%()` | 63 | 103 |
-| `c%()=a%()*3` | 256 | 301 |
-| `c()=a()+b()` | 53 | 70 |
-| `c()=a()*b()` | 139 | 156 |
-| `c()=a%()*b()` | 172 | 279 |
-| `c%()+=1` | 31 | 83 |
-| `c()+=2.5` | 38 | 57 |
+| `c%()=a%()+b%()` | 63 | 75 |
+| `c%()=a%()*3` | 256 | 327 |
+| `c()=a()+b()` | 53 | 63 |
+| `c()=a()*b()` | 139 | 148 |
+| `c()=a%()*b()` | 172 | 268 |
+| `c%()+=1` | 31 | 39 |
+| `c()+=2.5` | 38 | 39 |
 
 ### The same habit elsewhere
 
-It is not only arrays. `SWAP` has the same choice between types written out three times. Two functions that turn text into numbers are nearly the same. In all, about 32 KB of the ARM2 program is in functions at least 75% alike to another, but that figure includes much of the array arithmetic.
+It is not only arrays. `SWAP` has the same choice between types written out three times. Two functions that turn text into numbers are nearly the same. In all, about 32 KB of the ARM2 program is in functions at least 75% alike to another, but that figure is from before the rewrite and includes much of the array arithmetic.
 
 ### Text
 
@@ -80,7 +85,7 @@ It is not only arrays. `SWAP` has the same choice between types written out thre
 
 ### Features that Acorn's BASIC does not have
 
-Code used only for 64-bit integers is about 14 KB, and only for bytes about 10 KB. Both figures include array arithmetic.
+Before the rewrite, code used only for 64-bit integers was about 14 KB, and only for bytes about 10 KB. Both figures include array arithmetic.
 
 ### Libraries
 
@@ -101,17 +106,16 @@ Measured sizes are of real builds. Estimates are marked.
 
 | Change | ARM2 saves | Pi saves | What is lost |
 | --- | ---: | ---: | --- |
+| **Done:** one set of routines for array arithmetic | 37 KB | 41 KB | Some speed in array sums, as above |
 | 1. Keep the text of `HELP` in a file on the disc | 28 KB | 27 KB | `HELP` needs that disc. A little new code |
 | 2. Leave out the instructions for debuggers | 7 KB | None: it has none | Nothing known. It may also be a little faster |
-| 3. Compile everything for size | 4 KB | 19 KB | Speed. The Pi can spare it, but the ARM2 cannot |
-| **1 to 3 together, measured** | **39 KB** | **46 KB** | |
-| 4. One routine for array arithmetic, as above | 34 KB | 39 KB | Speed in array sums, as above. Mends the faults |
-| **1, 2 and 4 on the ARM2; 1, 3 and 4 on the Pi, measured together** | **67 KB** | **73 KB** | |
-| 5. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
-| 6. Pack the file. It unpacks itself when it starts | 164 KB on disc | 140 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
-| 7. Thumb-2 code, on a Pi 2 or later only | | About 53 KB, from Brandy's own code | A separate program for the first Pi and Zero |
+| 3. Compile everything for size | 4 KB | 20 KB before the rewrite | Speed. The Pi can spare it, but the ARM2 cannot |
+| **1 and 2 on the ARM2; 1 and 3 on the Pi, measured together** | **34 KB** | **34 KB** | |
+| 4. Leave out what a BBC cannot use: the mouse, `VOICE`, `TEMPO`, Raspberry Pi model names, the ARM2's unused functions | 5 KB, estimate | 3 KB, estimate | Nothing on a BBC |
+| 5. Pack the file. It unpacks itself when it starts | 139 KB on disc | 113 KB on disc | Nothing in memory is saved. Under a second to unpack on a Pi, a few on the ARM2 (estimates) |
+| 6. Thumb-2 code, on a Pi 2 or later only | | About 53 KB before the rewrite | A separate program for the first Pi and Zero |
 
-For 6, the sizes are from `gzip`. A packer simple enough for a small unpacker would do slightly worse, and the unpacker adds about 1 KB.
+For 5, the sizes are from `gzip`. A packer simple enough for a small unpacker would do slightly worse, and the unpacker adds about 1 KB.
 
 ## Does the size matter?
 
@@ -122,10 +126,9 @@ For 6, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## What I suggest
 
-1. **Change 4 first.** It saves the most, mends faults, and leaves less code to look after. The trial needs finishing: arrays of strings, errors and very large numbers have not been tested, and the sums should become one of the project's tests.
-2. **Changes 1 and 2**, for every CPU they help. Speed does not suffer.
-3. **Change 3 for the Pi only.**
-4. **Look for the same repetition in the rest**, beginning with assignment, expressions and the statements, and measure each piece in the same way.
-5. **Change 6**, which lets Brandy go on DFS and MMFS discs.
+1. **Changes 1 and 2**, for every CPU they help. Speed does not suffer.
+2. **Change 3 for the Pi only.**
+3. **Look for the same repetition in the rest**, beginning with assignment, expressions and the statements, and measure each piece in the same way.
+4. **Change 5**, which lets Brandy go on DFS and MMFS discs.
 
 Whether all this reaches 128 KB is not known. It would mean removing about another 100 KB on the ARM2, so repetition would have to account for much of what is left.

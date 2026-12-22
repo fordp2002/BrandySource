@@ -17,7 +17,7 @@ You need PiTubeDirect **Indigo beta 1**, which is what the tests use, and a disc
 		make fetch
 		make CPU=pinative disc
 
-2. **Give one to the BBC.** `build/pinative/brandy.adl` is a 640 KB ADFS floppy, for a real drive or a Gotek. `build/pinative/brandy.dat` and `brandy.dsc` are a 10 MB hard disc. `build/pinative/BRANDY` is the program alone, 271 KB, with load and execution addresses of `&8000`. It is too large for a DFS disc.
+2. **Give one to the BBC.** `build/pinative/brandy.adl` is a 640 KB ADFS floppy, for a real drive or a Gotek. `build/pinative/brandy.dat` and `brandy.dsc` are a 10 MB hard disc. `build/pinative/BRANDY` is the program alone, 230 KB, with load and execution addresses of `&8000`. It is too large for a DFS disc.
 3. **Choose Native ARM**, which is number 15. The release starts with another. Either change `copro=24` to `copro=15` in `cmdline.txt` on the Pi's SD card, or type this on the BBC and press BREAK:
 
 		*FX 151,230,15
