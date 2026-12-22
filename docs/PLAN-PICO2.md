@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-**Status: a plan. Nothing here has been built or tried on a Pico 2.**
+**Status: steps 2 to 4 are done. Our ROM, C library and Brandy run on an emulated Pico 2 in Beebium. Nothing has been tried on a real Pico 2.** `make CPU=pico2 run` starts it.
 
 A Pico 2 or Pico 2 W, wired to a Tang Nano 20K that runs [BeebFPGA](https://github.com/hoglet67/BeebFpga), becomes a co-processor with our CoPro ROM and Brandy. It can become a 6502 co-processor instead. Both are kept in its flash.
 
@@ -20,7 +20,7 @@ A Pico 2 or Pico 2 W, wired to a Tang Nano 20K that runs [BeebFPGA](https://gith
 | BeebFPGA | An external Tube connection, meant for PiTubeDirect, at 3.3 V |
 | PicoTube, `master` | A fast 6502 and a Tube chip in software, for the first Pico |
 | PicoTube, `pico2` branch | The same on a Pico 2. David Banks added it in December 2025 |
-| Our ROM and Brandy | They need a new directory in `arch`. Brandy already compiles for this processor, and runs in 512 KB on the others |
+| Our ROM and Brandy | They are built for this processor, and pass their tests in Beebium. `arch/pico2` has what is only for the Pico |
 
 So the bus and the Tube chip have been solved once, by the people who wrote PiTubeDirect. The new work is running our ROM beside them.
 
@@ -85,13 +85,13 @@ The Tube chip raises the client's interrupts by software: one for IRQ, and a mor
 
 | Use of the 496 KB | KB | Where the figure comes from |
 | --- | --- | --- |
-| Brandy | 148 | Compiled and measured, but not linked with the C library's Pico part |
+| Brandy | 148 | Its code and variables |
 | Its strings | 16 | Its settings for a small machine |
 | Kept for the C library | 24 | The same |
-| Stack | 32 | The same |
-| **Left for BASIC programs** | **276** | |
+| Stack | 48 | The same. With 32 KB, a function (`FN`) could call itself only 126 times, not 254 |
+| **Left for BASIC programs** | **260** | Brandy says 266,240 bytes when it starts |
 
-The 16 KB for the ROM is an allowance. The shared part of the ROM compiles to 3 KB of code and 1.2 KB of variables. **Every build must check that at least 256 KB is left.**
+The ROM's file is 5.4 KB, of the 16 KB allowed for its code, variables and stack. It includes the Tube chip. The tests check that at least 256 KB is left (`most_memory`).
 
 **Brandy from flash** would leave about 415 KB. It would be slower, by an amount that has to be measured. It is a later choice, not the plan.
 
@@ -118,24 +118,32 @@ PicoTube's 6502 needs a small change: it now turns itself off when any other num
 
 | What | How |
 | --- | --- |
-| The ROM, C library and Brandy | A plug-in for Beebium, like the one for the Pi: the emulator Unicorn runs the processor's code, with Beebium's own Tube chip. Every existing test then runs. A trial of a few instructions, with floating point and a call to the ROM, gave the right answers |
-| Our Tube chip in C | On the PC, with the same random reads and writes given to it and to Beebium's, and every answer compared |
+| The ROM, C library and Brandy | A plug-in for Beebium, `beebium/tube-pico2`. The emulator Unicorn runs the processor's code, and the plug-in adds the interrupts. It also plays the part of the other core, with PicoTube's form of message. So the Tube chip under test is ours, not Beebium's. Every existing test runs |
+| Our Tube chip in C | On the PC, with the same random reads and writes given to it and to Beebium's, and every answer compared: `make test-pico2` |
+| Addresses that some instructions cannot use | `PICO_CHECK=on` before the tests. The plug-in then reports each one, as Unicorn allows them. Its own hook for memory cannot be used for this: it makes conditional loads go wrong |
+| Division of integers by 0 in machine code | **Only on a real Pico 2**, as Unicorn does not stop for it |
 | The bus, two cores together, flash and speed | **Only on a real Pico 2** |
 
-The tests cannot tell us about the last row, and that is where the most difficult faults will be.
+The tests cannot tell us about the last row, and that is where the most difficult faults will be. The emulator's speed says nothing about a real Pico's either.
+
+## What was found on the way
+
+- **GCC's library can round a sum wrongly.** When two numbers have different signs and exponents exactly 33 apart, the last bit can be wrong: one in 150 of our test cosines was. This is in the compiler's Thumb code for processors without a double-precision unit, so a real Pico would do it too. `arch/pico2/add.s` and `apart.c` correct that case, and the test `clibmath` now looks for it on every CPU. It has not been reported to GCC.
+- **RISC OS has a second call to read a line**, for memory at high addresses. Brandy uses it here, because the Pico's RAM is at a high address, so `brandy/kernel.c` now has it.
+- **BREAK while Beebium's hard disc is in use can stop the disc working** until the emulator is started again. This is not the Pico's doing: it happens with the ARM2 too, and a Master with no co-processor gets `Disc error 50`. BREAK while loading from a floppy disc works, and `make test-pico2` tries it.
 
 ## Steps
 
 1. **Wiring trial.** Build PicoTube's `pico2` branch as it is, and run it as a 6502 co-processor. This proves the board and wires before any of our code is involved.
-2. **Beebium plug-in and ROM.** `arch/pico2` and `beebium/tube-pico2`, to the `*` prompt.
-3. **C library and Brandy**, with every test, and the check on memory.
-4. **Tube chip**, tested against Beebium's.
+2. **Beebium plug-in and ROM.** `arch/pico2` and `beebium/tube-pico2`, to the `*` prompt. *Done.*
+3. **C library and Brandy**, with every test, and the check on memory. *Done.*
+4. **Tube chip**, tested against Beebium's. *Done, and already part of the ROM.*
 5. **First run on the Pico**: the bus, the Tube chip and our ROM, to the `*` prompt.
 6. **Brandy on the Pico**, with the test programs loaded from BeebFPGA's disc.
 7. **Modes**: both programs in one file, changing between them, and saving the choice.
 8. **Measure and document**: speed at 150 MHz and at PicoTube's 266 MHz, Brandy from flash, and the processor's help with double-precision arithmetic.
 
-Steps 2 and 3 come first. Step 1 needs only the hardware, so it can be done at any time.
+Step 1 needs only the hardware, so it can be done at any time. Step 5 comes next in our own software.
 
 **Later:** the Pico's RISC-V processor, and a real BBC Micro. The datasheet allows one Arm and one RISC-V core to run together, but they need separate programs, and it says that the uses are limited.
 
@@ -146,7 +154,7 @@ Steps 2 and 3 come first. Step 1 needs only the hardware, so it can be done at a
 | A read is answered too late | Core 1 does nothing but the bus, from its own bank of RAM. Raise the speed to 266 MHz, as PicoTube does |
 | Written data is missed. BeebFPGA stops driving it at the moment the clock falls, and PicoTube reads it just after. A real 6502 holds it a little longer | Use the last reading taken while the clock was still high |
 | The next access comes before the Tube chip has dealt with the last | It is the most urgent interrupt, and code that turns interrupts off must be very short. Measure the longest delay |
-| Not enough memory | The check at every build, then Brandy from flash |
+| Not enough memory | The check in the tests, then Brandy from flash |
 | Double-precision help is not in the emulator | Use ordinary software arithmetic first, which the tests cover. Try the other on the Pico, with the same tests of arithmetic |
 | Early Pico 2 chips leak current on input pins (fault E9), so a floating wire can read as 1 | Every wire is driven by the FPGA, except the data wires between accesses, which are not read then. Do not depend on the chip's own pull-down resistors |
 

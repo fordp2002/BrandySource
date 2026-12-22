@@ -4,7 +4,7 @@
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
  * Licence: GPL-3.0
  *
- * It is loaded at &100000, so that it survives other things being loaded at &8000. The files
+ * It is loaded high, at &100000 or as the Makefile says, so that it survives other things being loaded at &8000. The files
  * FOREIGN, WRONGCPU and TOONEW are made by run_tests.py.
  */
 
@@ -15,14 +15,26 @@
 #include "mosapi.h"
 #include "machine.h"
 
+/* PiTubeDirect's supervisor is not our ROM */
+#if defined(__ARM_EABI__) && !defined(__thumb__)
+#define ON_PITUBEDIRECT
+#endif
+
+#ifdef __thumb__
+#define NOT_LOADED_HERE 0x20040000
+#else
 #define NOT_LOADED_HERE 0x100000
+#endif
+#ifndef MEMORY_START
+#define MEMORY_START 0x8000
+#endif
 #define BLOCK_LENGTH 40000	/* Not a multiple of 256 */
 
 extern const mos_api *mos;
 
 static int bad;
 
-#ifndef __ARM_EABI__
+#ifndef ON_PITUBEDIRECT
 static jmp_buf before_exception;
 static mos_error exception_seen;
 #endif
@@ -34,7 +46,10 @@ static const unsigned short undefined[] = {0x4AFC, 0x4E75};	/* ILLEGAL: RTS */
 #elif defined(__x86_64__)
 static const unsigned char returns_42[] = {0xB8, 0x2A, 0, 0, 0, 0xC3};	/* mov eax, 42: ret */
 static const unsigned char undefined[] = {0x0F, 0x0B, 0xC3};	/* ud2: ret */
-#elif defined(__ARM_EABI__)
+#elif defined(__thumb__)
+static const unsigned short returns_42[] = {0x202A, 0x4770};	/* MOVS R0, #42: BX R14 */
+static const unsigned short undefined[] = {0xDE00, 0x4770};	/* UDF: BX R14 */
+#elif defined(ON_PITUBEDIRECT)
 static const unsigned int returns_42[] = {0xE3A0002A, 0xE12FFF1E};	/* MOV R0, #42: BX R14 */
 #else
 static const unsigned int returns_42[] = {0xE3A0002A, 0xE1B0F00E};	/* MOV R0, #42: MOVS PC, R14 */
@@ -60,7 +75,7 @@ static void check_table(void)
 {
 	check("version", mos->version, 3);
 	check("size", mos->size, sizeof(mos_api));
-	check("memory_start", mos->memory_start, 0x8000);
+	check("memory_start", mos->memory_start, MEMORY_START);
 	check("machine", mos->machine, THIS_MACHINE);
 	check("abi", mos->abi, THIS_ABI);
 	check("loaded high", (unsigned int)check_table >= NOT_LOADED_HERE, 1);
@@ -73,10 +88,14 @@ static int run_code(const void *code, unsigned int length)
 	static int copy[4];
 	memcpy(copy, code, length);
 	mos->new_code(copy, length);
+	#ifdef __thumb__
+	return ((int (*)(void))((unsigned int)copy | 1))();
+#else
 	return ((int (*)(void))copy)();
+#endif
 }
 
-#ifndef __ARM_EABI__		/* PiTubeDirect's supervisor stops until BREAK is pressed */
+#ifndef ON_PITUBEDIRECT		/* PiTubeDirect's supervisor stops until BREAK is pressed */
 static void see_exception(const mos_error *error)
 {
 	exception_seen = *error;
@@ -96,7 +115,7 @@ static void check_exceptions(void)
 		check("undefined instruction", 0, 1);
 	}
 	check("its number", exception_seen.number, 255);
-	check("its message", strstr(exception_seen.message, "nstruction near &0") != NULL, 1);
+	check("its message", strstr(exception_seen.message, "nstruction near &") != NULL, 1);
 #ifndef __arm__
 	mos->on_exception(see_exception);
 	if (setjmp(before_exception) == 0)
@@ -318,7 +337,7 @@ static void check_foreign(void)
 	int carry;
 	int x = 255;
 	check("no such command", number(mos->oscli("NOSUCH")), 254);
-#ifndef __ARM_EABI__		/* PiTubeDirect's enters whatever it is given */
+#ifndef ON_PITUBEDIRECT		/* PiTubeDirect's enters whatever it is given */
 	check("other processor", number(mos->oscli("FOREIGN")), 254);
 	check("wrong cpu", number(mos->oscli("WRONGCPU")), 254);
 	check("too new", number(mos->oscli("TOONEW")), 254);
@@ -331,7 +350,7 @@ int main(int argc, char *argv[])
 {
 	check("argc", argc, 2);
 	check_table();
-#ifdef __ARM_EABI__
+#ifdef ON_PITUBEDIRECT
 	check("new code", run_code(returns_42, sizeof(returns_42)), 42);
 #else
 	check_exceptions();

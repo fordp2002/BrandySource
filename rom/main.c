@@ -10,6 +10,10 @@
 
 #define COMMAND_LENGTH 255
 
+#ifndef RAM_START
+#define RAM_START 0
+#endif
+
 /* These are cleared each time the ROM restarts. What must survive is in initialised data. */
 static char command[COMMAND_LENGTH + 1];
 static unsigned char banner_shown = 0xFF;	/* 0xFF until the banner has been sent */
@@ -197,7 +201,11 @@ void rom_main(void)
 		banner_shown = 0;
 		command[0] = '\r';
 		print("\nUniversal CoPro ");
-		if (api.machine == MACHINE_ARM)
+		if (api.abi == ABI_THUMB)
+		{
+			print("Cortex-M33");
+		}
+		else if (api.machine == MACHINE_ARM)
 		{
 			print("ARM");
 		}
@@ -210,7 +218,7 @@ void rom_main(void)
 			print_decimal(api.cpu);
 		}
 		print(" ");
-		print_decimal(api.memory_limit / 1024);
+		print_decimal((api.memory_limit - RAM_START) / 1024);
 		tube_start("K\n\n\r", &enter);
 		if (enter)
 		{

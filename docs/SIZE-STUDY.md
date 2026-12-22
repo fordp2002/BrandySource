@@ -145,7 +145,7 @@ For 4, the sizes are from `gzip`. A packer simple enough for a small unpacker wo
 
 ## A machine with little memory
 
-The plan's Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. Built for its ARM processor (a Cortex-M33, with Thumb-2 code) only to see the size, Brandy is 138 KB of code and constants, and 10 KB of variables. It has not been run there.
+The Raspberry Pi Pico 2 has 520 KB of RAM and no more, and 256 KB of it should be free for BASIC programs. For its ARM processor (a Cortex-M33, with Thumb-2 code), Brandy's file is 144,176 bytes, and it has 7 KB of variables besides. It leaves 260 KB free. So far it runs only in an emulator: see [the plan](PLAN-PICO2.md).
 
 What Brandy takes besides its code matters as much. If there is less than 1 MB:
 
@@ -153,14 +153,14 @@ What Brandy takes besides its code matters as much. If there is less than 1 MB:
 | --- | ---: | ---: |
 | Work area, for the longest string | 64 KB | 16 KB |
 | Kept for open files, `INSTALL`ed libraries and so on | 64 KB | 24 KB |
-| Stack | A sixteenth of memory | The same, but at least 32 KB |
+| Stack | A sixteenth of memory | The same, but at least 48 KB |
 
 So a string there can have 16,384 characters, not 65,536. A longer line in a file gives error 19, "Character string is too long". These too were changed, on every machine:
 
 - `OSCLI` takes memory for the length of its command. It took 64 KB each time.
 - Brandy now looks at how much stack is left before each call of an `FN`. It used to count the calls, which allowed none at all with 512 KB. A call takes from under 200 bytes to about 500.
 
-The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 179 KB free, and the 68000's about 199 KB.
+The test `small_memory` runs Brandy with 512 KB. The ARM2's version then leaves about 163 KB free, and the 68000's about 183 KB.
 
 ## Compiling Brandy as one unit
 

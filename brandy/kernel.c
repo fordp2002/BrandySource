@@ -367,6 +367,7 @@ _kernel_oserror *_kernel_swi_c(int number, _kernel_swi_regs *in, _kernel_swi_reg
 			}
 			break;
 		case OS_ReadLine:
+		case OS_ReadLine32:
 			{
 				error = do_read_line(&r, carry);
 			}
@@ -531,13 +532,13 @@ int tube_read_clock(char *text)
 	return length;
 }
 
-/* Calls of functions stop when less than this is left, as the last of them needs some: 32 KB, or half of a small
-   stack. A call takes from under 200 bytes to 500 or so, if it is inside many brackets. */
+/* Calls of functions stop when less than this is left, as the last of them needs some: 32 KB, or 16 KB of a
+   small stack. A call takes from under 200 bytes to 500 or so, if it is inside many brackets. */
 int tube_stack_is_low(void)
 {
 	unsigned int here = (unsigned int)&here;
 	unsigned int size = mos->memory_limit - (unsigned int)stack_base;
-	return here < (unsigned int)stack_base + (size < 0x10000 ? size / 2 : 0x8000);
+	return here < (unsigned int)stack_base + (size < 0x10000 ? 0x4000 : 0x8000);
 }
 
 /* Less than 1 MB, of which the ROM can have up to 64 KB */

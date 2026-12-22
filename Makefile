@@ -10,7 +10,8 @@
 #                   tests or runs the same programs on one of those. CPU=m68kfpu is for a 68030
 #                   with a 68882 floating point unit. CPU=amd64 is for the PC's own CPU, and needs
 #                   only the PC's GCC. CPU=pinative is for PiTubeDirect's Native ARM, a real
-#                   co-processor on a Raspberry Pi. It has no CoPro ROM
+#                   co-processor on a Raspberry Pi. It has no CoPro ROM. CPU=pico2 is for a Raspberry
+#                   Pi Pico 2, so far only in the emulator
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
 #                   text of BASIC's HELP command, for the same disc
@@ -20,6 +21,7 @@
 #   make test-68000 tests the 68000 plug-in for Beebium. This needs the 68000 compiler, which
 #                   tools/build_gcc_m68k.sh builds
 #   make test-amd64 tests what is special about the co-processor that is the PC's own CPU
+#   make test-pico2 compares the Pico 2's Tube chip, which is software, with Beebium's, and tries BREAK
 #   make compare    compares Brandy on each CPU with Acorn's BASIC IV and ARM BASIC. See
 #                   docs/COMPARISON.md. This too needs the 68000 compiler
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
@@ -51,7 +53,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi setup test test-68000 test-amd64 test-pi compare run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi plugin-pico2 setup test test-68000 test-amd64 test-pi test-pico2 compare run master
 .SECONDARY:
 .DEFAULT_GOAL := all
 
@@ -61,6 +63,10 @@ C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath)
 # One CPU's ROM and header files can do for another
 ROM_CPU := $(CPU)
 ARCH_INCLUDES := -Iarch/$(CPU)
+
+# Where programs go in memory, and the same in hexadecimal as their files on a disc have it
+PROGRAM_BASE := 0x8000
+DISC_ADDRESS := 8000
 
 include arch/$(CPU)/arch.mk
 
@@ -108,7 +114,7 @@ $(B)/copro.rom: FORCE
 endif
 
 $(B)/BRANDY: $(B)/arch/crt0.o $(BRANDY_OBJS) $(LIB_OBJS)
-	$(call link_program,0x8000)
+	$(call link_program,$(PROGRAM_BASE))
 
 $(B)/BHELP: $(BRANDY_SRC)/commands.c tools/make_help.py
 	@mkdir -p $(@D)
@@ -122,7 +128,7 @@ disc: $(B)/brandy.dat $(if $(filter pinative, $(CPU)), $(B)/brandy.adl)
 
 # The second is a floppy disc, for a real BBC
 $(B)/brandy.dat $(B)/brandy.adl: $(B)/BRANDY $(B)/BHELP tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
-	python3 tools/make_adfs.py $@ $<,BRANDY,8000,8000 $(B)/BHELP \
+	python3 tools/make_adfs.py $@ $<,BRANDY,$(DISC_ADDRESS),$(DISC_ADDRESS) $(B)/BHELP \
 		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z)) \
 		$(CLOCKSP),CLOCKSP,FFFF0E00,FFFF802B
 
@@ -134,8 +140,8 @@ patch:
 		--output=$(CURDIR)/patches/MatrixBrandy.patch -- src
 
 # What "make test" and "make run" need: the emulator's ARM with multiply, a 68000, a Raspberry
-# Pi, the PC's own CPU if it is of the right kind, and Beebium's Python package
-setup: plugin plugin-68000 plugin-pi $(if $(filter x86_64, $(shell uname -m)), plugin-amd64) $(SHARED)/venv/.done
+# Pi, a Pico 2, the PC's own CPU if it is of the right kind, and Beebium's Python package
+setup: plugin plugin-68000 plugin-pi plugin-pico2 $(if $(filter x86_64, $(shell uname -m)), plugin-amd64) $(SHARED)/venv/.done
 
 plugin:
 	tools/build_plugin.sh $(BEEBIUM_VERSION) $(WORKING) $(SHARED)/plugin
@@ -155,6 +161,13 @@ plugin-pi: plugin
 	$(MAKE) -C beebium/tube-pi SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
 		UNICORN=$(abspath $(WORKING))/unicorn/unicorn \
 		B=$(CURDIR)/$(SHARED)/plugin/tube-pi OUTPUT=$(abspath $(WORKING))/beebium-extensions
+
+PLUGIN_PICO2 := $(MAKE) -C beebium/tube-pico2 SOURCE=$(CURDIR)/$(SHARED)/plugin/beebium-$(BEEBIUM_VERSION) \
+	UNICORN=$(abspath $(WORKING))/unicorn/unicorn ULA=$(CURDIR)/arch/pico2 \
+	B=$(CURDIR)/$(SHARED)/plugin/tube-pico2 OUTPUT=$(abspath $(WORKING))/beebium-extensions
+
+plugin-pico2: plugin
+	$(PLUGIN_PICO2)
 
 $(SHARED)/venv/.done:
 	python3 -m venv $(SHARED)/venv
@@ -185,6 +198,11 @@ test-pi: plugin-pi master
 	CPU=pinative MODEL=1 $(SHARED)/venv/bin/python tools/test_pi.py
 	CPU=pinative MODEL=2 $(SHARED)/venv/bin/python tools/test_pi.py
 
+test-pico2: plugin-pico2 master
+	$(PLUGIN_PICO2) test
+	$(MAKE) CPU=pico2 all $(foreach test, arith api clib clibmath small, $(SHARED)/pico2/tests/$(test))
+	CPU=pico2 $(SHARED)/venv/bin/python tools/test_pico2.py
+
 compare: master
 	$(MAKE) CPU=arm2 all
 	$(MAKE) CPU=m68k all
@@ -195,7 +213,7 @@ run: all disc master
 	$(PYTHON) tools/run.py $(B)/brandy.dat --machine $(SHARED)/master.beebium-machine --host $(HOST)
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
-$(C_TESTS): BASE := 0x8000
+$(C_TESTS): BASE := $(PROGRAM_BASE)
 $(B)/tests/api: BASE := $(API_BASE)
 $(C_TESTS): $(B)/tests/%: $(B)/arch/crt0.o $(B)/tests/%.o $(LIB_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(BASE))

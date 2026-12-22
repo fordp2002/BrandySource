@@ -31,6 +31,7 @@
 #define OS_Plot 0x45
 #define OS_WriteN 0x46
 #define OS_ScreenMode 0x65
+#define OS_ReadLine32 0x7D
 #define OS_WriteI 0x100
 #define Sound_Configure 0x40140
 #define Sound_Enable 0x40141

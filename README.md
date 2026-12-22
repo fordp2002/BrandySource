@@ -1,6 +1,6 @@
 # BrandySource
 
-BBC BASIC on an ARM or 68000 second processor of a BBC Micro, on a Raspberry Pi with PiTubeDirect, or on the PC's own CPU. It is
+BBC BASIC on an ARM or 68000 second processor of a BBC Micro, on a Raspberry Pi with PiTubeDirect, on the PC's own CPU or, so far only emulated, on a Raspberry Pi Pico 2. It is
 [Matrix Brandy](https://github.com/stardot/MatrixBrandy) compiled for each of these, with the BBC as its
 screen, keyboard and discs, and it brings its own co-processor ROM and C library. It runs today in
 the [Beebium](https://github.com/rob-smallshire/beebium) emulator; the aim is one portable
@@ -15,11 +15,12 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 
 	make fetch     once: gets and builds what BrandySource is made from
 	make -j8       build/arm2/copro.rom (16 KB, about 5 KB used) and build/arm2/BRANDY (231 KB)
-	make setup     once: Beebium's ARM with multiply, a 68000, and Beebium's Python package
+	make setup     once: Beebium's ARM with multiply, a 68000, the others' plug-ins, and Beebium's Python package
 	make test      the tests, in Beebium
 	make test-68000   the 68000 plug-in; needs the compiler from tools/build_gcc_m68k.sh
 	make test-amd64   the co-processor that is the PC's own CPU
 	make test-pi   what is special to PiTubeDirect
+	make test-pico2   the Pico 2's Tube chip, which is software, and BREAK
 	make compare   Brandy on each CPU against Acorn's BASIC IV and ARM BASIC; needs that compiler too
 	make run       a Master 128 to use: type *BRANDY
 
@@ -34,6 +35,9 @@ x86-64 PC whose Linux lets you use `/dev/kvm`. [Its document](docs/PLAN-AMD64.md
 `CPU=pinative` is for a real co-processor: [PiTubeDirect](https://github.com/hoglet67/PiTubeDirect)'s Native ARM, on a
 Raspberry Pi joined to a BBC. It needs no change to PiTubeDirect. It passes the tests on an emulated Pi, but has not been
 tried on a real one yet. [How to use it](docs/PITUBEDIRECT.md) is in its own document. `make CPU=pinative run` tries it without a Pi.
+
+`CPU=pico2` is for a Raspberry Pi Pico 2 joined to an FPGA that runs BeebFPGA. It passes the tests in the emulator, as in
+`make CPU=pico2 run`, but the part for a real Pico is still to be written. [The plan](docs/PLAN-PICO2.md) says what comes next.
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
@@ -67,10 +71,11 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls |
-| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, and `arch/amd64` for the PC's own CPU |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, and `arch/amd64` for the PC's own CPU |
 | `beebium/tube-68000` | A 68000, 68010, 68020 or 68030 co-processor for Beebium, with a 68882 if you like. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `beebium/tube-amd64` | A co-processor for Beebium that is the PC's own CPU, through Linux's KVM |
 | `beebium/tube-pi` | A Raspberry Pi as a co-processor for Beebium, which runs PiTubeDirect's own software |
+| `beebium/tube-pico2` | A Raspberry Pi Pico 2 as a co-processor for Beebium, which runs our ROM with its own Tube chip |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
@@ -98,7 +103,7 @@ circles in modes 0, 2 and 5. Those are the ROM's own: BASIC II on the same machi
 ## Machine code
 
 `CALL` and `USR` run ARM code as BBC BASIC on the Archimedes does, with the same registers and list of
-variables, but with the ROM's table of calls in place of SWIs. On a Raspberry Pi it is 32-bit ARM code. On the 68000, D0 to D7 are in place of R0 to R7, and there is an equivalent for x86-64. [The program
+variables, but with the ROM's table of calls in place of SWIs. On a Raspberry Pi it is 32-bit ARM code, and on a Pico 2 Thumb code. On the 68000, D0 to D7 are in place of R0 to R7, and there is an equivalent for x86-64. [The program
 interface](docs/SPEC-PROGRAM-INTERFACE.md), section 7, has the details, and `tests/call.bas` has
 examples. There is no assembler in Brandy, so the code must come from a file or from `DATA`.
 

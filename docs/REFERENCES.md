@@ -111,5 +111,5 @@ Both match our [Tube client specification](SPEC-TUBE-CLIENT.md). Limits to allow
 | Now, if comparison tests are next | Write a recorder that turns the trace into a list of calls. The byte order is in section 4 of the Tube specification |
 | At the 68000 | Start from AESulator's structure and time budget |
 | At the native PC | Done, with both ways: see [its document](PLAN-AMD64.md) |
-| At the RP2350 | Keep the Tube chip out of the processor core that runs the client, or change the client to leave after each byte |
+| At the RP2350 | Neither was needed. The Tube chip's interrupt is more urgent than the client's, and can break into it: see [the plan](PLAN-PICO2.md) |
 | Whenever Beebium is upgraded | Build our plug-in again. Our patch still applies to 0.28.1, but has not been built or run there |

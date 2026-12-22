@@ -32,12 +32,15 @@ OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030", "pinati
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
-HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2), "pinative": ("<", 40, 0)}[CPU]
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2), "pinative": ("<", 40, 0), "pico2": ("<", 40, 3)}[CPU]
 # The least and the most memory it can have, in MB
-MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200)}[CPU]
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200), "pico2": (0.5, 0.5)}[CPU]
 PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 # The first Raspberry Pi takes the smallest numbers as 0, so its results are in files of their own
 FLUSH = "-flush" if CPU == "pinative" and MODEL == "1" else ""
+# Where files say that they load: programs, the test of the ROM's calls, and those that are not programs. A Pico 2's
+# RAM is not at 0, but its ROM allows for that
+LOAD, LOAD_API, LOAD_OTHERS = {"pico2": ("4000", "40000", "60000")}.get(CPU, ("8000", "100000", "80000"))
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
 FLOPPY_FILES = ("BRANDY", "api", "clib", "files.bas")
 AT_ONCE = max(1, min(6, (os.cpu_count() or 2) // 2))
@@ -51,17 +54,17 @@ def read(name):
 def make_files():
 	"""Makes the files for the discs, and returns what make_adfs needs to be told about each."""
 	files = [
-		f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000",
+		f"{CPU_BUILD}/BRANDY,BRANDY,{LOAD},{LOAD}",
 		f"{CPU_BUILD}/BHELP",
-		f"{CPU_BUILD}/tests/arith,ARITH,8000,8000",
-		f"{CPU_BUILD}/tests/api,API,100000,100000",
-		f"{CPU_BUILD}/tests/clib,CLIB,8000,8000",
-		f"{CPU_BUILD}/tests/clibmath,CLIBMATH,8000,8000",
+		f"{CPU_BUILD}/tests/arith,ARITH,{LOAD},{LOAD}",
+		f"{CPU_BUILD}/tests/api,API,{LOAD_API},{LOAD_API}",
+		f"{CPU_BUILD}/tests/clib,CLIB,{LOAD},{LOAD}",
+		f"{CPU_BUILD}/tests/clibmath,CLIBMATH,{LOAD},{LOAD}",
 	]
 	if CPU != "pinative":
-		files.append(f"{CPU_BUILD}/tests/small,SMALLMEM,8000,8000")
+		files.append(f"{CPU_BUILD}/tests/small,SMALLMEM,{LOAD},{LOAD}")
 	if os.path.exists(f"{CPU_BUILD}/tests/trap"):
-		files.append(f"{CPU_BUILD}/tests/trap,TRAP,8000,8000")
+		files.append(f"{CPU_BUILD}/tests/trap,TRAP,{LOAD},{LOAD}")
 	for name in sorted(os.listdir(TESTS)):
 		stem, extension = os.path.splitext(name)
 		if extension == ".bas":
@@ -77,7 +80,7 @@ def make_files():
 		program = os.path.join(OUTPUT, name)
 		with open(program, "wb") as file:
 			file.write(struct.pack(order + "5I", *words))
-		files.append(program + f",{name},80000,80000")
+		files.append(program + f",{name},{LOAD_OTHERS},{LOAD_OTHERS}")
 	for name, chosen, brandy, end in (
 		("GBRANDY", graphics.SCENES, True, "\n"),
 		("GBASIC", graphics.SCENES, False, "\r"),
@@ -292,7 +295,7 @@ def test_disc(beeb):
 	path = os.path.join(OUTPUT, "disc.dat")
 	with open(path, "rb") as file:
 		before = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
-	make_adfs.main([path, f"{CPU_BUILD}/BRANDY,BRANDY,8000,8000"])
+	make_adfs.main([path, f"{CPU_BUILD}/BRANDY,BRANDY,{LOAD},{LOAD}"])
 	with open(path, "rb") as file:
 		after = make_adfs.read_directory(file.read(), make_adfs.ROOT)[1]
 	expect("files kept", [item.key() for item in after], [item.key() for item in before])
@@ -428,7 +431,7 @@ def test_small_memory(beeb):
 	text = run_program(beeb, "SMALL", "SMALLMEM")
 	free = int(re.search(r"^FREE (\d+)$", text, re.M).group(1))
 	size = 480 * 1024 - os.path.getsize(f"{CPU_BUILD}/BRANDY")
-	if free < size - 96 * 1024:
+	if free < size - 112 * 1024:
 		raise AssertionError(f"Brandy takes {size - free} bytes besides its code")
 
 

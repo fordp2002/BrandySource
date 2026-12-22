@@ -336,6 +336,17 @@ int main(void)
 			double x = awkward_double(5, -4, 4);
 			add_double(it->function(x, awkward_double(5, -4, 4)));
 		}
+		/* Sums of numbers with exponents about 32 apart, where a word of the smaller goes */
+		for (n = 0; it->function == add && n < 4 * COUNT; n++)
+		{
+			double x = random_double(0, 0);
+			double y = random_double(-29 - n % 8, -29 - n % 8);
+			add_double(x + y);
+			add_double(y - x);
+			x = x < 0 ? -1.0 : 1.0;		/* Less a little, a power of 2 loses the bit at its top */
+			add_double(x + y);
+			add_double(y - x);
+		}
 		show();
 		printf("\n");
 	}

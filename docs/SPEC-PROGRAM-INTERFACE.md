@@ -4,7 +4,7 @@
 
 **Status: draft 2.** This says how the CoPro ROM loads, enters and ends a program, for people writing start-up code, linker scripts or ROMs for a new CPU. What a program can then ask for is in the [MOS API](SPEC-MOS-API.md).
 
-Everything here is built and tested on the ARM2, the 68000 family and, as a trial, the PC's own x86-64. What section 7 says about other CPUs is a plan.
+Everything here is built and tested on the ARM2, the 68000 family, an emulated Raspberry Pi Pico 2 and, as a trial, the PC's own x86-64. What section 7 says about other CPUs is a plan.
 
 ## 1. How a program arrives
 
@@ -70,7 +70,7 @@ A platform must leave at least 256 KB free for BASIC programs after the ROM, Bra
 | `memory_start` | `unsigned int` | The first address that a program may use | 2 |
 | `machine` | `unsigned int` | The kind of CPU (section 6) | 2 |
 | `abi` | `unsigned int` | The calling convention (section 6) | 2 |
-| `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2; 6, 7 or 8 for a Raspberry Pi's ARMv6, ARMv7 or ARMv8; or 68000, 68010, 68020, 68030 or 68040 | 3 |
+| `cpu` | `unsigned int` | The exact CPU: 2 for an ARM2; 6, 7 or 8 for a Raspberry Pi's ARMv6, ARMv7 or ARMv8; 33 for a Pico 2's Cortex-M33; or 68000, 68010, 68020, 68030 or 68040 | 3 |
 | `features` | `unsigned int` | What else the CPU has: 1 for a floating point unit, 2 for an MMU, 4 for caches. Add them together | 3 |
 | `new_code` | Function | `void new_code(void *address, unsigned int length)`. To be called after writing instructions to memory and before running them, as a cache may hold what was there before. The instruction cache of a 68020 or 68030 is on when a program starts | 3 |
 | `on_exception` | Function | See below | 3 |
@@ -107,7 +107,7 @@ void on_exception(void (*handler)(const mos_error *error));
 | ARM, 64-bit | 183 |
 | RISC-V | 243 |
 
-`abi` is 0 for the CPU's standard C calling convention. There are two other values so far: 1 for APCS-26 on 26-bit ARMs, and 2 for x32, which is x86-64 with 32-bit addresses.
+`abi` is 0 for the CPU's standard C calling convention. There are three other values so far: 1 for APCS-26 on 26-bit ARMs, 2 for x32, which is x86-64 with 32-bit addresses, and 3 for the standard ARM convention on a processor that has only Thumb code.
 
 ## 7. `CALL` and `USR` in BASIC
 
@@ -145,7 +145,7 @@ These are errors in BASIC, and the code is not entered:
 | A 64-bit integer or a byte variable (`x%%`, `x&`, `]x`), or an array of them. They have no Archimedes type | 6 |
 | An array that has not been dimensioned | 14 |
 | More than 64 variables | 31 |
-| An address that is not a multiple of 4 (of 2 on the 68000; any will do on x86-64), or is outside BASIC's workspace and what is above it | 242 |
+| An address that is not a multiple of 4 (of 2 on the 68000 and in Thumb code; any will do on x86-64), or is outside BASIC's workspace and what is above it | 242 |
 
 ### On 26-bit ARM
 
@@ -177,6 +177,18 @@ The registers are those of the 26-bit ARM, with these differences:
 - R13 is a multiple of 8, and must be so when the code calls one of the table's functions. They keep R4 to R11, and can change the floating point registers S0 to S31, of which the code need save none.
 - PiTubeDirect has SWIs like the Archimedes', which the code can use. An error in one never returns to the code, unless it uses the X form.
 - An instruction that the CPU cannot obey stops the Pi until BREAK. That includes most of the code written for an Archimedes that puts flags in R15.
+
+### In Thumb code, for the Raspberry Pi Pico 2
+
+The registers are those of the 26-bit ARM, with these differences:
+
+- The code is Thumb code, and is called at an even address. BASIC sets the bottom bit that the processor needs. `CALL code%+1` is an error.
+- The code returns with `BX R14`, or by loading R15 from the stack.
+- **To report an error from `CALL`**, it returns with V set and R0 pointing to the error, as before. V is clear at entry, but `CMP`, `ADDS` and `SUBS` can set it. `CMP R0, R0` clears it.
+- **Reals have their low word first**, the other way round from the ARM2.
+- R13 is a multiple of 8, and must be so when the code calls one of the table's functions. They keep R4 to R11.
+- `!x` and `|x` can be at any address, which `LDR` and `STR` accept, but `LDM`, `STM`, `LDRD` and `STRD` do not.
+- A division by 0 by `SDIV` or `UDIV` is BASIC's error 18. This has not been tested, as the emulator does not stop for it.
 
 ### On the 68000 family
 
@@ -302,6 +314,21 @@ Any other number gives error `&1E6`, `No such SWI`. Names and commands end with 
 | At entry | As PiTubeDirect enters any program |
 
 There is no ROM of ours here. [Each program has a layer of its own](PITUBEDIRECT.md) that makes the table from PiTubeDirect's SWIs, so a program for our ROM will not run, nor one of these on our ROM.
+
+### The Raspberry Pi Pico 2
+
+| Item | Value |
+| --- | --- |
+| `memory_start` | `&20004000` |
+| `memory_limit` | `&20080000` |
+| `machine`, `abi` | 40, 3 |
+| Mode at entry | Thread mode, privileged, on the main stack |
+| R0 at entry | `api` |
+| Brandy's load and execution addresses on a disc | `&4000`, `&4000` |
+
+The ROM adds `&20000000` to any address below `&82000` that comes from the BBC, because a DFS disc has only 18 bits for one. The header's first word has a Thumb branch.
+
+A program may turn interrupts off with `BASEPRI`, but not with `PRIMASK`, as the Tube chip is software and is run by the most urgent interrupt. [The plan](PLAN-PICO2.md) has the rest.
 
 ### The x86-64 platform
 

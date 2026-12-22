@@ -1,16 +1,18 @@
-REM call.bas - CALL and USR to machine code, for the ARM2, the 68000 and a PC's CPU
+REM call.bas - CALL and USR to machine code, for the ARM2, the 68000, a PC's CPU and a Pico 2
 REM Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026
 REM Licence: GPL-3.0
 bad%=0
 ON ERROR PRINT REPORT$;" at line ";ERL:PRINT "BAD 99":END
 DIM code% 2000,out% 200,mem% 100
-REM Each CPU's code is in its own units: words for the ARM, 16 bits for the 68000 and bytes for a PC's CPU.
-REM The program's header says which CPU this is.
-arm%=?&800C=40:cpu$="68000":unit%=2:IF arm% cpu$="arm":unit%=4
+REM Each CPU's code is in its own units: words for the ARM, 16 bits for the 68000 and a Pico 2, and bytes for a PC's CPU.
+REM The program's header says which CPU this is. Programs start at &8000, but a Pico 2's RAM is higher up.
+header%=&8000:IF PAGE>&20000000 header%=&20004000
+thumb%=header%?16=3:arm%=header%?12=40 AND NOT thumb%:cpu$="68000":unit%=2:IF arm% cpu$="arm":unit%=4
 REM PiTubeDirect's Native ARM is an ARM without the 26-bit forms of these instructions
-native%=arm% AND ?&8010=0
-amd64%=?&800C=62:IF amd64% cpu$="amd64":unit%=1
-low_first%=arm% OR amd64%
+native%=arm% AND header%?16=0
+amd64%=header%?12=62:IF amd64% cpu$="amd64":unit%=1
+IF thumb% cpu$="thumb"
+low_first%=arm% OR amd64% OR thumb%
 P%=code%
 REPEAT
 READ for$,name$,units%
@@ -201,6 +203,45 @@ DATA &31,&C9,&45,&31,&D2,&45,&31,&DB,&45,&31,&E4,&45,&31,&ED,&45,&31
 DATA &F6,&45,&31,&FF,&B8,&7,&0,&0,&0,&C3
 DATA amd64,divide,5
 DATA &31,&C9,&F7,&F1,&C3
+REM The same for the Raspberry Pi Pico 2, in Thumb code. Each has an even number of units, as ADR needs.
+DATA thumb,registers,4
+DATA &E887,&FFF,&202A,&4770
+DATA thumb,list,12
+DATA &EA5F,&14A,&D005,&F859,&2B04,&F840,&2B04,&3901,&D1F9,&4280,&4770,&BF00
+DATA thumb,follow,6
+DATA &F8D9,&1000,&6809,&6001,&4770,&BF00
+DATA thumb,double,8
+DATA &F8D9,&1000,&6808,&40,&6008,&4280,&4770,&BF00
+DATA thumb,negate,8
+DATA &F8D9,&1000,&6848,&F080,&4000,&6048,&4770,&BF00
+DATA thumb,sum,24
+DATA &F8D9,&1000,&6809,&F851,&2B04,&2A00,&D1FB,&F851,&2B04,&2300,&460C,&4615
+DATA &F854,&6B04,&4433,&3D01,&D1FA,&F841,&3B04,&3A01,&D1FB,&4280,&4770,&BF00
+DATA thumb,negateall,18
+DATA &F8D9,&1000,&6809,&F851,&2B04,&2A00,&D1FB,&F851,&2B04,&6848,&F080,&4000
+DATA &6048,&3108,&3A01,&D1F8,&4280,&4770
+DATA thumb,byte,8
+DATA &F8D9,&1000,&7808,&3001,&7008,&4280,&4770,&BF00
+DATA thumb,shorten,8
+DATA &F8D9,&1000,&7908,&3801,&7108,&4280,&4770,&BF00
+DATA thumb,fill,14
+DATA &F8D9,&1000,&22C8,&710A,&F8C1,&B000,&2041,&3A01,&F80B,&2,&D1FB,&4280
+DATA &4770,&BF00
+DATA thumb,swap,16
+DATA &F8D9,&1000,&F8D9,&3008,&2205,&7808,&781C,&F801,&4B01,&F803,&B01,&3A01
+DATA &D1F7,&4280,&4770,&BF00
+DATA thumb,ends,24
+DATA &F8D9,&1000,&6809,&F851,&2B04,&2A00,&D1FB,&F851,&2B04,&3A01,&EB02,&282
+DATA &188B,&2205,&7808,&781C,&F801,&4B01,&F803,&B01,&3A01,&D1F7,&4280,&4770
+DATA thumb,fail,12
+DATA &F04F,&4100,&3901,&A001,&4770,&BF00,&4D,&0,&6F4F,&7370,&0,&0
+DATA thumb,stray,6
+DATA &F04F,&4100,&3901,&F04F,&1,&4770
+DATA thumb,write,8
+DATA &B510,&202A,&F8D8,&1018,&4788,&4280,&BD10,&BF00
+DATA thumb,wreck,16
+DATA &2100,&2200,&2300,&2400,&2500,&2600,&2700,&4688,&4689,&468A,&468B,&468C
+DATA &2007,&4280,&4770,&BF00
 DATA end,end,0
 REM Registers and USR
 A%=1:B%=-2:C%=3:D%=4:E%=5:F%=6:G%=7:H%=out%
@@ -257,7 +298,8 @@ P%=POS:CALL write%:PROCcheck("oswrch",POS,P%+1):PRINT
 PROCcheck("USR's V",USR(fail%)>code%,TRUE):CALL stray%
 FOR N%=1 TO 13:READ want%:PROCfails(N%,want%):NEXT
 DATA 77,242,242,242,242,19,19,6,6,6,14,31,16
-IF NOT arm% FOR N%=14 TO 16+amd64%:READ want%:PROCfails(N%,want%):NEXT
+REM Beebium's Pico 2 has no trap for a division by 0
+IF NOT arm% AND NOT thumb% FOR N%=14 TO 16+amd64%:READ want%:PROCfails(N%,want%):NEXT
 DATA 18,18,254
 PROCcheck("FN in the list",FNagain(3),8)
 PRINT "BAD ";bad%
@@ -302,7 +344,8 @@ IF for$=cpu$ OR (native% AND for$="arm32") THEN
 IF native% AND value%=&E1B0F00E value%=&E1A0F00E
 IF arm% !P%=value%
 IF amd64% ?P%=value%
-IF unit%=2 ?P%=value% DIV 256:P%?1=value%
+IF thumb% ?P%=value%:P%?1=value% DIV 256
+IF unit%=2 AND NOT thumb% ?P%=value% DIV 256:P%?1=value%
 P%+=unit%
 ENDIF
 ENDPROC

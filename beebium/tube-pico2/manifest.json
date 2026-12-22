@@ -1,0 +1,40 @@
+{
+	"name": "brandysource-pico2-coprocessor",
+	"version": "0.1.0",
+	"display_name": "BrandySource Pico 2 Co-Processor",
+	"keywords": ["ARM", "Cortex-M33", "RP2350", "Pico 2"],
+	"short_name": "Pico 2",
+	"description": "An emulated Raspberry Pi Pico 2 that runs the CoPro ROM made for a real one, for testing it and its programs.",
+	"library": "brandysource-pico2-coprocessor",
+	"attaches_to": ["tube"],
+	"cli": "tube-pico2",
+	"parameters": [
+		{
+			"key": "rom",
+			"label": "ROM",
+			"type": "filepath",
+			"description": "The path of the CoPro ROM",
+			"required": true
+		},
+		{
+			"key": "speed",
+			"label": "Speed",
+			"type": "string",
+			"default": "100",
+			"required": false,
+			"description": "Millions of instructions in a second, from 10 to 1000. A real one's clock has 150 million cycles."
+		},
+		{
+			"key": "check",
+			"label": "Check alignment",
+			"type": "string",
+			"default": "off",
+			"choices": [
+				{"value": "off", "label": "Off", "description": "Faster."},
+				{"value": "on", "label": "On", "description": "Reports uses of memory that a real CPU would refuse."}
+			],
+			"required": false,
+			"description": "Whether to look for addresses that a real CPU would refuse."
+		}
+	]
+}

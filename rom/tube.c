@@ -16,8 +16,13 @@
 #include "tube.h"
 #include "machine.h"
 
-#define TUBE_STATUS(r) TUBE_REGISTER(2 * (r) - 2)
-#define TUBE_DATA(r) TUBE_REGISTER(2 * (r) - 1)
+/* A machine whose Tube chip is not a chip has its own */
+#ifndef TUBE_READ
+#define TUBE_READ(n) TUBE_REGISTER(n)
+#define TUBE_WRITE(n, value) (TUBE_REGISTER(n) = (value))
+#endif
+#define TUBE_STATUS(r) TUBE_READ(2 * (r) - 2)
+#define TUBE_DATA(r) TUBE_READ(2 * (r) - 1)
 #define DATA_AVAILABLE 0x80
 #define NOT_FULL 0x40
 
@@ -34,7 +39,7 @@ static void send(int reg, int byte)
 	while ((TUBE_STATUS(reg) & NOT_FULL) == 0)
 	{
 	}
-	TUBE_DATA(reg) = byte;
+	TUBE_WRITE(2 * reg - 1, byte);
 }
 
 static int receive(int reg)
@@ -158,6 +163,9 @@ int irq_handler(void)
 			address |= receive(4) << 16;
 			address |= receive(4) << 8;
 			address |= receive(4);
+#ifdef HOST_ADDRESS
+			address = HOST_ADDRESS(address);
+#endif
 			if (type == 4)
 			{
 				transfer_address = address;

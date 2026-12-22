@@ -35,7 +35,7 @@ def server_command(port, disc, machine=None, floppy=None, memory=None, host="mas
 	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB:
 	if not given, 64 for amd64 and 4 for the others.
 	cpu is which co-processor of ours to have. With pinative it is not ours but PiTubeDirect's Native ARM, which
-	always has 200 MB. model is which of the 68000 family, and clock is its speed
+	always has 200 MB. pico2 has what the chip has. model is which of the 68000 family, and clock is its speed
 	in MHz, 8, 16 or 50: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
 	m68kfpu has a 68882 as well, unless fpu is False."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
@@ -53,6 +53,8 @@ def server_command(port, disc, machine=None, floppy=None, memory=None, host="mas
 		if cpu == "pinative":
 			kernel = os.path.join(os.path.abspath(PITUBEDIRECT), PI_KERNELS[model])
 			command += ["--tube-pi", f"kernel={kernel}:model={model}:check={os.environ.get('PI_CHECK', 'off')}"]
+		elif cpu == "pico2":
+			command += ["--tube-pico2", f"rom={rom}:check={os.environ.get('PICO_CHECK', 'off')}"]
 		elif cpu == "amd64":
 			command += ["--tube-amd64", f"rom={rom}:ram={memory}"]
 		elif cpu in ("m68k", "m68kfpu"):
@@ -103,7 +105,7 @@ def screen_text(beeb):
 
 def wait_for_text(beeb, wanted, limit=30):
 	"""Waits for a text, or for a function of the screen's text to be true."""
-	give_up = time.monotonic() + limit * (8 if "PI_CHECK" in os.environ else 1)	# That makes the Pi slow
+	give_up = time.monotonic() + limit * (8 if "PI_CHECK" in os.environ or "PICO_CHECK" in os.environ else 1)	# They make it slow
 	while True:
 		text = screen_text(beeb)
 		if wanted(text) if callable(wanted) else wanted in text:

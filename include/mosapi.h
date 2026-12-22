@@ -44,6 +44,7 @@ typedef struct
 #define ABI_STANDARD 0	/* The usual one for the CPU. For an ARM, 32-bit and with a VFP */
 #define ABI_APCS_26 1	/* 26-bit ARM */
 #define ABI_X32 2	/* x86-64 with 32-bit addresses */
+#define ABI_THUMB 3	/* An ARM that has only Thumb code, without floating point registers */
 
 /* OSFILE's control block. The host gets 16 bytes, each value low byte first. */
 typedef struct
@@ -103,7 +104,7 @@ typedef struct
 	unsigned int machine;
 	unsigned int abi;
 	/* From version 3 */
-	unsigned int cpu;	/* The exact one: 2 for an ARM2, and 6 to 8 for the Pis' ARMv6 to ARMv8; 68000, 68010 and so on; 64 for an x86-64 */
+	unsigned int cpu;	/* The exact one: 2 for an ARM2, 6 to 8 for the Pis' ARMv6 to ARMv8, and 33 for a Cortex-M33; 68000, 68010 and so on; 64 for an x86-64 */
 	unsigned int features;
 	/* To be called after writing instructions to memory, and before running them */
 	void (*new_code)(void *address, unsigned int length);
