@@ -553,6 +553,43 @@ Close the emulator first. CambZ's title pictures are made on the PC, by `ports/c
 - **On the ARM2, some games stopped with errors.** CambZ lays a structure of 14 bytes over the game's data, and the ARM2's compiler makes every structure a multiple of 4 bytes. The option `-mstructure-size-boundary=8` stops that.
 - **On the Pico 2, it printed nonsense.** The address on the disc was wrong: programs there do not start at `&8000`. In the `Makefile`, use `$(PROGRAM_BASE)` and `$(DISC_ADDRESS)`, never a number.
 
+### The same program without Panos
+
+Steps 3 to 6 stand in for the system that a program was written for. The other way is to give the program a screen and keyboard
+of its own that call the BBC directly. [Our fork of CambZ](https://github.com/fordp2002/cambz/tree/master/bare) does that, and nothing stands in for Panos.
+The same source passes the same 30 checks on all seven of our co-processors, in the emulator.
+
+**1. Look for the program's own way to be moved.** CambZ comes from an interpreter that ran on many computers. Its `machine.h`
+gives each thing that depends on the computer a name, such as `PUT_CHAR`, and a default for any that is not defined
+already. CambZ also has a build for a modern PC, chosen by defining `HOST`, which takes files from the standard C library, and so from ours.
+
+**2. Define those names in one header.** The compiler reads `bare/bare.h` before each file, again with `-include`:
+
+```c
+#define HOST				/* Leave Panos out */
+#define PUT_CHAR bare_putchar
+#define GET_CH bare_get_ch
+```
+
+**3. Write the routines behind them.** They are in `bare/bare.c`, and make only three of the BBC's calls: `oswrch` for the screen, `osbyte`
+for the keyboard, and `osfile` to load a picture in one go. The time is the C library's `clock()`.
+
+**4. Put the BBC back as it was.** The program changes what ESCAPE, the cursor keys and the function keys do. It keeps the old settings that
+OSBYTE gives back, and a function given to `atexit()` restores them.
+
+**5. Leave the CPU out of it.** Nothing in the source asks which CPU it is for. `CPU=` chooses the compiler and our library, which deal
+with the rest.
+
+To build it, get the fork and give it the full path of BrandySource:
+
+	git clone https://github.com/fordp2002/cambz
+	make -C cambz/bare BRANDYSOURCE=/home/me/BrandySource CPU=m68k disc
+
+The disc is `cambz/build/bare/m68k/cambz.dat`. [The fork's own page](https://github.com/fordp2002/cambz/blob/master/bare/README.md) says how to play and test it.
+
+Which way is better? Standing in for the old system leaves the source untouched, so its author's later versions need no work. A screen and keyboard of
+its own suit a program that already keeps those apart, and leave less code between it and the BBC.
+
 ## 9. When something goes wrong
 
 | What you see | Why, and what to do |
