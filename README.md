@@ -6,7 +6,7 @@ screen, keyboard and discs, and it brings its own co-processor ROM and C library
 the [Beebium](https://github.com/rob-smallshire/beebium) emulator; the aim is one portable
 co-processor, in C, for many CPUs.
 
-**[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor. **[The C library manual](docs/C-LIBRARY.md)** describes every function that a C program can use.
+**[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor. **[The C library manual](docs/C-LIBRARY.md)** describes every function that a C program can use. **[What's next](docs/WHATS-NEXT.md)** lists what could be done after this.
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 
