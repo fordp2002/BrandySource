@@ -28,8 +28,6 @@ int vdu_fflush(FILE *file);
 int vdu_putc(int c, FILE *file);
 int vdu_fputs(const char *text, FILE *file);
 size_t vdu_fwrite(const void *data, size_t size, size_t count, FILE *file);
-int getchar(void);
-int ungetc(int c, FILE *file);
 
 #undef putc
 #define fopen vdu_fopen

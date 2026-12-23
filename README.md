@@ -6,7 +6,7 @@ screen, keyboard and discs, and it brings its own co-processor ROM and C library
 the [Beebium](https://github.com/rob-smallshire/beebium) emulator; the aim is one portable
 co-processor, in C, for many CPUs.
 
-**[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor.
+**[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor. **[The C library manual](docs/C-LIBRARY.md)** describes every function that a C program can use.
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 
@@ -87,7 +87,7 @@ about four seconds.
 |---|---|
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
-| `libc` | A small C library over those calls |
+| `libc` | A small C library over those calls: standard C, without locales and wide characters |
 | `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, and `arch/amd64` for the PC's own CPU |
 | `beebium/tube-68000` | A 68000, 68010, 68020 or 68030 co-processor for Beebium, with a 68882 if you like. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `beebium/tube-amd64` | A co-processor for Beebium that is the PC's own CPU, through Linux's KVM |
@@ -95,7 +95,7 @@ about four seconds.
 | `beebium/tube-pico2` | A Raspberry Pi Pico 2 as a co-processor for Beebium, which runs our ROM with its own Tube chip |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
-| `docs` | The user guide, the three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
+| `docs` | The user guide, the C library manual, the three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
 | `examples` | Small programs in C and assembler, which the user guide explains |
 | `ports` | What other people's programs need to run on the co-processors: so far CambZ |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |

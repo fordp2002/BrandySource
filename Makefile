@@ -30,7 +30,8 @@
 #   make code SOURCE=file.s   the same for machine code for BASIC's CALL. docs/USER-GUIDE.md explains both
 #   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
-#   make guide      docs/USER-GUIDE.pdf, the user guide to print. This needs Chrome or Chromium
+#   make guide      docs/USER-GUIDE.pdf and docs/C-LIBRARY.pdf, the user guide and the C library's manual to
+#                   print. This needs Chrome or Chromium
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
 #   make patch      after changing Matrix Brandy: brings patches/MatrixBrandy.patch up to date
@@ -72,7 +73,7 @@ endif
 .DEFAULT_GOAL := all
 
 # The test programs in C
-C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath)
+C_TESTS := $(addprefix $(B)/tests/, arith api clib clibmath cstandard)
 
 # One CPU's ROM and header files can do for another
 ROM_CPU := $(CPU)
@@ -92,7 +93,8 @@ FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
 ROM_OBJS := $(B)/arch/start.o $(B)/rom/tube.o $(B)/rom/main.o $(B)/arch/machine.o $(ROM_EXTRA_OBJS)
 
-LIBC_OBJS := $(B)/arch/setjmp.o $(addprefix $(B)/libc/, crt.o format.o math.o stdio.o stdlib.o string.o)
+LIBC_OBJS := $(B)/arch/setjmp.o $(addprefix $(B)/libc/, assert.o atexit.o crt.o divide.o format.o keyboard.o math.o \
+	scan.o scankeys.o signal.o stdio.o stdlib.o streams.o string.o strtod.o temporary.o time.o words.o)
 FDLIBM_OBJS := $(filter-out $(FDLIBM_REPLACED:%=$(B)/fdlibm/%.o), \
 	$(patsubst third_party/fdlibm/%.c, $(B)/fdlibm/%.o, $(wildcard third_party/fdlibm/*.c)))
 LIB_OBJS := $(LIBC_OBJS) $(FDLIBM_OBJS) $(RUNTIME_OBJS)
@@ -298,9 +300,9 @@ $(SHARED)/venv/.pillow: | $(SHARED)/venv/.done
 	$(SHARED)/venv/bin/python -m pip install --quiet --disable-pip-version-check pillow
 	touch $@
 
-guide: docs/USER-GUIDE.pdf
+guide: docs/USER-GUIDE.pdf docs/C-LIBRARY.pdf
 
-docs/USER-GUIDE.pdf: docs/USER-GUIDE.md tools/make_guide_pdf.py | $(SHARED)/venv/.markdown
+docs/%.pdf: docs/%.md tools/make_guide_pdf.py | $(SHARED)/venv/.markdown
 	$(SHARED)/venv/bin/python tools/make_guide_pdf.py $< $@
 
 $(SHARED)/venv/.markdown: | $(SHARED)/venv/.done

@@ -27,10 +27,12 @@ typedef union
 double __ieee754_acos(double x);
 double __ieee754_asin(double x);
 double __ieee754_atan2(double y, double x);
+double __ieee754_cosh(double x);
 double __ieee754_exp(double x);
 double __ieee754_log(double x);
 double __ieee754_log10(double x);
 double __ieee754_pow(double x, double y);
+double __ieee754_sinh(double x);
 double __ieee754_sqrt(double x);
 
 double acos(double x)
@@ -46,6 +48,16 @@ double asin(double x)
 double atan2(double y, double x)
 {
 	return __ieee754_atan2(y, x);
+}
+
+double cosh(double x)
+{
+	return __ieee754_cosh(x);
+}
+
+double sinh(double x)
+{
+	return __ieee754_sinh(x);
 }
 
 double exp(double x)

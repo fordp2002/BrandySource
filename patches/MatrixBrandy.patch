@@ -10126,7 +10126,7 @@ index 38ab8bd..3aafbeb 100644
  }
  
 diff --git a/src/functions.c b/src/functions.c
-index 1f59ad3..dd0cab3 100644
+index 1f59ad3..6d2f692 100644
 --- a/src/functions.c
 +++ b/src/functions.c
 @@ -126,12 +126,7 @@ static void fn_himem(void) {
@@ -11160,6 +11160,18 @@ index 1f59ad3..dd0cab3 100644
    DEBUGFUNCMSGOUT;
  }
  
+@@ -2337,7 +2011,11 @@ void exec_function(void) {
+ */
+ void init_functions(void) {
+   DEBUGFUNCMSGIN;
++#ifdef TARGET_TUBE
++  srand( (unsigned)clock() );   /* time() would bring in the library's calendar */
++#else
+   srand( (unsigned)time( NULL ) );
++#endif
+   lastrandom=rand();
+   randomoverflow = 0;
+   DEBUGFUNCMSGOUT;
 diff --git a/src/heap.c b/src/heap.c
 index 15f7064..aecf201 100644
 --- a/src/heap.c

@@ -5,6 +5,7 @@
  * Licence: GPL-3.0
  */
 
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -20,6 +21,9 @@ const mos_api *mos;
 
 /* The stack's lowest address. Nothing checks it but programs that ask. */
 char *stack_base;
+
+void (*copro_at_exit)(void);
+void (*copro_signal)(int number);
 
 static char *arguments[MAX_ARGUMENTS + 1];
 
@@ -105,6 +109,10 @@ void __gccmain(void)
 
 void exit(int status)
 {
+	if (copro_at_exit != NULL)
+	{
+		copro_at_exit();
+	}
 	close_files();
 	mos->exit();
 	for (;;)
@@ -114,6 +122,10 @@ void exit(int status)
 
 void abort(void)
 {
+	if (copro_signal != NULL)
+	{
+		copro_signal(SIGABRT);
+	}
 	fputs("\nProgram stopped: abort()\n", stderr);
 	exit(EXIT_FAILURE);
 }
@@ -125,7 +137,7 @@ char *getenv(const char *name)
 
 int system(const char *command)
 {
-	return mos->oscli(command) != NULL;
+	return command == NULL || mos->oscli(command) != NULL;
 }
 
 clock_t clock(void)
@@ -133,16 +145,6 @@ clock_t clock(void)
 	unsigned char block[5];
 	mos->osword(READ_CLOCK, block, 5, 5);
 	return block[0] | (block[1] << 8) | (block[2] << 16) | (block[3] << 24);
-}
-
-time_t time(time_t *now)
-{
-	time_t seconds = (unsigned long)clock() / CLOCKS_PER_SEC;
-	if (now != NULL)
-	{
-		*now = seconds;
-	}
-	return seconds;
 }
 
 int usleep(unsigned int microseconds)

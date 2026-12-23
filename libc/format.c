@@ -506,7 +506,7 @@ static void format_all(output *out, const char *format, va_list arguments)
 	while ((format = copy_text(out, format)) != NULL)
 	{
 		conversion c;
-		int longs = 0;
+		int longs = 0;	/* Less than 0 for each h */
 		int kind;
 		c.flags = 0;
 		c.width = 0;
@@ -545,7 +545,8 @@ static void format_all(output *out, const char *format, va_list arguments)
 		}
 		while (*format == 'l' || *format == 'h' || *format == 'L' || *format == 'z')
 		{
-			longs += *format++ == 'l';
+			longs += *format == 'l' ? 1 : *format == 'h' ? -1 : 0;
+			format++;
 		}
 		kind = *format;
 		if (kind == '\0')
@@ -559,6 +560,10 @@ static void format_all(output *out, const char *format, va_list arguments)
 			case 'i':
 				{
 					long long value = longs >= 2 ? va_arg(arguments, long long) : va_arg(arguments, int);
+					if (longs < 0)
+					{
+						value = longs == -1 ? (short)value : (signed char)value;
+					}
 					put_integer(out, &c, value < 0 ? -(unsigned long long)value : (unsigned long long)value, 10, sign_prefix(&c, value < 0));
 				}
 				break;
@@ -569,6 +574,10 @@ static void format_all(output *out, const char *format, va_list arguments)
 				{
 					unsigned long long value = longs >= 2 ? va_arg(arguments, unsigned long long) : va_arg(arguments, unsigned int);
 					const char *prefix = "";
+					if (longs < 0)
+					{
+						value &= longs == -1 ? 0xFFFF : 0xFF;
+					}
 					if (kind == 'X')
 					{
 						c.flags |= UPPER;

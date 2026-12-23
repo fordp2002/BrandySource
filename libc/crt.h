@@ -14,6 +14,11 @@ extern const mos_api *mos;	/* The ROM's calls, set before main() starts */
 
 extern char *stack_base;	/* The lowest address the stack should reach */
 
+/* Set by those parts of the library that need them, and otherwise NULL: what to call before the program ends, and when
+   a signal comes */
+extern void (*copro_at_exit)(void);
+extern void (*copro_signal)(int number);
+
 void heap_start(void *start, void *end);
 
 #endif

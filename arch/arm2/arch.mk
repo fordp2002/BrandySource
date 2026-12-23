@@ -53,7 +53,7 @@ $(LINK) -bin -base 0x1000 -o $@ $^
 endef
 
 define link_program
-$(LINK) -bin -base $(1) -map -s $@.sym -o $@ $^ > $@.map
+$(LINK) -bin -nounused -base $(1) -map -s $@.sym -o $@ $^ > $@.map
 endef
 
 # GCC's assembler routines, turned from GNU syntax into the assembler's

@@ -89,24 +89,6 @@ size_t vdu_fwrite(const void *data, size_t size, size_t count, FILE *file)
 	return count;
 }
 
-int getchar(void)
-{
-	int c, escape;
-	if (mos->osrdch(&c, &escape) != NULL || escape)
-	{
-		return EOF;
-	}
-	c = c == '\r' ? '\n' : c;
-	putchar(c);
-	return c;
-}
-
-/* Only for what has just been read */
-int ungetc(int c, FILE *file)
-{
-	return c == EOF || fseek(file, -1, SEEK_CUR) != 0 ? EOF : c;
-}
-
 /* Panos keeps the file "name-type" as "name" in the directory "_type". This makes that name, ended by a carriage
    return, as the BBC wants it. A name without a type is the BBC's own. */
 static int host_name(char *result, const char *name, int length)

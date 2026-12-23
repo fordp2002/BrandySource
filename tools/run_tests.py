@@ -70,6 +70,7 @@ def make_files():
 		f"{CPU_BUILD}/tests/api,API,{LOAD_API},{LOAD_API}",
 		f"{CPU_BUILD}/tests/clib,CLIB,{LOAD},{LOAD}",
 		f"{CPU_BUILD}/tests/clibmath,CLIBMATH,{LOAD},{LOAD}",
+		f"{CPU_BUILD}/tests/cstandard,CSTANDARD,{LOAD},{LOAD}",
 	]
 	if CPU != "pinative":
 		files.append(f"{CPU_BUILD}/tests/small,SMALLMEM,{LOAD},{LOAD}")
@@ -176,6 +177,38 @@ def test_clib(beeb):
 	expect_in("clib again", beeb.wait_for(lambda text: re.search(r"^AGAIN \d+$", text, re.M)), "AGAIN 0")
 	beeb.type("CLIB ABORT")
 	beeb.wait_for("Program stopped: abort()\n" + PROMPT)
+
+
+def test_cstandard(beeb):
+	"""cstandard.c: what is in the C library for the standard's sake, the keyboard and the ways to stop."""
+	beeb.type("CSTANDARD")
+	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M) and text.endswith("*"), 60)
+	expect_in("cstandard", text, "BAD 0\n" + PROMPT)
+	expect_in("division by 0", text, f"DIVISIONS CAUGHT {2 if CPU in ('m68k', 'm68kfpu', 'amd64') else 0}\n")
+	beeb.type("CSTANDARD KEYS")
+	beeb.wait_for("Line? ".rstrip())
+	beeb.type("HELLO THERE")
+	beeb.wait_for(lambda text: "<HELLO THERE>" in text and "Numbers?" in text)
+	beeb.type("42 -2.75")
+	beeb.wait_for(lambda text: "-2.75>" in text and "Escape?" in text)
+	beeb.escape()
+	beeb.wait_for(lambda text: "SIGNAL 2" in text and "Again?" in text)
+	beeb.type("Z")
+	expect_in("keys", beeb.wait_for(lambda text: re.search(r"^KEYS \d+$", text, re.M)), "KEYS 0")
+	beeb.type("CLS")
+	beeb.type("CSTANDARD PRINT")
+	text = beeb.wait_for(lambda text: "still on the screen" in text and text.endswith("*"))
+	expect("what went to the file", "printed" in text or "called" in text, False)
+	beeb.type("TYPE CPRINT")
+	beeb.wait_for("printed\ncalled first\ncalled last")
+	# The screen has 40 columns, so the message goes on on the next line
+	beeb.type("CSTANDARD ASSERT")
+	beeb.wait_for(lambda text: re.search(r"cstandard\.c, line \d+: not so: arg\n?c == 3\nProgram stopped: abort\(\)\n", text))
+	beeb.type("CSTANDARD RAISE")
+	beeb.wait_for("perror: File not found\n\nProgram stopped: SIGTERM\n")
+	beeb.type("CSTANDARD DATE")
+	text = beeb.wait_for(lambda text: re.search(r"DATE .*\d{4}\n", text))
+	print("clock:", re.search(r"DATE .*", text)[0])
 
 
 def test_floppy_clib(beeb):

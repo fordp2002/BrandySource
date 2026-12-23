@@ -410,20 +410,21 @@ int main(int argc, char *argv[])
 
 ### The library
 
-It is small, and has only what is listed in `libc/include`:
+It has nearly all of standard C, C89, and a few functions from later standards. **[The C library manual](C-LIBRARY.md)** describes every function. In short:
 
 | Header | What is there |
 | --- | --- |
-| `stdio.h` | Files, `printf` and its family. Files are the BBC's, through its filing system |
-| `stdlib.h` | `malloc` and its family, `qsort`, `rand`, `strtol`, `system`, which does a `*` command |
+| `stdio.h` | Files, and the `printf` and `scanf` families. Files are the BBC's, through its filing system, and `stdin` is the keyboard |
+| `stdlib.h` | `malloc` and its family, `qsort`, `rand`, `strtol`, `strtod`, and `system`, which does a `*` command |
 | `string.h`, `ctype.h` | The usual functions |
 | `math.h` | The usual functions, for `double` |
-| `setjmp.h`, `time.h`, `unistd.h` | `setjmp`, `clock`, which counts hundredths of a second, and `sleep` |
+| `time.h` | The date and time, from a Master's clock, and `clock`, which counts hundredths of a second |
+| `signal.h`, `setjmp.h`, `assert.h`, `unistd.h` | `signal` for ESCAPE and for failures, `setjmp`, `assert` and `sleep` |
 
 What may surprise you:
 
-- **There is no `stdin`, `scanf` or `getchar`.** Use `mos->read_line` for a line and `mos->osrdch` for a key.
-- **`\n` starts a new line on the screen, but files are not changed.** BBC text files often end their lines with a carriage return, 13, which `fgets` does not take as the end of a line.
+- **`getchar` waits for RETURN**, as `stdin` is read a line at a time. For one key use `mos->osrdch`. ESCAPE is the end of the file.
+- **`\n` starts a new line on the screen, but files are not changed.** BBC text files often end their lines with a carriage return, 13, which `fgets` does not take as the end of a line. The manual has [a function that does](C-LIBRARY.md#text-files-of-the-bbc).
 - **`int`, `long` and pointers have 32 bits**, and `long long` has 64.
 - **On the ARM2, use no variable-length arrays or `alloca`.** Its compiler gets them wrong, so the build refuses them.
 - **Capitals.** With CAPS LOCK on, what is typed after the command arrives in capitals.
@@ -451,7 +452,7 @@ if (error != NULL)
 }
 ```
 
-**ESCAPE does nothing unless you look for it.** A program that can run for long should check, and must tell the BBC when it has seen it:
+**ESCAPE does nothing unless the program is reading `stdin` or looks for it.** One that can run for long should check, and must tell the BBC when it has seen it:
 
 ```c
 if (*mos->escape_flag)
@@ -496,7 +497,7 @@ Then type `DIR GAMES` and `CAMBZ ADVENT` at the `*` prompt. [Its own page](../po
 | `OSByte` | Panos's name for OSBYTE |
 | `LoadFile`, `SaveFile`, `GetFileInformation` | Whole files, which the BBC does with OSFILE |
 | `BinaryTime` | The time, in hundredths of a second |
-| `getchar`, `ungetc` | Standard C that our library leaves out |
+| `getchar`, `ungetc` | Standard C that our library did not have then. It has them now, so only five would be missing today |
 
 The linker also said that `stack_base` was there twice, as CambZ and our library each have a variable of that name.
 

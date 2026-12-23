@@ -13,6 +13,7 @@
 #include <string.h>
 #include <errno.h>
 #include "crt.h"
+#include "file.h"
 
 #define OPEN_READ 0x40
 #define OPEN_WRITE 0x80
@@ -21,19 +22,8 @@
 #define READ_AT_POINTER 4
 #define DELETE 6
 
-struct copro_file
-{
-	FILE *next;	/* In the list of open files */
-	int handle;	/* 0 for the screen */
-	int position;	/* Of the next byte in the buffer */
-	int length;	/* Of the data in the buffer, when reading */
-	unsigned char writing;
-	unsigned char at_end;
-	unsigned char error;
-	unsigned char buffer[BUFSIZ];
-};
-
 FILE copro_screen;
+FILE copro_errors;
 
 static FILE *open_files;
 
@@ -67,6 +57,14 @@ static int transfer(FILE *file, int call, void *data, int length)
 int fflush(FILE *file)
 {
 	int result = 0;
+	if (file == NULL)
+	{
+		for (file = open_files; file != NULL; file = file->next)
+		{
+			result |= fflush(file);
+		}
+		return result;
+	}
 	if (file->handle != 0 && file->writing && file->position != 0)
 	{
 		if (transfer(file, WRITE_AT_POINTER, file->buffer, file->position) != file->position)
@@ -155,6 +153,27 @@ static int open_handle(const char *name, const char *mode)
 	return handle;
 }
 
+int copro_open(FILE *file, const char *name, const char *mode)
+{
+	file->handle = open_handle(name, mode);
+	if (file->handle == 0)
+	{
+		return EOF;
+	}
+	file->position = 0;
+	file->length = 0;
+	file->writing = 0;
+	file->at_end = 0;
+	file->error = 0;
+	file->next = open_files;
+	open_files = file;
+	if (mode[0] == 'a')
+	{
+		fseek(file, 0, SEEK_END);
+	}
+	return 0;
+}
+
 FILE *fopen(const char *name, const char *mode)
 {
 	FILE *file = malloc(sizeof(FILE));
@@ -163,22 +182,16 @@ FILE *fopen(const char *name, const char *mode)
 		return NULL;
 	}
 	memset(file, 0, sizeof(FILE));
-	file->handle = open_handle(name, mode);
-	if (file->handle == 0)
+	file->from_heap = 1;
+	if (copro_open(file, name, mode) != 0)
 	{
 		free(file);
 		return NULL;
 	}
-	file->next = open_files;
-	open_files = file;
-	if (mode[0] == 'a')
-	{
-		fseek(file, 0, SEEK_END);
-	}
 	return file;
 }
 
-int fclose(FILE *file)
+int copro_close(FILE *file)
 {
 	FILE **link = &open_files;
 	int result = fflush(file);
@@ -195,14 +208,26 @@ int fclose(FILE *file)
 		link = &(*link)->next;
 	}
 	*link = file->next;
-	free(file);
+	file->handle = 0;
+	file->position = 0;
+	file->length = 0;
+	file->writing = 0;
+	if (file->closed != NULL)
+	{
+		file->closed(file);
+		file->closed = NULL;
+	}
 	return result;
 }
 
-FILE *freopen(const char *name, const char *mode, FILE *file)
+int fclose(FILE *file)
 {
-	fclose(file);
-	return fopen(name, mode);
+	int result = copro_close(file);
+	if (file->from_heap)
+	{
+		free(file);
+	}
+	return result;
 }
 
 /* Called by exit() */
@@ -226,7 +251,11 @@ int ferror(FILE *file)
 
 static int fill(FILE *file)
 {
-	if (file->handle == 0 || fflush(file) != 0)
+	if (file->handle == 0)
+	{
+		return file->read_more != NULL ? file->read_more(file) : EOF;
+	}
+	if (fflush(file) != 0)
 	{
 		return EOF;
 	}

@@ -25,6 +25,7 @@ double atan2(double y, double x);
 double ceil(double x);
 double copysign(double x, double y);
 double cos(double x);
+double cosh(double x);
 double exp(double x);
 double fabs(double x);
 double floor(double x);
@@ -37,8 +38,10 @@ double modf(double x, double *whole);
 double pow(double x, double y);
 double scalbn(double x, int n);
 double sin(double x);
+double sinh(double x);
 double sqrt(double x);
 double tan(double x);
+double tanh(double x);
 double trunc(double x);
 
 #endif
