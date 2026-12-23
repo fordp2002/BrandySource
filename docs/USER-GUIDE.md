@@ -31,6 +31,8 @@ There is a version of Brandy for each of these. All of them run in the [Beebium]
 
 **With a real BBC Micro**, the only choice today is `pinative`, with a Raspberry Pi and PiTubeDirect. It passes the tests on an emulated Pi, but nobody has yet tried it on a real one. [Brandy on PiTubeDirect](PITUBEDIRECT.md) has the steps.
 
+**Acorn's 32016 Second Processor** is for C only: `CPU=ns32016` has the C library, but no BASIC. Chapter 8 says [how to use it](#the-32016).
+
 The rest of this guide uses the 68000 in its examples. For another co-processor, change `CPU=m68k`. For the ARM2 you can leave it out.
 
 ## 2. Installing
@@ -52,6 +54,10 @@ There are no ready-made downloads: you build BrandySource from its source. It ha
 4. **For the 68000 family only, build its compiler.** This is once only, and takes a while, as it is the whole of GCC:
 
 		tools/build_gcc_m68k.sh ../working
+
+	The 32016 has a compiler of its own, for C programs only. It takes a few minutes:
+
+		tools/build_gcc_ns32k.sh ../working
 
 5. **Build the parts for Beebium**, once:
 
@@ -429,6 +435,15 @@ What may surprise you:
 - **On the ARM2, use no variable-length arrays or `alloca`.** Its compiler gets them wrong, so the build refuses them.
 - **Capitals.** With CAPS LOCK on, what is typed after the command arrives in capitals.
 - **Memory.** A program starts at `&8000` (`&20004000` on a Pico 2) and has everything up to `mos->memory_limit`. A sixteenth of it, or 48 KB if that is more, is for the stack. Starting a program replaces the one that was there, Brandy included.
+
+### The 32016
+
+Acorn's 32016 Second Processor has the same library, but no BASIC. Build its compiler once (chapter 2, step 4), and then a program as for any other:
+
+	make CPU=ns32016 program SOURCE=examples/hello.c
+	make CPU=ns32016 run
+
+The BBC starts with `Pandora 32000`, which is the board's own ROM. Type `HELLO Simon` at its `*` prompt. Pandora only loads the program, which then runs without it and has the whole machine. The prompt returns when the program ends. The manual has [the details and the limits](C-LIBRARY.md#the-32016).
 
 ### Using the BBC
 

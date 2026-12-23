@@ -56,6 +56,11 @@ tried on a real one yet. [How to use it](docs/PITUBEDIRECT.md) is in its own doc
 `CPU=pico2` is for a Raspberry Pi Pico 2 joined to an FPGA that runs BeebFPGA. It passes the tests in the emulator, as in
 `make CPU=pico2 run`, but the part for a real Pico is still to be written. [The plan](docs/PLAN-PICO2.md) says what comes next.
 
+`CPU=ns32016` is for C programs on Acorn's 32016 Second Processor. There is no Brandy for it and no ROM of ours: Acorn's Pandora
+loads a program, which then runs on the bare machine. Build its compiler once with `tools/build_gcc_ns32k.sh ../working`. Then
+`make CPU=ns32016 program SOURCE=file.c`, `cambz`, `test` and `run` work as for the others. It passes the library's tests in the
+emulator, but has not been tried on a real board. [The manual](docs/C-LIBRARY.md#the-32016) says what is different.
+
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
 
@@ -88,7 +93,7 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls: standard C, without locales and wide characters |
-| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, and `arch/amd64` for the PC's own CPU |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, `arch/ns32016` for Acorn's 32016, and `arch/amd64` for the PC's own CPU |
 | `beebium/tube-68000` | A 68000, 68010, 68020 or 68030 co-processor for Beebium, with a 68882 if you like. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `beebium/tube-amd64` | A co-processor for Beebium that is the PC's own CPU, through Linux's KVM |
 | `beebium/tube-pi` | A Raspberry Pi as a co-processor for Beebium, which runs PiTubeDirect's own software |
@@ -133,6 +138,12 @@ examples. There is no assembler in Brandy, so the code must come from a file or 
 - **Variable-length arrays and `alloca()`.** When optimising, this GCC does not set up the register
   it uses to reach the function's other variables, so they are read and written in the wrong place.
   The Makefile refuses such functions.
+
+## The 32016's compiler
+
+GCC 3.4.6 is one of the last with this CPU, and it had faults. `tools/build_gcc_ns32k.sh` corrects those that we found, and says
+what each was: arguments that went missing, wrong signs in 64-bit arithmetic, additions that overflow 16 bits, and very small numbers rounded twice. To look
+for more, over a thousand random functions were compiled for it, and their results compared with those of the PC's GCC.
 
 ## Licence
 

@@ -14,7 +14,7 @@ typedef union
 	double value;
 	struct
 	{
-#if defined(__x86_64__) || defined(__ARM_EABI__)
+#if defined(__x86_64__) || defined(__ARM_EABI__) || defined(__ns32k__)
 		uint32 low;
 		uint32 high;
 #else

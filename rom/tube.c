@@ -172,14 +172,27 @@ int irq_handler(void)
 			}
 			else
 			{
+#ifndef TRANSFERS_START_THEMSELVES
 				if (type < 4)
 				{
 					set_transfer(address, type);
 				}
+#endif
 				(void) TUBE_DATA(3);	/* Empty R3 */
 				(void) TUBE_DATA(3);
+#ifdef TRANSFERS_START_THEMSELVES
+				if (type < 4)
+				{
+					set_transfer(address, type);
+				}
+#endif
 			}
-			receive(4);	/* The host waits for this to be read, and then starts */
+#ifdef TRANSFERS_START_THEMSELVES
+			if (type == 4)
+#endif
+			{
+				receive(4);	/* The host waits for this to be read, and then starts */
+			}
 			if (type == 6)
 			{
 				send_page((const unsigned char *)address);

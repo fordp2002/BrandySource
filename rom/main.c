@@ -16,7 +16,9 @@
 
 /* These are cleared each time the ROM restarts. What must survive is in initialised data. */
 static char command[COMMAND_LENGTH + 1];
+#ifndef SUPERVISOR_IN_PROGRAM
 static unsigned char banner_shown = 0xFF;	/* 0xFF until the banner has been sent */
+#endif
 
 static const mos_error *api_oscli(const char *line);
 static const mos_error *api_osbyte(int a, int *x, int *y, int *carry);
@@ -65,6 +67,7 @@ static void print(const char *s)
 	}
 }
 
+#ifndef SUPERVISOR_IN_PROGRAM
 /* For numbers below 100,000. The ROM has no division. */
 static void print_decimal(unsigned int value)
 {
@@ -89,6 +92,8 @@ static void print_decimal(unsigned int value)
 		}
 	}
 }
+
+#endif
 
 static void print_error(const mos_error *error)
 {
@@ -198,6 +203,17 @@ void exception(int kind, unsigned int address)
 	print_error(&error);
 }
 
+#ifdef SUPERVISOR_IN_PROGRAM
+/* There is only the program that brought this. If it returns, start.s ends it. */
+void rom_main(void)
+{
+	api.memory_limit = find_memory_limit();
+	api.cpu = identify_cpu(&api.features);
+	interrupts_on();
+	read_command(command, sizeof(command));
+	enter_program(&api, program_address);
+}
+#else
 void rom_main(void)
 {
 	int enter;
@@ -262,3 +278,4 @@ void rom_main(void)
 		}
 	}
 }
+#endif

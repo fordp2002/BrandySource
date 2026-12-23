@@ -12,7 +12,9 @@
 #                   CPU=m68kfpu is for a 68030 with a 68882 floating point unit. CPU=amd64 is for
 #                   the PC's own CPU, and needs only the PC's GCC. CPU=pinative is for
 #                   PiTubeDirect's Native ARM, a real co-processor on a Raspberry Pi. It has no
-#                   CoPro ROM. CPU=pico2 is for a Raspberry Pi Pico 2, so far only in the emulator
+#                   CoPro ROM. CPU=pico2 is for a Raspberry Pi Pico 2, so far only in the emulator.
+#                   CPU=ns32016 is for Acorn's 32016, and has only the C library: "make program" and "make cambz". It
+#                   needs the compiler that tools/build_gcc_ns32k.sh builds
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
 #                   text of BASIC's HELP command, for the same disc
@@ -85,9 +87,12 @@ DISC_ADDRESS := 8000
 
 include arch/$(CPU)/arch.mk
 
+# Empty for a CPU that has only the C library
+HAS_BRANDY ?= yes
+
 C_TESTS += $(if $(ROM_CPU), $(B)/tests/small)
 
-all: $(if $(ROM_CPU), rom) brandy
+all: $(if $(ROM_CPU), rom) $(if $(HAS_BRANDY), brandy)
 
 FLAGS := $(ARCH) -Os -Wall -nostdinc -fno-strict-aliasing -MMD -MP
 
@@ -119,7 +124,12 @@ else
 rom: $(B)/copro.rom
 endif
 
+ifeq ($(HAS_BRANDY),)
+brandy:
+	$(error CPU=$(CPU) has no BASIC)
+else
 brandy: $(B)/BRANDY $(B)/BHELP
+endif
 
 ifeq ($(ROM_CPU),$(CPU))
 $(B)/rom/linked: $(ROM_OBJS)
@@ -150,10 +160,16 @@ CLOCKSP := $(BRANDY_SRC)/../tests/ClockSp
 disc: $(B)/brandy.dat $(if $(filter pinative, $(CPU)), $(B)/brandy.adl)
 
 # The second is a floppy disc, for a real BBC
+ifneq ($(HAS_BRANDY),)
 $(B)/brandy.dat $(B)/brandy.adl: $(B)/BRANDY $(B)/BHELP tools/make_adfs.py $(wildcard tests/*.bas) $(CLOCKSP) Makefile
 	python3 tools/make_adfs.py $@ $<,BRANDY,$(DISC_ADDRESS),$(DISC_ADDRESS) $(B)/BHELP \
 		$(foreach file, $(wildcard tests/*.bas), $(file),$(shell basename $(file) .bas | tr a-z A-Z)) \
 		$(CLOCKSP),CLOCKSP,FFFF0E00,FFFF802B
+else
+$(B)/brandy.dat: tools/make_adfs.py
+	@mkdir -p $(@D)
+	python3 tools/make_adfs.py $@
+endif
 
 fetch:
 	tools/fetch.sh $(WORKING) $(BEEBIUM_VERSION)
@@ -367,6 +383,7 @@ $(B)/brandy/%.o: $(BRANDY_SRC)/%.c
 	$(call compile,$(BRANDY_FLAGS))
 
 # The options for the compiler are there
-$(ROM_OBJS) $(LIB_OBJS) $(BRANDY_OBJS) $(C_TESTS:=.o) $(B)/arch/crt0.o: arch/$(CPU)/arch.mk
+$(ROM_OBJS) $(LIB_OBJS) $(BRANDY_OBJS) $(C_TESTS:=.o) $(B)/arch/crt0.o: arch/$(CPU)/arch.mk $(OWN_COMPILER)
+$(CAMBZ_OBJS): $(OWN_COMPILER)
 
 -include $(wildcard $(B)/*/*.d)

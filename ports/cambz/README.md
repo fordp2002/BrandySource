@@ -31,7 +31,7 @@ Any of the CPUs will do in place of `m68k`.
 ## What has been tried
 
 CambZ's five transcripts, and the CZECH and Praxix tests of a Z-machine, give the output that CambZ expects on
-an emulated 68030, with and without a 68882, and on a 68000, ARM2, Pico 2, PiTubeDirect's Native ARM and amd64. On the 68030, `ADVENT`,
+an emulated 68030, with and without a 68882, and on a 68000, ARM2, 32016, Pico 2, PiTubeDirect's Native ARM and amd64. On the 68030, `ADVENT`,
 `CURSES` and `ZSNAKE` have also been played a little, with their pictures, and with games saved and `ADVENT`'s restored.
 Nothing has been tried on real hardware.
 

@@ -11,6 +11,10 @@
 typedef unsigned int size_t;
 typedef int ptrdiff_t;
 #define NULL 0
+#if __GNUC__ < 4
+#define offsetof(type, member) ((size_t)&((type *)0)->member)
+#else
 #define offsetof(type, member) __builtin_offsetof(type, member)
+#endif
 
 #endif

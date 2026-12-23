@@ -22,6 +22,8 @@
 
 #ifdef __thumb__
 #define NOT_LOADED_HERE 0x20040000
+#elif defined(__ns32k__)
+#define NOT_LOADED_HERE 0x80000
 #else
 #define NOT_LOADED_HERE 0x100000
 #endif
@@ -49,6 +51,9 @@ static const unsigned char undefined[] = {0x0F, 0x0B, 0xC3};	/* ud2: ret */
 #elif defined(__thumb__)
 static const unsigned short returns_42[] = {0x202A, 0x4770};	/* MOVS R0, #42: BX R14 */
 static const unsigned short undefined[] = {0xDE00, 0x4770};	/* UDF: BX R14 */
+#elif defined(__ns32k__)
+static const unsigned char returns_42[] = {0x17, 0xA0, 0, 0, 0, 0x2A, 0x12, 0};	/* MOVD 42, R0: RET 0 */
+static const unsigned char undefined[] = {0x06, 0x12, 0};	/* Format 19: RET 0 */
 #elif defined(ON_PITUBEDIRECT)
 static const unsigned int returns_42[] = {0xE3A0002A, 0xE12FFF1E};	/* MOV R0, #42: BX R14 */
 #else

@@ -693,12 +693,12 @@ ESCAPE does not end a wait.
 
 ## 11. Differences between the co-processors
 
-| | `arm2` | `m68k`, `m68kfpu` | `pico2` | `pinative` | `amd64` |
-| --- | --- | --- | --- | --- | --- |
-| A plain `char` | 0 to 255 | -128 to 127 | 0 to 255 | 0 to 255 | -128 to 127 |
-| The first byte of an `int` in memory | Low | High | Low | Low | Low |
-| `SIGFPE` | No: 0 | Yes | See below | No: 0 | Yes |
-| `SIGILL`, `SIGSEGV` | Yes | Yes | Yes | No | Yes |
+| | `arm2` | `m68k`, `m68kfpu` | `ns32016` | `pico2` | `pinative` | `amd64` |
+| --- | --- | --- | --- | --- | --- | --- |
+| A plain `char` | 0 to 255 | -128 to 127 | -128 to 127 | 0 to 255 | 0 to 255 | -128 to 127 |
+| The first byte of an `int` in memory | Low | High | Low | Low | Low | Low |
+| `SIGFPE` | No: 0 | Yes | Yes | See below | No: 0 | Yes |
+| `SIGILL`, `SIGSEGV` | Yes | Yes | Yes | Yes | No | Yes |
 
 - **For a `char` that must be negative**, write `signed char`. The result of `getchar` belongs in an `int`, or the test for `EOF` fails where a `char` cannot be negative.
 - **Files with binary numbers** differ between the 68000 family and the others.
@@ -707,6 +707,20 @@ ESCAPE does not end a wait.
 - **On `pinative`**, PiTubeDirect deals with exceptions itself: it stops until BREAK is pressed.
 - **An `int` at an address that is not a multiple of 4** gives wrong values on an ARM2. An odd address stops a 68000 or 68010 with `SIGSEGV`. So do not turn a `char *` into an `int *`: use `memcpy`.
 - **The ARM2's compiler** has two faults to know of. It cannot do variable-length arrays or `alloca`, and the build refuses them. It also makes every structure a multiple of 4 bytes.
+
+### The 32016
+
+`CPU=ns32016` is for Acorn's 32016 Second Processor, with its 32081 floating point unit and 1 MB of memory. It has this library, but no BASIC and no ROM of ours. The language, the functions and `mosapi.h` are the same.
+
+**The program has the machine to itself.** The board's own ROM, Acorn's Pandora, is what loads it from the disc. The start-up code then takes over everything: the interrupts and other exceptions, the stacks and the Tube. While the program runs, nothing calls Pandora. When it ends, it gives the machine back, and Pandora's `*` prompt returns.
+
+- **What our ROM does on the others is part of each program here**, and takes 12 KB of it. It is in memory below `&8000`.
+- **A program started from another**, with `system`, replaces it, as on the other co-processors.
+- **Memory** goes from `&8000` to about `&FF9BC`. The rest is Pandora's, and is kept as it was.
+- **An `int` can be at any address**, but it is slower to reach at an odd one.
+- **Infinity, what is not a number, and the very smallest numbers** work as on the others. The 32081 cannot do these itself, so software does, and that is much slower.
+- **While a file is read or written, events wait.** The CPU is only just fast enough to keep up with a disc, so it does nothing else during that time.
+- **It has only run in the emulator**, not on a real board.
 
 ## 12. Index
 

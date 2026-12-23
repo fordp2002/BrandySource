@@ -39,6 +39,7 @@ typedef struct
 #define MACHINE_68000 4
 #define MACHINE_ARM 40
 #define MACHINE_X86_64 62
+#define MACHINE_32000 97
 #define MACHINE_ARM64 183
 #define MACHINE_RISCV 243
 #define ABI_STANDARD 0	/* The usual one for the CPU. For an ARM, 32-bit and with a VFP */
@@ -104,7 +105,7 @@ typedef struct
 	unsigned int machine;
 	unsigned int abi;
 	/* From version 3 */
-	unsigned int cpu;	/* The exact one: 2 for an ARM2, 6 to 8 for the Pis' ARMv6 to ARMv8, and 33 for a Cortex-M33; 68000, 68010 and so on; 64 for an x86-64 */
+	unsigned int cpu;	/* The exact one: 2 for an ARM2, 6 to 8 for the Pis' ARMv6 to ARMv8, and 33 for a Cortex-M33; 68000, 68010 and so on; 32016; 64 for an x86-64 */
 	unsigned int features;
 	/* To be called after writing instructions to memory, and before running them */
 	void (*new_code)(void *address, unsigned int length);
