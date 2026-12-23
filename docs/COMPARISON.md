@@ -117,9 +117,9 @@ same sequence as in both of Acorn's. Unmodified Matrix Brandy gives other number
 - `a^=2.5` with a negative `a` gave a value that is not a number. It now gives an error, as `a^2.5` does.
 
 We have sent these and other corrections to Matrix Brandy as pull requests
-[111](https://github.com/stardot/MatrixBrandy/pull/111) to [121](https://github.com/stardot/MatrixBrandy/pull/121).
+[111](https://github.com/stardot/MatrixBrandy/pull/111) to [125](https://github.com/stardot/MatrixBrandy/pull/125).
 
-`tests/assign.bas` tests these, which we have not sent:
+`tests/assign.bas` tests these:
 
 - `a%^=2` worked once. The second time the program ran that statement, it stopped with "The interpreter has gone wrong".
   The same happened with a byte, and with `AND=`, `OR=`, `EOR=`, `MOD=` and `DIV=` on a real.
@@ -129,6 +129,8 @@ We have sent these and other corrections to Matrix Brandy as pull requests
 - `DEF PROCa(?M%)` received 0 if called with a byte or a 64-bit integer.
 - `LEFT$`, `RIGHT$` and `MID$` lost memory each time they gave back the whole of a string that was not a variable,
   such as `LEFT$(a$+b$,200)`. 2,000 of those with 200 characters lost 400 KB.
+
+And `tests/files.bas` tests this one: if `INPUT#F%,a$` gave an error, `a$` could change later when another string was made.
 
 ## Where Brandy differs from both of Acorn's
 

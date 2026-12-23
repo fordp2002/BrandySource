@@ -11187,7 +11187,7 @@ index 15f7064..aecf201 100644
      heapsize = MINSIZE;
    else if (heapsize>0xFFFFFC00ull)
 diff --git a/src/iostate.c b/src/iostate.c
-index ff036ec..ec28c90 100644
+index ff036ec..50c7f70 100644
 --- a/src/iostate.c
 +++ b/src/iostate.c
 @@ -46,6 +46,24 @@
@@ -11430,6 +11430,16 @@ index ff036ec..ec28c90 100644
    emulate_plot(FLOOD_BACKGROUND+DRAW_RELATIVE, x, y);
    DEBUGFUNCMSGOUT;
  }
+@@ -987,8 +926,8 @@ static void input_file(void) {
+       *destination.address.floataddr = isint ? TOFLOAT(intvalue) : floatvalue;
+       break;
+     case VAR_STRINGDOL:
+-      free_string(*destination.address.straddr);
+       length = fileio_getstring(handle, basicvars.stringwork);
++      free_string(*destination.address.straddr);        /* Only now, as reading the new one can fail */
+       cp = alloc_string(length);
+       if (length>0) memmove(cp, basicvars.stringwork, length);
+       destination.address.straddr->stringlen = length;
 @@ -1056,29 +995,9 @@ void exec_line(void) {
    }
    else {        /* Graphics command version of 'LINE' */

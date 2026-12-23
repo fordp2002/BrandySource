@@ -39,6 +39,9 @@ PROCcheck("to a real",D,-7):PROCcheck("and positive",E,&1020304):PROCcheck("to 6
 PROCcheck("64 bits",B%%,C%%):PROCcheck("byte",A%,200):PROCcheck("byte to a real",G,200)
 F%=OPENIN("TESTNUM"):PTR#F%=5:PROCcheck("mark",BGET#F%,&40):N%=0:FOR I%=1 TO 4:IF BGET#F%<>I% N%+=1
 NEXT:CLOSE#F%:PROCcheck("order",N%,0)
+REM If a string cannot be read, the variable must keep its old one, whatever strings are made later
+F%=OPENIN("TESTNUM"):A$=STRING$(20,"a"):N%=FNfails:CLOSE#F%:B$=STRING$(20,"b"):C$=STRING$(20,"c")
+PROCcheck("error reading a string",N%<>0,TRUE):PROCcheck("string kept",A$=STRING$(20,"a"),TRUE)
 PROCcheck("missing",OPENIN("NOTHERE"),0)
 DIM B% 5000:FOR I%=0 TO 4999:B%?I%=(I%*13) AND 255:NEXT
 OSCLI "SAVE TESTBIN "+STR$~B%+" +1388"
@@ -56,3 +59,6 @@ END
 DEF PROCcheck(what$,got,wanted)
 IF got<>wanted PRINT what$;": got ";got;" not ";wanted:bad%+=1
 ENDPROC
+DEF FNfails:LOCAL ERROR:ON ERROR LOCAL =ERR
+INPUT#F%,A$
+=0

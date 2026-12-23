@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.*
 
-`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 207,348 (202 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
+`BRANDY` for the ARM2 was 303,000 bytes (296 KB) when this study began. It is now 207,352 (202 KB). Acorn's ARM BASIC 1.35, as PiTubeDirect holds it, is about 61 KB, and has an assembler that Brandy does not.
 
 ## Main points
 
@@ -130,7 +130,7 @@ A position in a list takes one more step than an address. In ten short tests of 
 
 | | Before | After | Saved |
 | --- | ---: | ---: | ---: |
-| ARM2 | 217,800 | 207,348 | 10,452 |
+| ARM2 | 217,800 | 207,352 | 10,448 |
 | 68000 | 195,000 | 185,276 | 9,724 |
 | 68030 and 68882 | 162,576 | 153,604 | 8,972 |
 | amd64 | 178,320 | 167,536 | 10,784 |
