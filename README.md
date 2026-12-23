@@ -173,6 +173,6 @@ for more, over a thousand random functions were compiled for it, and their resul
 
 ## Licence
 
-GPL-3.0; see `COPYING`. Code from elsewhere keeps its own licence: `third_party/README.md` lists it.
+GPL-3.0; see `COPYING`. The 68000 plug-in for Beebium, `beebium/tube-68000`, may be used under version 3 or any later version, as Beebium itself is. Code from elsewhere keeps its own licence: `third_party/README.md` lists it.
 Matrix Brandy is GPL-2.0-or-later. Beebium's ARM is AESulator, by James Sargent, GPL-3.0-or-later.
 No Acorn ROMs are included.

@@ -2,7 +2,20 @@
  * Tube.cpp - runs the 68000 in step with the BBC, through Beebium's Tube
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
- * Licence: GPL-3.0
+ *
+ * Copyright 2026 Simon Ellwood
+ * Copyright 2026 James Sargent <acheton1984@letterboxes.org>
+ *
+ * This file is part of BrandySource's 68000 co-processor, a plugin for Beebium.
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details. You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Partly modelled on James Sargent's AESulator, Beebium's ARM Evaluation System.
  *
  * Beebium runs the BBC, and every few of its cycles, and before each time it uses the Tube, calls
  * run_until(). The 68000 then catches up. It runs whole instructions, so it may go past the time

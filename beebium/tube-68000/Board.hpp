@@ -2,7 +2,20 @@
  * Board.hpp - one of the 68000 family and its memory, as on hoglet's CoPro6502 FPGA board
  *
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
- * Licence: GPL-3.0
+ *
+ * Copyright 2026 Simon Ellwood
+ * Copyright 2026 James Sargent <acheton1984@letterboxes.org>
+ *
+ * This file is part of BrandySource's 68000 co-processor, a plugin for Beebium.
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details. You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Partly modelled on James Sargent's AESulator, Beebium's ARM Evaluation System.
  *
  * The CPU is Moira. The board has RAM from address 0, and the Tube and the ROM near the top. After a
  * reset the ROM is also at 0, until the first access to the top half megabyte. docs/PLAN-68000.md
