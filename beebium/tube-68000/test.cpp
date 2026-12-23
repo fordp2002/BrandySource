@@ -10,6 +10,7 @@
  * not offer yet.
  */
 
+#include "Clock.hpp"
 #include "Debug.hpp"
 
 #include <cstdio>
@@ -496,7 +497,7 @@ static void test_busy(const char *cpu, int clock, int nmi_cycles)
 {
 	Settings settings;
 	settings.cpu = cpu;
-	settings.clock = clock;
+	settings.clock = clock * 1000;
 	settings.ram = 1;
 	const Result result = run_busy(settings, 8, nmi_cycles);
 	check("bytes by NMI", stored(result, 0x10000, 0x900) == result.nmi_sent, true);
@@ -534,6 +535,32 @@ static void test_reset()
 	machine.advance(100000, 8);
 	const int64_t taken = machine.tube.board().time() - before;
 	check("speed", taken > 399900 && taken < 400100, true);
+}
+
+/* Every speed keeps to the BBC's clock, those that are not whole numbers of its cycles too */
+static void test_clocks()
+{
+	for (const Grade &grade : GRADES)
+	{
+		Settings settings;
+		settings.clock = grade.khz;
+		Machine machine(settings);
+		machine.text();
+		const int64_t before = machine.tube.board().time();
+		machine.advance(200000, 8);	/* A tenth of a second */
+		const int64_t wrong = machine.tube.board().time() - before - grade.khz * 100;
+		check(grade.name, wrong > -200 && wrong < 200, true);
+		check("the speed that Beebium shows", beebium::nominal_clock_hz(Tube::timing(grade.khz)) == uint64_t(grade.khz) * 1000, true);
+	}
+	const struct
+	{
+		const char *cpu, *fastest, *too_fast;
+	} cpus[] = {{"68000", "20", "25"}, {"68010", "16.67", "20"}, {"68020", "33.33", "40"}, {"68030", "50", "60"}};
+	for (const auto &one : cpus)
+	{
+		check(one.cpu, clock_problem(one.cpu, "8").empty() && clock_problem(one.cpu, one.fastest).empty(), true);
+		check(one.cpu, clock_problem(one.cpu, one.too_fast).empty(), false);
+	}
 }
 
 static size_t register_index(const Debug &debug, const std::string &name)
@@ -790,6 +817,7 @@ int main(int count, char **arguments)
 		}
 	}
 	test_reset();
+	test_clocks();
 	test_copro_rom(read_file(arguments[2]));
 	std::puts(failures ? "FAILED" : "All passed");
 	return failures != 0;

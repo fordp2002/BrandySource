@@ -7,8 +7,10 @@
  * Modelled on James Sargent's AESulator, Beebium's ARM Evaluation System.
  */
 
+#include "Clock.hpp"
 #include "Debug.hpp"
 
+#include <beebium/extension/ConfigValidation.hpp>
 #include <beebium/extension/CoprocessorExtension.hpp>
 #include <beebium/extension/ExtensionContext.hpp>
 #include <beebium/extension/ExtensionManifest.hpp>
@@ -51,7 +53,7 @@ public:
 		socket_ = &context.get<beebium::TubeSocket>();
 		socket_->install_backend(ula_.get());
 		socket_->install_coprocessor(tube_.get());
-		std::cout << "  " << settings.cpu << (settings.fpu ? " and 68882" : "") << " (" << settings.clock << " MHz) coprocessor, " << settings.ram << " MB\n";
+		std::cout << "  " << settings.cpu << (settings.fpu ? " and 68882" : "") << " (" << settings.clock / 1000.0 << " MHz) coprocessor, " << settings.ram << " MB\n";
 	}
 
 	void shutdown() override
@@ -118,7 +120,13 @@ private:
 	{
 		Settings settings;
 		settings.cpu = std::to_string(number("cpu", "68000", {68000, 68010, 68020, 68030}));
-		settings.clock = number("clock", "8", {8, 16, 50});
+		const std::string clock = setting("clock", "8");
+		const std::string problem = clock_problem(settings.cpu, clock);
+		if (!problem.empty())
+		{
+			throw std::runtime_error("68000: " + problem);
+		}
+		settings.clock = clock_khz(clock);
 		settings.ram = number("ram", "4", {1, 4, 16});
 		settings.fpu = number("fpu", "0", {0, 68882}) != 0;
 		if (settings.fpu && settings.cpu < "68020")
@@ -157,4 +165,23 @@ extern "C" BEEBIUM_PLUGIN_EXPORT beebium::Extension *beebium_create_extension(co
 	auto *extension = new ::Extension();
 	extension->set_manifest(manifest);
 	return extension;
+}
+
+/* Beebium calls this before it makes the machine, with every setting filled in. The manifest cannot say that a speed
+   is only for some of the CPUs. */
+extern "C" BEEBIUM_PLUGIN_EXPORT void beebium_validate_extension_config(const beebium::ExtensionManifest &,
+	const std::map<std::string, std::string> &config, const std::map<std::string, std::vector<std::string>> &,
+	std::vector<beebium::ConfigDiagnostic> &diagnostics)
+{
+	const auto cpu = config.find("cpu");
+	const auto clock = config.find("clock");
+	if (cpu == config.end() || clock == config.end())
+	{
+		return;
+	}
+	const std::string problem = clock_problem(cpu->second, clock->second);
+	if (!problem.empty())
+	{
+		diagnostics.push_back({"clock", problem});
+	}
 }

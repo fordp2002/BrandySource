@@ -13,14 +13,17 @@
 
 #include "Tube.hpp"
 
-/* A BBC cycle is half a microsecond. Beebium uses the rest of this only to show the clock's speed. */
-beebium::BoardTiming Tube::timing(int clock)
+#include <numeric>
+
+/* The BBC's clock is 2,000 kHz. Beebium uses the rest of this only to show the clock's speed. */
+beebium::BoardTiming Tube::timing(int khz)
 {
-	return {{uint32_t(clock) / 2, 1}, 1, 1, 0, 1};
+	const int common = std::gcd(khz, 2000);
+	return {{uint32_t(khz / common), uint32_t(2000 / common)}, 1, 1, 0, 1};
 }
 
 Tube::Tube(const Settings &settings, beebium::TubeUla &ula)
-	: clock_mhz_(settings.clock),
+	: clock_khz_(settings.clock),
 	ula_(ula),
 	board_(settings, *this),
 	clock_(timing(settings.clock).ticks_per_host_cycle)
@@ -29,7 +32,7 @@ Tube::Tube(const Settings &settings, beebium::TubeUla &ula)
 
 beebium::BoardTiming Tube::board_timing() const
 {
-	return timing(clock_mhz_);
+	return timing(clock_khz_);
 }
 
 void Tube::reset()

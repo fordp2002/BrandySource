@@ -29,6 +29,18 @@ as in `make CPU=m68k run`. Its files are in `build/m68k`. `make compare` always 
 Add `MODEL=68010`, `MODEL=68020` or `MODEL=68030` as well for one of those, which run the same programs.
 `CPU=m68kfpu` is Brandy for a 68030 with a 68882 floating point unit, both at 50 MHz, as in `make CPU=m68kfpu run`.
 
+`CLOCK=` chooses the speed of any of these, as in `make CPU=m68k CLOCK=20 run`. The speeds are those the chips were sold in,
+and 16 MHz, which is about that of the FPGA board. A CPU can have any up to its fastest:
+
+| CPU | Speeds in MHz | If not given |
+|---|---|---|
+| 68000 | 8, 10, 12.5, 16, 16.67, 20 | 8 |
+| 68010 | 8, 10, 12.5, 16, 16.67 | 8 |
+| 68020 | 8, 10, 12.5, 16, 16.67, 20, 25, 33.33 | 16 |
+| 68030 | 8, 10, 12.5, 16, 16.67, 20, 25, 33.33, 40, 50 | 50 |
+
+A 68020 was sold from 12.5 MHz up and a 68030 from 16.67. In Beebium's own settings the same choice is called Clock.
+
 `CPU=amd64` is a trial of the PC's own CPU as the co-processor, not emulated, as in `make CPU=amd64 run`. It needs an
 x86-64 PC whose Linux lets you use `/dev/kvm`. [Its document](docs/PLAN-AMD64.md) says how it works and what its limits are.
 

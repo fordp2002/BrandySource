@@ -74,10 +74,24 @@ def try_settings(rom, log, model, ram, clock, fpu=0):
 		beeb.close()
 
 
+def try_too_fast(rom, log, model, clock):
+	"""Beebium must refuse to start, and say why."""
+	try:
+		beeb = Beeb(free_port(), None, log, host="b", ours=False, tube=f"68000:rom={rom}:cpu={model}:clock={clock}", prompt="BASIC")
+	except RuntimeError as error:
+		check("reason", f"the fastest {model} was" in str(error), True)
+		print(f"ok   {model} at {clock} MHz is refused")
+	else:
+		beeb.close()
+		raise SystemExit(f"FAILED: a {model} ran at {clock} MHz")
+
+
 def main(rom, log):
-	for settings in (("68000", 1, 8), ("68000", 4, 8), ("68010", 4, 8), ("68010", 16, 16), ("68020", 16, 16),
-			("68030", 4, 50), ("68030", 16, 50, 68882)):
+	for settings in (("68000", 1, 8), ("68000", 4, 8), ("68000", 4, 12.5), ("68000", 4, 20), ("68010", 4, 8), ("68010", 16, 16.67),
+			("68020", 16, 16), ("68020", 4, 33.33), ("68030", 4, 50), ("68030", 16, 50, 68882)):
 		try_settings(rom, log, *settings)
+	try_too_fast(rom, log, "68000", 25)
+	try_too_fast(rom, log, "68010", 20)
 
 
 if __name__ == "__main__":

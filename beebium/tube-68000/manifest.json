@@ -36,12 +36,19 @@
 			"type": "string",
 			"default": "8",
 			"choices": [
-				{"value": "8", "label": "8 MHz", "description": "A usual speed when Acorn made second processors."},
-				{"value": "16", "label": "16 MHz", "description": "About the speed of the FPGA board."},
+				{"value": "8", "label": "8 MHz", "description": "Every CPU. A usual speed when Acorn made second processors."},
+				{"value": "10", "label": "10 MHz", "description": "Every CPU."},
+				{"value": "12.5", "label": "12.5 MHz", "description": "Every CPU. The slowest 68020."},
+				{"value": "16", "label": "16 MHz", "description": "Every CPU. About the speed of the FPGA board, and not one that chips were sold in."},
+				{"value": "16.67", "label": "16.67 MHz", "description": "Every CPU. The fastest 68010, and the slowest 68030."},
+				{"value": "20", "label": "20 MHz", "description": "The fastest 68000. Also for a 68020 or 68030."},
+				{"value": "25", "label": "25 MHz", "description": "For a 68020 or 68030."},
+				{"value": "33.33", "label": "33.33 MHz", "description": "The fastest 68020. Also for a 68030."},
+				{"value": "40", "label": "40 MHz", "description": "For a 68030."},
 				{"value": "50", "label": "50 MHz", "description": "The fastest 68030, with memory that never makes it wait."}
 			],
 			"required": false,
-			"description": "The speed of the CPU."
+			"description": "The speed of the CPU, from those that the family was sold in. Each CPU can have any up to its fastest."
 		},
 		{
 			"key": "fpu",

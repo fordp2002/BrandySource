@@ -21,12 +21,13 @@ CPU = os.environ.get("CPU", "arm2")		# Which co-processor of ours: a directory i
 CPU_BUILD = os.path.join(BUILD, CPU)
 # With m68k and m68kfpu, which of the family the emulator has. With pinative, which Raspberry Pi: 1 or 2
 MODEL = os.environ.get("MODEL", {"m68kfpu": "68030", "pinative": "1"}.get(CPU, "68000"))
+CLOCK = os.environ.get("CLOCK") or None		# With m68k and m68kfpu, the speed in MHz. If not given, it depends on MODEL
 # PiTubeDirect's files, as they are for the Pi's SD card, and which of them each Pi starts
 PITUBEDIRECT = os.environ.get("PITUBEDIRECT", os.path.join(ROOT, "../working/PiTubeDirect-indigo-beta1"))
 PI_KERNELS = {"1": "kernel.img", "2": "kernel7.img"}
 
 
-def server_command(port, disc, machine=None, floppy=None, memory=None, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=None, fpu=True):
+def server_command(port, disc, machine=None, floppy=None, memory=None, host="master", ours=True, gxr=False, tube=None, cpu=CPU, model=MODEL, clock=CLOCK, fpu=True):
 	"""The disc is a hard disc's .dat file. host is "master" for a Master 128, or "b" for a Model B
 	with a 1770, ADFS and DFS. machine is the saved Master (see make_master.py), which remembers in its
 	CMOS memory to start with the hard disc. gxr gives a Model B the Graphics Extension ROM, which
@@ -36,7 +37,7 @@ def server_command(port, disc, machine=None, floppy=None, memory=None, host="mas
 	if not given, 64 for amd64 and 4 for the others.
 	cpu is which co-processor of ours to have. With pinative it is not ours but PiTubeDirect's Native ARM, which
 	always has 200 MB. pico2 has what the chip has. model is which of the 68000 family, and clock is its speed
-	in MHz, 8, 16 or 50: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
+	in MHz, one that beebium/tube-68000/Clock.hpp allows it: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
 	m68kfpu has a 68882 as well, unless fpu is False."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
 	# Beebium looks for the files of a saved machine beside it, so their paths are made absolute

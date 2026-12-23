@@ -37,16 +37,16 @@ MACHINES = {
 	"basic4": {"ours": False, "tube": "65c102"},
 	"arm": {"ours": False, "tube": "aes", "prompt": "A*"},
 	"brandy": {"cpu": "arm2"},
-	"br68000": {"cpu": "m68k", "model": "68000"},
+	"br68000": {"cpu": "m68k", "model": "68000", "clock": 8},
 }
 # Those whose speed is measured as well
 ONLY_SPEED = {
 	"br68000-16": {"cpu": "m68k", "model": "68000", "clock": 16},
-	"br68010": {"cpu": "m68k", "model": "68010"},
+	"br68010": {"cpu": "m68k", "model": "68010", "clock": 8},
 	"br68020-8": {"cpu": "m68k", "model": "68020", "clock": 8},
 	"br68020-16": {"cpu": "m68k", "model": "68020", "clock": 16},
-	"br68030": {"cpu": "m68k", "model": "68030"},
-	"br68882": {"cpu": "m68kfpu", "model": "68030"},
+	"br68030": {"cpu": "m68k", "model": "68030", "clock": 50},
+	"br68882": {"cpu": "m68kfpu", "model": "68030", "clock": 50},
 }
 OURS = ("brandy", "br68000", "br68882")
 # This prints PAGE, which comes after Brandy itself, and that is not the same size on both

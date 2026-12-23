@@ -56,13 +56,13 @@ public:
 		return board_;
 	}
 
-	static beebium::BoardTiming timing(int clock);
+	static beebium::BoardTiming timing(int khz);
 
 private:
 	bool held_in_reset();
 	bool is_stopped_before(uint32_t pc);
 
-	const int clock_mhz_;
+	const int clock_khz_;
 	beebium::TubeUla &ula_;
 	Board board_;
 	beebium::CoprocessorClock clock_;

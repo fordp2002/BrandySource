@@ -7,11 +7,12 @@
 #   make            everything for the ARM2. CPU=... with any of these chooses another directory in
 #                   arch: CPU=m68k is for the 68000, and needs the compiler that
 #                   tools/build_gcc_m68k.sh builds. Adding MODEL=68010, MODEL=68020 or MODEL=68030
-#                   tests or runs the same programs on one of those. CPU=m68kfpu is for a 68030
-#                   with a 68882 floating point unit. CPU=amd64 is for the PC's own CPU, and needs
-#                   only the PC's GCC. CPU=pinative is for PiTubeDirect's Native ARM, a real
-#                   co-processor on a Raspberry Pi. It has no CoPro ROM. CPU=pico2 is for a Raspberry
-#                   Pi Pico 2, so far only in the emulator
+#                   tests or runs the same programs on one of those, and CLOCK=20 chooses the speed in
+#                   MHz: 8, 10, 12.5, 16, 16.67, 20, 25, 33.33, 40 or 50, up to the CPU's fastest.
+#                   CPU=m68kfpu is for a 68030 with a 68882 floating point unit. CPU=amd64 is for
+#                   the PC's own CPU, and needs only the PC's GCC. CPU=pinative is for
+#                   PiTubeDirect's Native ARM, a real co-processor on a Raspberry Pi. It has no
+#                   CoPro ROM. CPU=pico2 is for a Raspberry Pi Pico 2, so far only in the emulator
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
 #                   text of BASIC's HELP command, for the same disc
@@ -43,11 +44,18 @@ MODEL ?= 1
 else
 MODEL ?= 68000
 endif
+# With CPU=m68k or m68kfpu, the CPU's speed in MHz. If empty, 8, but 16 for a 68020 and 50 for a 68030.
+CLOCK ?=
+ifneq ($(CLOCK),)
+ifeq ($(filter m68k m68kfpu, $(CPU)),)
+$(error CLOCK is only for CPU=m68k and CPU=m68kfpu)
+endif
+endif
 
 # What is made for every CPU, and for this one
 SHARED := build
 B := $(SHARED)/$(CPU)
-PYTHON := CPU=$(CPU) MODEL=$(MODEL) $(SHARED)/venv/bin/python
+PYTHON := CPU=$(CPU) MODEL=$(MODEL) CLOCK=$(CLOCK) $(SHARED)/venv/bin/python
 
 ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))

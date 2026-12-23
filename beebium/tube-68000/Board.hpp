@@ -22,7 +22,7 @@
 struct Settings
 {
 	std::string cpu = "68000";	/* Or 68010, 68020 or 68030 */
-	int clock = 8;		/* MHz: 8, 16 or 50 */
+	int clock = 8000;	/* kHz: one of those in Clock.hpp */
 	bool fpu = false;	/* A 68882, for a 68020 or 68030 */
 	int ram = 4;		/* MB: 1, 4 or 16 */
 	std::string rom;	/* The path of its file */
