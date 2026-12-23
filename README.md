@@ -1,10 +1,18 @@
-# BrandySource
+# BrandySource: the Universal CoPro
 
-BBC BASIC on an ARM or 68000 second processor of a BBC Micro, on a Raspberry Pi with PiTubeDirect, on the PC's own CPU or, so far only emulated, on a Raspberry Pi Pico 2. It is
-[Matrix Brandy](https://github.com/stardot/MatrixBrandy) compiled for each of these, with the BBC as its
-screen, keyboard and discs, and it brings its own co-processor ROM and C library. It runs today in
-the [Beebium](https://github.com/rob-smallshire/beebium) emulator; the aim is one portable
-co-processor, in C, for many CPUs.
+The Universal CoPro is a co-processor for the BBC Micro, written in portable C, for any CPU with a C compiler and enough
+memory. The BBC is its screen, keyboard and discs. It has three parts:
+
+- **A CoPro ROM**, which starts the co-processor, gives the `*` prompt and loads programs.
+- **A C library**, so that a program in C can be compiled for any of the co-processors without being changed for each.
+- **BBC BASIC**, which is [Matrix Brandy](https://github.com/stardot/MatrixBrandy) with the BBC in place of its own screen and files.
+
+It runs on seven kinds of co-processor so far: ARM2, the 68000 family with and without a floating point unit, Acorn's 32016,
+a Raspberry Pi with PiTubeDirect, a Raspberry Pi Pico 2, and the PC's own CPU. The 68000 was chosen as a demonstration, because it
+was never a mainstream co-processor for the BBC, so everything it runs had to come from here. The 32016 has only the C library, and
+PiTubeDirect has a ROM of its own.
+
+All of this runs today in the [Beebium](https://github.com/rob-smallshire/beebium) emulator. None of it has been tried on real hardware yet.
 
 **[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor. **[The C library manual](docs/C-LIBRARY.md)** describes every function that a C program can use. **[What's next](docs/WHATS-NEXT.md)** lists what could be done after this.
 
@@ -12,7 +20,7 @@ Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 202
 
 ## One source, every co-processor
 
-The point of this is that C code can be built for any of the large co-processors without being changed for each. The proof is
+C code can be built for any of the large co-processors without being changed for each. The proof is
 [CambZ](https://github.com/rob-smallshire/cambz), Robert Smallshire's Z-machine interpreter: about 11,000 lines, most of them
 written in 1987 to 1992, which he brought to Panos on the 32016. [A fork of it](https://github.com/fordp2002/cambz/tree/bare-metal)
 runs with our C library and no other operating system. Its source is the same for all seven, and nothing in it asks
