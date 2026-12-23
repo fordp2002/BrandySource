@@ -30,6 +30,7 @@
 #   make code SOURCE=file.s   the same for machine code for BASIC's CALL. docs/USER-GUIDE.md explains both
 #   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
+#   make guide      docs/USER-GUIDE.pdf, the user guide to print. This needs Chrome or Chromium
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
 #   make patch      after changing Matrix Brandy: brings patches/MatrixBrandy.patch up to date
@@ -66,7 +67,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi plugin-pico2 setup test test-68000 test-amd64 test-pi test-pico2 compare program code cambz run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi plugin-pico2 setup test test-68000 test-amd64 test-pi test-pico2 compare program code cambz guide run master
 .SECONDARY:
 .DEFAULT_GOAL := all
 
@@ -295,6 +296,15 @@ $(CAMBZ_PARTS:%=$(B)/cambz/%.o): $(B)/cambz/%.o: $(CAMBZ)/src/%.c
 # For the pictures
 $(SHARED)/venv/.pillow: | $(SHARED)/venv/.done
 	$(SHARED)/venv/bin/python -m pip install --quiet --disable-pip-version-check pillow
+	touch $@
+
+guide: docs/USER-GUIDE.pdf
+
+docs/USER-GUIDE.pdf: docs/USER-GUIDE.md tools/make_guide_pdf.py | $(SHARED)/venv/.markdown
+	$(SHARED)/venv/bin/python tools/make_guide_pdf.py $< $@
+
+$(SHARED)/venv/.markdown: | $(SHARED)/venv/.done
+	$(SHARED)/venv/bin/python -m pip install --quiet --disable-pip-version-check markdown-it-py
 	touch $@
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
