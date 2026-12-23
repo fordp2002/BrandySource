@@ -10,6 +10,32 @@ co-processor, in C, for many CPUs.
 
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 
+## One source, every co-processor
+
+The point of this is that C code can be built for any of the large co-processors without being changed for each. The proof is
+[CambZ](https://github.com/rob-smallshire/cambz), Robert Smallshire's Z-machine interpreter: about 11,000 lines, most of them
+written in 1987 to 1992, which he brought to Panos on the 32016. [A fork of it](https://github.com/fordp2002/cambz/tree/bare-metal)
+runs with our C library and no other operating system. Its source is the same for all seven, and nothing in it asks
+which CPU it is for:
+
+| Co-processor | `CPU=` | Checks passed | Program in bytes |
+|---|---|---|---|
+| Acorn's 32016 with a 32081 | `ns32016` | 30 of 30 | 56,320 |
+| 68000 | `m68k` | 30 of 30 | 43,064 |
+| 68030 with a 68882 | `m68kfpu` | 30 of 30 | 42,604 |
+| ARM2 | `arm2` | 30 of 30 | 82,256 |
+| Raspberry Pi with PiTubeDirect | `pinative` | 30 of 30 | 50,736 |
+| Raspberry Pi Pico 2 | `pico2` | 30 of 30 | 31,680 |
+| The PC's own CPU | `amd64` | 30 of 30 | 39,200 |
+
+The checks are seven transcripts of games and of tests of a Z-machine, compared with those CambZ expects, and three games played from the
+keyboard, with pictures, saved games and timed keys. They were run in Beebium; nothing has been tried on real hardware yet.
+
+What differs between the CPUs, such as the order of bytes, alignment and where a program is loaded, is dealt with by the
+compilers and by our library and build files. For the fork, CambZ was given a screen, keyboard and clock of its own in place
+of Panos's, once for all the CPUs. `make cambz` here builds the original with no change at all, and
+[stands in for Panos](ports/cambz/README.md) instead. Its transcripts are right on all seven too.
+
 ## Building and running
 
 On Linux you need git, make, patch, Perl, Python 3 with `venv`, g++, and clang or another C compiler.
