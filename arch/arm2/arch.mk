@@ -8,6 +8,7 @@
 #   CPU_NAME                  what BASIC's banner says that it is for, in at most 14 letters
 #   CC, ARCH                  the compiler, and its options for this CPU
 #   FAST_FLAGS                more options for the parts of Brandy that run most of the time, if any help
+#   BYTE_STRUCTURES           what stops the compiler making the size of every structure a multiple of 4, if it does
 #   compile                   compiles $< into $@ with the options $(1)
 #   link_rom, link_program    link $^ into $@. A program is made to run at the address $(1), and has
 #                             a map, $@.map
@@ -26,6 +27,7 @@ LINK := $(TOOLS)/drlink
 # Without -mno-apcs-frame each function would keep a record of its caller, which only a debugger uses
 ARCH := -mcpu=arm2 -mapcs-26 -msoft-float -mno-apcs-stack-check -mno-apcs-frame
 FAST_FLAGS := -O2
+BYTE_STRUCTURES := -mstructure-size-boundary=8
 ROM_SIZE := 16384
 API_BASE := 0x100000
 

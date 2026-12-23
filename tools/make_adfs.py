@@ -8,7 +8,8 @@ Licence: GPL-3.0
 
 An IMAGE ending in .adl is a floppy disc. One ending in .dat is a hard disc, and has its geometry in
 a file beside it ending in .dsc. If the hard disc exists already, the other files on it are kept.
-LOAD and EXEC are in hexadecimal. The name is the file's own unless given.
+LOAD and EXEC are in hexadecimal. The name is the file's own unless given. A NAME with full stops, such as
+GAMES.ADVENT, puts it in a directory, which is made if need be.
 """
 
 import os
@@ -55,12 +56,16 @@ class Item:
 		return bytes(byte & 0x7F for byte in self.name).split(b"\r")[0].split(b"\0")[0].upper()
 
 
-def new_name(text):
+def new_name(text, directory=False):
 	if not 1 <= len(text) <= 10:
 		raise SystemExit(f"{text}: a name has 1 to 10 characters")
 	characters = bytearray(text.encode("ascii").ljust(10, b"\r"))
 	characters[0] |= 0x80	# May be read
-	characters[1] |= 0x80	# May be written
+	if directory:
+		characters[2] |= 0x80	# May not be deleted
+		characters[3] |= 0x80
+	else:
+		characters[1] |= 0x80	# May be written
 	return bytes(characters)
 
 
@@ -138,6 +143,33 @@ class Image:
 		self.bytes[SECTOR:2 * SECTOR] = lengths
 
 
+def place(items, name, load, execute, data):
+	"""Adds a file to a directory's items, or to those of a directory below it that the name gives."""
+	*directories, leaf = name.split(".")
+	for directory in directories:
+		new = Item(new_name(directory, directory=True), items=[], title=directory.encode("ascii").ljust(19, b"\r"))
+		found = [item for item in items if item.key() == new.key()]
+		if not found:
+			items.append(new)
+			found = [new]
+		if found[0].items is None:
+			raise SystemExit(f"{name}: {directory} is a file, not a directory")
+		items = found[0].items
+	items.append(Item(new_name(leaf), load, execute, data))
+
+
+def merge(items, old_items):
+	"""These items, and the old ones that they do not replace. What is in a directory of both is merged too."""
+	olds = {item.key(): item for item in old_items}
+	for item in items:
+		old = olds.pop(item.key(), None)
+		if old is not None and (item.items is None) != (old.items is None):
+			raise SystemExit(f"{item.key().decode('ascii')}: a file and a directory have the same name")
+		if old is not None and item.items is not None:
+			item.items = merge(item.items, old.items)
+	return items + list(olds.values())
+
+
 def make_image(items, sectors, old=None):
 	"""Makes an image with these items, and with whatever else is on the old image."""
 	title = b"$".ljust(19, b"\r")
@@ -147,8 +179,7 @@ def make_image(items, sectors, old=None):
 			raise SystemExit("The old disc is of another size, so its files cannot be kept: move it away first")
 		title, old_items = read_directory(old, ROOT)
 		boot_option = old[SECTOR + 0xFD]
-		names = {item.key() for item in items}
-		items = items + [item for item in old_items if item.key() not in names]
+		items = merge(items, old_items)
 	image = Image(sectors)
 	image.add_directory(b"$".ljust(10, b"\r"), title, items, 0)
 	image.add_map(boot_option)
@@ -189,7 +220,7 @@ def main(arguments):
 		load = int(parts[2], 16) if len(parts) > 2 else 0
 		execute = int(parts[3], 16) if len(parts) > 3 else load
 		with open(parts[0], "rb") as file:
-			items.append(Item(new_name(name), load, execute, file.read()))
+			place(items, name, load, execute, file.read())
 	stem, extension = os.path.splitext(path)
 	if extension == ".dat":
 		old = None

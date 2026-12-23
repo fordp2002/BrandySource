@@ -6,6 +6,8 @@ screen, keyboard and discs, and it brings its own co-processor ROM and C library
 the [Beebium](https://github.com/rob-smallshire/beebium) emulator; the aim is one portable
 co-processor, in C, for many CPUs.
 
+**[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor.
+
 Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 22 December 2026.
 
 ## Building and running
@@ -22,6 +24,9 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make test-pi   what is special to PiTubeDirect
 	make test-pico2   the Pico 2's Tube chip, which is software, and BREAK
 	make compare   Brandy on each CPU against Acorn's BASIC IV and ARM BASIC; needs that compiler too
+	make program SOURCE=file.c   a program of your own, in C or assembler, for the co-processor
+	make code SOURCE=file.s      machine code of your own, for CALL
+	make cambz     CambZ, which plays text adventures, with 13 games: see ports/cambz/README.md
 	make run       a Master 128 to use: type *BRANDY
 
 For the 68000, build its compiler once with `tools/build_gcc_m68k.sh ../working`, then add `CPU=m68k`,
@@ -90,7 +95,9 @@ about four seconds.
 | `beebium/tube-pico2` | A Raspberry Pi Pico 2 as a co-processor for Beebium, which runs our ROM with its own Tube chip |
 | `brandy` | Stands in for the RISC OS calls that Brandy makes |
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
-| `docs` | The three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
+| `docs` | The user guide, the three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
+| `examples` | Small programs in C and assembler, which the user guide explains |
+| `ports` | What other people's programs need to run on the co-processors: so far CambZ |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |
 
 ## What does not work

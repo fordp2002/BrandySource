@@ -25,6 +25,11 @@
 #   make test-pico2 compares the Pico 2's Tube chip, which is software, with Beebium's, and tries BREAK
 #   make compare    compares Brandy on each CPU with Acorn's BASIC IV and ARM BASIC. See
 #                   docs/COMPARISON.md. This too needs the 68000 compiler
+#   make program SOURCE=file.c   a program of your own in C or assembler, or SOURCE="one.c two.c". It is put
+#                   on the disc with the name of its first file, or with NAME=...
+#   make code SOURCE=file.s   the same for machine code for BASIC's CALL. docs/USER-GUIDE.md explains both
+#   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
+#                   its games, in the directory GAMES. ports/cambz/README.md says how to play
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
 #                   Graphics Extension ROM
 #   make patch      after changing Matrix Brandy: brings patches/MatrixBrandy.patch up to date
@@ -61,7 +66,7 @@ ifeq ($(wildcard arch/$(CPU)/arch.mk),)
 $(error CPU must be one of: $(patsubst arch/%/arch.mk, %, $(wildcard arch/*/arch.mk)))
 endif
 
-.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi plugin-pico2 setup test test-68000 test-amd64 test-pi test-pico2 compare run master
+.PHONY: FORCE all rom brandy disc fetch patch plugin plugin-68000 plugin-amd64 plugin-pi plugin-pico2 setup test test-68000 test-amd64 test-pi test-pico2 compare program code cambz run master
 .SECONDARY:
 .DEFAULT_GOAL := all
 
@@ -227,6 +232,70 @@ compare: master
 
 run: all disc master
 	$(PYTHON) tools/run.py $(B)/brandy.dat --machine $(SHARED)/master.beebium-machine --host $(HOST)
+
+# The user's own programs. They are always compiled again, as another file can have the same name.
+ifneq ($(SOURCE),)
+NAME ?= $(shell basename $(basename $(firstword $(SOURCE))) | tr a-z A-Z)
+OWN := $(B)/programs
+OWN_OBJS := $(foreach file, $(SOURCE), $(OWN)/$(basename $(notdir $(file))).o)
+
+define own_object
+$(OWN)/$(basename $(notdir $(1))).o: $(1) FORCE
+endef
+$(foreach file, $(SOURCE), $(eval $(call own_object,$(file))))
+
+$(OWN_OBJS):
+	@mkdir -p $(@D)
+	$(if $(filter %.s, $<),$(CC) $(ARCH) -c $< -o $@,$(call compile,-Iinclude $(ARCH_INCLUDES) -Ilibc/include))
+
+$(OWN)/$(NAME): $(B)/arch/crt0.o $(OWN_OBJS) $(LIB_OBJS) $(DIV0_OBJ)
+	$(call link_program,$(PROGRAM_BASE))
+
+program: $(OWN)/$(NAME) | disc
+	python3 tools/make_adfs.py $(B)/brandy.dat $<,$(NAME),$(DISC_ADDRESS),$(DISC_ADDRESS)
+
+# Only its instructions, without a header or a library
+code: $(OWN_OBJS) | disc
+	$(if $(OBJCOPY),$(OBJCOPY) -O binary -j .text $< $(OWN)/$(NAME),$(LINK) -bin -base 0x8000 -o $(OWN)/$(NAME) $<)
+	python3 tools/make_adfs.py $(B)/brandy.dat $(OWN)/$(NAME),$(NAME)
+else
+program code:
+	$(error Give the file: make $@ SOURCE=file)
+endif
+
+# CambZ, Robert Smallshire's Z-machine interpreter. Its source is not changed: ports/cambz/panos.c stands in for
+# Panos, the operating system it was written for.
+CAMBZ := $(WORKING)/cambz
+CAMBZ_COMMIT := 211bba9e22a30e690324e6374ed37d8fbb1dd14e
+CAMBZ_PARTS := cambz czfile czio enhance fns globals init input interp jump message object options page plusfns \
+	print prop status support vars
+CAMBZ_OBJS := $(patsubst %, $(B)/cambz/%.o, $(CAMBZ_PARTS) panos)
+
+cambz: $(B)/cambz/CAMBZ $(SHARED)/venv/.pillow | disc
+	$(SHARED)/venv/bin/python ports/cambz/make_games.py $(B)/brandy.dat $<,GAMES.CAMBZ,$(DISC_ADDRESS),$(DISC_ADDRESS) \
+		$(CAMBZ) $(B)/cambz/pictures
+
+$(B)/cambz/CAMBZ: $(B)/arch/crt0.o $(CAMBZ_OBJS) $(LIB_OBJS) $(DIV0_OBJ)
+	$(call link_program,$(PROGRAM_BASE))
+
+$(CAMBZ)/.git:
+	git clone https://github.com/rob-smallshire/cambz $(CAMBZ)
+	git -C $(CAMBZ) checkout --quiet --detach $(CAMBZ_COMMIT)
+
+$(CAMBZ_PARTS:%=$(CAMBZ)/src/%.c): | $(CAMBZ)/.git
+
+$(B)/cambz/panos.o: ports/cambz/panos.c
+	@mkdir -p $(@D)
+	$(call compile,-Iinclude -Ilibc/include)
+
+$(CAMBZ_PARTS:%=$(B)/cambz/%.o): $(B)/cambz/%.o: $(CAMBZ)/src/%.c
+	@mkdir -p $(@D)
+	$(call compile,-include ports/cambz/panos.h -Ilibc/include -std=gnu89 -funsigned-char -w $(BYTE_STRUCTURES))
+
+# For the pictures
+$(SHARED)/venv/.pillow: | $(SHARED)/venv/.done
+	$(SHARED)/venv/bin/python -m pip install --quiet --disable-pip-version-check pillow
+	touch $@
 
 # Test programs in C. The one for the ROM's calls is loaded higher in memory than the others.
 $(C_TESTS): BASE := $(PROGRAM_BASE)
