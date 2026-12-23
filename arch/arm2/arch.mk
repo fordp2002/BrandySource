@@ -5,6 +5,7 @@
 #
 # The Makefile includes the file of this name from the directory in arch for the chosen CPU. It gives:
 #
+#   CPU_NAME                  what BASIC's banner says that it is for, in at most 14 letters
 #   CC, ARCH                  the compiler, and its options for this CPU
 #   FAST_FLAGS                more options for the parts of Brandy that run most of the time, if any help
 #   compile                   compiles $< into $@ with the options $(1)
@@ -17,6 +18,7 @@
 #   ROM_EXTRA_OBJS            parts of the ROM that only this CPU has, if any
 #   EXTRA_TESTS               test programs that only this CPU has, if any
 
+CPU_NAME := ARM2
 TOOLS ?= $(WORKING)/gcc-apcs26/install/bin
 CC := $(TOOLS)/gcc
 LINK := $(TOOLS)/drlink

@@ -9,6 +9,7 @@
 # that they are for Linux are taken away. Nor may it make one call of sin() and cos() together, sincos(), as only
 # Linux's library has that.
 
+CPU_NAME := x86-64
 CC := gcc
 LINK := ld -m elf32_x86_64 -z noexecstack --gc-sections --no-warn-rwx-segments
 OBJCOPY := objcopy

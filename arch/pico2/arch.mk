@@ -9,6 +9,7 @@
 # The CPU has only Thumb code. Its floating point unit has no doubles, which are all that BASIC uses, so it is left
 # off, and interrupts then have fewer registers to keep. The Pico's own coprocessor does the arithmetic: see double.S.
 
+CPU_NAME := Pico 2
 TOOLS ?= $(WORKING)/gcc-arm-none-eabi/install/usr/bin/arm-none-eabi-
 CC := $(TOOLS)gcc
 LINK := $(TOOLS)ld --gc-sections --no-warn-rwx-segments --no-enum-size-warning

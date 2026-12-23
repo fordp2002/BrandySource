@@ -94,7 +94,14 @@ LIB_OBJS := $(LIBC_OBJS) $(FDLIBM_OBJS) $(RUNTIME_OBJS)
 BRANDY_PARTS := assign brandy commands convert editor errors evaluate fileio functions heap iostate \
 	keyboard lvalue mainstate miscprocs mos mos_sys riscos stack statement strings tokens variables
 BRANDY_OBJS := $(patsubst %, $(B)/brandy/%.o, $(BRANDY_PARTS) kernel call) $(B)/arch/callcode.o
-BRANDY_FLAGS := -DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
+
+# For BASIC's banner: the date of the last change to what Brandy is made from, or today if there are changes
+# that have not been committed
+BRANDY_FROM := Makefile arch brandy include libc patches/MatrixBrandy.patch third_party
+BRANDY_DATE := $(shell test -z "$$(git status --porcelain -- $(BRANDY_FROM) 2>&1)" && \
+	git log -1 --format=%cd --date=format:'%-d %b %Y' -- $(BRANDY_FROM) || LC_ALL=C date '+%-d %b %Y')
+BRANDY_FLAGS := -DBRANDYSOURCE_CPU='"$(CPU_NAME)"' -DBRANDYSOURCE_DATE='"$(BRANDY_DATE)"' \
+	-DTARGET_TUBE -DNONET -DBRANDY_NOVERCHECK -DDEFAULT_IGNORE -DBRANDY_RELEASE \
 	-Wno-unused -Ibrandy $(ARCH_INCLUDES) -I$(BRANDY_SRC) -Ilibc -Iinclude -Ilibc/include
 
 ifeq ($(ROM_CPU),)

@@ -8,6 +8,7 @@
 
 include arch/m68k/arch.mk
 
+CPU_NAME := 68020+68882
 ROM_CPU := m68k
 ARCH := -m68020 -m68881 -mtune=68030
 ARCH_INCLUDES := -Iarch/m68k

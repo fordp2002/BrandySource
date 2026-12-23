@@ -14442,7 +14442,7 @@ index b1222f2..17291e2 100644
    DEBUGFUNCMSGOUT;
  }
 diff --git a/src/target.h b/src/target.h
-index 8aae47a..ecc8489 100644
+index 8aae47a..22398d2 100644
 --- a/src/target.h
 +++ b/src/target.h
 @@ -83,7 +83,11 @@ typedef unsigned char uint8;            /* Type for unsigned 8-bit integer varia
@@ -14514,7 +14514,20 @@ index 8aae47a..ecc8489 100644
  #endif
  
  #ifdef __NetBSD__
-@@ -452,7 +471,11 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+@@ -431,7 +450,11 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
+ #define USE_X11
+ #endif
+ 
+-#ifdef BRANDY_NODISPLAYOS
++#ifdef TARGET_TUBE
++/* This is not Matrix Brandy as released, so it has a name and a date of its own. The lines fit in 40 columns.
++** The Makefile gives the CPU and the date. */
++#define IDSTRING "BrandySource BASIC VI for " BRANDYSOURCE_CPU "\r\n" BRANDYSOURCE_DATE "\r\nBased on Matrix Brandy " BRANDY_MAJOR "." BRANDY_MINOR "." BRANDY_PATCHLEVEL
++#elif defined(BRANDY_NODISPLAYOS)
+ #define IDSTRING "Matrix Brandy BASIC VI version " BRANDY_MAJOR "." BRANDY_MINOR "." BRANDY_PATCHLEVEL " (" BRANDY_DATE ")"
+ #else
+ #ifdef BRANDY_RELEASE
+@@ -452,7 +475,11 @@ typedef unsigned long int nativeuint;   /* 32 or 64-bit depending on architectur
  ** 1024 is probably a sensible minimum value
  */
  

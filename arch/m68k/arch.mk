@@ -5,6 +5,7 @@
 #
 # arch/arm2/arch.mk says what each of these is for. tools/build_gcc_m68k.sh builds the compiler.
 
+CPU_NAME := 68000
 TOOLS ?= $(WORKING)/gcc-m68k/install/bin
 CC := $(TOOLS)/m68k-elf-gcc
 LINK := $(TOOLS)/m68k-elf-ld --gc-sections --no-warn-rwx-segments

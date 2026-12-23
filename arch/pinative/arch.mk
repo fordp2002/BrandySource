@@ -10,6 +10,7 @@
 # There is no CoPro ROM. PiTubeDirect has its own supervisor, with Acorn's SWIs, and native.c is a layer in each
 # program that turns the calls in include/mosapi.h into those.
 
+CPU_NAME := Raspberry Pi
 TOOLS ?= $(WORKING)/gcc-arm-none-eabi/install/usr/bin/arm-none-eabi-
 CC := $(TOOLS)gcc
 LINK := $(TOOLS)ld --gc-sections --no-warn-rwx-segments --no-enum-size-warning
