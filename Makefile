@@ -33,7 +33,7 @@
 #   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
 #   make panos      gets Panos, Acorn's operating system for the 32016 written again in C, and puts it on the disc.
-#                   Not yet for the Pico 2. ports/panos/README.md says more
+#                   ports/panos/README.md says more
 #   make panos-program SOURCE=file.c    compiles a C program for Panos's prompt, and puts it on the disc
 #   make panos-cambz puts CambZ on the disc as a program for Panos
 #   make test-panos types commands at Panos in Beebium, and checks what they print

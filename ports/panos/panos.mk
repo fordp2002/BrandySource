@@ -52,6 +52,11 @@ PANOS_FLAGS := -fno-builtin -Ilibc/include
 # GCC 3.4.6 is older than the C that Panos is written in, but has nearly all that it uses
 PANOS_FLAGS += $(if $(filter arm2 ns32016, $(CPU)),-std=gnu99 -D_Noreturn=,-std=gnu11)
 
+# Panos takes only addresses of 24 bits from programs, and the Pico 2 has no memory there
+ifeq ($(CPU),pico2)
+$(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(B)/panos/port/start.o: FLAGS += -I$(PANOS) -include ports/panos/addresses.h
+endif
+
 # Ours has the name of this, and calls it for the errors that the host has no message for
 $(B)/panos/disc/filing_error.o: FLAGS += -Dfiling_error_text=panos_filing_error_text
 
@@ -75,7 +80,7 @@ $(B)/panos/library/panos.o: ports/panos/library/panos.c ports/panos/library/pano
 	@mkdir -p $(@D)
 	$(call compile,-Iinclude -Ilibc/include)
 
-PANOS_BASES := 0x8000 0x1A300
+PANOS_BASES := $(if $(filter pico2, $(CPU)),0x20004000 0x20016300,0x8000 0x1A300)
 PANOS_LIB_OBJS := $(B)/arch/crt0.o $(B)/panos/library/panos.o $(LIB_OBJS) $(DIV0_OBJ)
 
 %.low: $(PANOS_LIB_OBJS)

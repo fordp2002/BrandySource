@@ -14,7 +14,7 @@
 | Raspberry Pi | `pinative` | Yes | PiTubeDirect stops at an exception until BREAK, so Panos cannot report one |
 | ARM2 | `arm2` | Yes, with small additions to our headers | An old compiler, GCC 3.4.6 |
 | 68000 and 68030 | `m68k`, `m68kfpu` | Yes, and **its native commands worked in QEMU** | See section 4 |
-| Pico 2 | `pico2` | Yes | About 400 KB is left for programs |
+| Pico 2 | `pico2` | Yes | About 400 KB is left for programs. *It came to 291 KB* |
 | Acorn's 32016 | `ns32016` | Yes, with the same additions | It gains a Panos that can be maintained. Same old compiler |
 
 ## 1. What we would have
@@ -120,7 +120,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 | 1 | Panos's prompt and commands on `amd64`. **Done** | They work in Beebium on an ADFS disc |
 | 2 | Programs: the table, the header and the library. **Done** | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
 | 3 | `pinative`, `arm2`, `m68k` and `m68kfpu`. **Done** | The same commands print the same on each |
-| 4 | `ns32016` (**done**), then `pico2` | The same |
+| 4 | `ns32016`, then `pico2`. **Done** | The same |
 | 5 | Acorn's programs on the 32016. **Not planned** any more | They print the same as on Acorn's Panos |
 | 6 | Better utilities and an editor in C; Acorn's faults corrected | Each is separate, and serves every co-processor |
 

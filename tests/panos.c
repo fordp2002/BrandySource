@@ -116,7 +116,8 @@ static void test_nested(const char *what)
 	printf("Invoke gave %s %d\n", result < 0 ? "an error" : "no error", result);
 }
 
-/* An ARM does not stop at a division by zero, but an ARM2 does at an address above 64 MB */
+/* An ARM does not stop at a division by zero, but an ARM2 does at an address above 64 MB, and a Pico 2
+   where it has no memory. A real Pico 2 also stops at the division, but not the emulator. */
 static int crash(void)
 {
 #ifdef __arm__

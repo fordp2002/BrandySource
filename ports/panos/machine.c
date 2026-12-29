@@ -199,12 +199,12 @@ result_t Machine_OSWord(uint32_t a, uint8_t *block)
 	return error != NULL ? PANOS_ERROR(FACILITY_BBC, -keep_error(error)) : 0;
 }
 
-/* Panos wants a pointer to the BBC's memory, which is on the other side of the Tube. It says that this is not there. */
+/* Panos calls this for an address that no 32016 has. On a Pico 2 that can be one of our own. Any other is in the BBC's
+   memory, which is on the other side of the Tube, so Panos says that it is not there. */
 uint8_t *Machine_IOMemory(address_t address, uint32_t length)
 {
-	(void)address;
-	(void)length;
-	return NULL;
+	bool is_own = address >= mos->memory_start && address < mos->memory_limit && length <= mos->memory_limit - address;
+	return is_own ? AT(address) : NULL;
 }
 
 address_t Machine_StackPointer(void)

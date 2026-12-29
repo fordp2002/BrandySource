@@ -10,7 +10,7 @@ memory. The BBC is its screen, keyboard and discs. It has three parts:
 It runs on seven kinds of co-processor so far: ARM2, the 68000 family with and without a floating point unit, Acorn's 32016,
 a Raspberry Pi with PiTubeDirect, a Raspberry Pi Pico 2, and the PC's own CPU. The 68000 was chosen as a demonstration, because it
 was never a mainstream co-processor for the BBC, so everything it runs had to come from here. The 32016 has the C library but no BASIC, and
-PiTubeDirect has a ROM of its own. All but the Pico 2 can also run [Panos](docs/PANOS-PORT.md), Acorn's operating system for the 32016, and C programs under it.
+PiTubeDirect has a ROM of its own. All seven can also run [Panos](docs/PANOS-PORT.md), Acorn's operating system for the 32016, and C programs under it.
 
 All of this runs today in the [Beebium](https://github.com/rob-smallshire/beebium) emulator. None of it has been tested outside Beebium yet.
 

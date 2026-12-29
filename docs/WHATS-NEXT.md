@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.*
 
-**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. [Panos](PANOS-PORT.md) runs on all but the Pico 2. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
+**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. [Panos](PANOS-PORT.md) runs on all seven too. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
 
 These are suggestions, in the order that seems best. Panos has [a list of its own](PANOS-PORT.md#what-is-left).
 

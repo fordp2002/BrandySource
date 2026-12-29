@@ -535,10 +535,18 @@ static void end_program(void)
 	program_runner->end(0);
 }
 
+/* Thumb code is entered at its address with 1 added */
+#ifdef __thumb__
+#define THUMB_BIT 1
+#else
+#define THUMB_BIT 0
+#endif
+
 static result_t enter(const void *argument)
 {
 	/* A program for the Raspberry Pi has to know who starts it. The others do not look at the number. */
-	void (*entry)(const mos_api *api, unsigned int magic) = (void (*)(const mos_api *api, unsigned int magic))argument;
+	void (*entry)(const mos_api *api, unsigned int magic) =
+		(void (*)(const mos_api *api, unsigned int magic))((uintptr_t)argument | THUMB_BIT);
 	entry(&current.api.mos, PANOS_MAGIC);
 	return 0;
 }

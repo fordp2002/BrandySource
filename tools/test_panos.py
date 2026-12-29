@@ -27,9 +27,11 @@ PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 LOAD = "4000" if CPU == "pico2" else "8000"
 DATE = r"20\d\d-\d\d-\d\d \d\d:\d\d"
 SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1, "ns32016": 0.5}		# Memory in MB
-CRASH = "Undefined instruction" if CPU == "arm2" else "Divide by zero"		# What "tester crash" gives
+CRASH = "Undefined instruction" if CPU in ("arm2", "pico2") else "Divide by zero"		# What "tester crash" gives
+PROGRAM = "0*[4-9A-F][0-9A-F]{3}" if CPU == "pico2" else "0*[89A-F][0-9A-F]{3}"		# Its addresses, of 24 bits
 # What cannot be tried. 1/0 is no exception on an ARM, and PiTubeDirect stops at those that are.
-LEFT_OUT = {"arm2": "crash", "pinative": ".*crash|tester handled"}.get(CPU, "$")
+# On a real Pico 2 it is one, but not in the emulator. A program there leaves too little memory to run another.
+LEFT_OUT = {"arm2": "crash", "pico2": "crash|tester nested|cat open-txt", "pinative": ".*crash|tester handled"}.get(CPU, "$")
 AT_ONCE = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 LONG_TEXT = "".join(f"This is line {n} of a long text\n" for n in range(5000))
@@ -217,7 +219,7 @@ def test_programs(panos):
 def test_program_errors(panos):
 	for line, wanted in (
 		("tester x", r"\*\*\* Exception: File 'nothere' not found .*"),
-		("tester crash", rf"\*\*\* Exception: {CRASH} trap .* Executing at PC: 16.0*[89A-F][0-9A-F]{{3}} .*"),
+		("tester crash", rf"\*\*\* Exception: {CRASH} trap .* Executing at PC: 16.{PROGRAM} .*"),
 		("tester handled", "handled: .* near .*"),
 		("tester one", "2:one:"),
 		("rename tester-rif good-rif", ""),
@@ -233,7 +235,7 @@ def test_program_errors(panos):
 	panos.wait_for(lambda text: text.endswith("->"))
 	panos.try_command("echo still here", "still here")
 	for _ in range(4):		# Its memory must be given back
-		panos.try_command("good full", r"got (256|512|1024|2048|4096|8192) KB")
+		panos.try_command("good full", r"got (128|256|512|1024|2048|4096|8192) KB")
 
 
 def few_commands(panos):

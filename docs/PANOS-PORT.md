@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 29 December 2026.*
 
-Panos is the operating system that Acorn wrote for its 32016 Second Processor. [drdpj has written version 1.40 again in C](https://github.com/drdpj/panos). **That source, unchanged, now runs on six of our seven co-processors, and runs C programs that are compiled for each.** No 32016 code is interpreted. The Pico 2 is still to be done.
+Panos is the operating system that Acorn wrote for its 32016 Second Processor. [drdpj has written version 1.40 again in C](https://github.com/drdpj/panos). **That source, unchanged, now runs on all seven of our co-processors, and runs C programs that are compiled for each.** No 32016 code is interpreted.
 
 All of this was in the Beebium emulator. Nothing has been tested outside it.
 
@@ -12,18 +12,19 @@ All of this was in the Beebium emulator. Nothing has been tested outside it.
 
 | Co-processor | `CPU=` | Panos's 10 tests | CambZ's 7 transcripts | Panos in bytes |
 | --- | --- | --- | --- | --- |
-| The PC's own CPU | `amd64` | All | All | 121,216 |
-| Raspberry Pi | `pinative` | All, but for crashes | All | 142,832 |
-| ARM2 | `arm2` | All | All | 151,776 |
-| 68000 | `m68k` | All | All | 132,832 |
-| 68030 with a 68882 | `m68kfpu` | All | Not tried | 132,064 |
+| The PC's own CPU | `amd64` | All | All | 121,248 |
+| Raspberry Pi | `pinative` | All, but for crashes | All | 142,896 |
+| ARM2 | `arm2` | All | All | 151,852 |
+| 68000 | `m68k` | All | All | 132,872 |
+| 68030 with a 68882 | `m68kfpu` | All | Not tried | 132,104 |
 | Acorn's 32016 | `ns32016` | All | All | 141,568 |
+| Raspberry Pi Pico 2 | `pico2` | All, but for a program that runs another, and `crash` | All | 92,368 |
 
 - **The 10 tests** type commands at Panos's prompt and check what it prints: files, directories, wildcards, streams, `store:`, errors, command files, ESCAPE, and programs that crash or run others. They use a Master 128 and a Model B.
 - **CambZ** is the test of real programs, as it was written for Panos. It needs none of the stand-in for Panos that it had here before.
 - **Acorn's own example `cerat`**, from 1986, was compiled without a change and ran on `amd64`.
 
-All 10 tests were run on all six after the last change. CambZ's transcripts were not run again on `amd64`, `arm2`, `m68k` and `pinative` after the last changes to how programs are loaded and memory is shared out.
+All 10 tests were run on all seven after the last change. CambZ's transcripts were not run again on `amd64`, `arm2`, `m68k` and `pinative` after the last changes to how programs are loaded and memory is shared out.
 
 ## How it works
 
@@ -40,6 +41,8 @@ All 10 tests were run on all six after the last change. CambZ's transcripts were
 | The 32016 lost about one byte in eight when ADFS gave the names in a directory | Our 32016 supervisor, before Panos | ADFS sends some of them every 16.5 microseconds, and an interrupt takes about 27. They now go to the BBC's memory at `&2F00`, and are fetched from there |
 | 32016 programs were changed wrongly when they were loaded | Our loader | A 32016 has addresses in its instructions with the high byte first, and in its data with the low byte first. There is now a table for each |
 | On a Raspberry Pi, programs did not know that Panos had started them | Our start-up code for the Pi | Each has its own layer over PiTubeDirect. Now it is used only if Panos is not there |
+| No address on a Pico 2 worked | Panos's own source, which expects a 32016 | It cuts addresses from programs to 24 bits, and that memory begins at `&20000000`. A header of ours changes the limit when those files are compiled, so the source stays as it is |
+| Programs on a Pico 2 stopped at their first instruction | Our loader | Thumb code has to be entered at its address with 1 added |
 | Panos took too much memory on a small machine | Our start-up code for Panos | It had 48 KB of stack. The most seen in use was 12, so it now has 24 |
 | ESCAPE does not stop `cat` or `type` until the whole file has been printed | Panos's own source | Nothing yet: it is a change to offer to its owner |
 
@@ -63,9 +66,15 @@ Beebium has no board with 640 KB, so that was one with 1 MB, of which Panos was 
 
 **With 640 KB, the bank of 512 KB must come first.** This is from reading Acorn's Pandora ROM, version 2.00, which measures the memory in steps of 128 KB. With the smaller bank first it would stop at 128. It shows the size when it starts.
 
+## Memory on the Pico 2
+
+It has 496 KB for Panos and programs. A program gets 291 KB of that for its code and data. All seven of CambZ's transcripts are right in it, and CambZ itself takes only 33 KB. As on a 32016 with 640 KB, a program has no room to run another. Keeping a quarter of the memory back for that was tried, and was still too little.
+
+`crash` divides by 0. A real Pico 2 should stop there, but the emulated one gives 0, so the test leaves it out. A program that uses an address with no memory is stopped and reported.
+
 ## What is left
 
-1. **The Pico 2.** It has about 500 KB for everything, so what matters is how much is left for programs.
+1. **A real Pico 2.** The part of our ROM that joins one to the Tube [is still to be written](PLAN-PICO2.md).
 2. **A real 32016 board.** It needs ADFS and a hard disc, or something that acts as one. The names of files are worth watching, as the fault above depended on exact timing.
 3. **A first change for Panos's owner**: ESCAPE in `cat` and `type`. It needs a fork to send it from. [Our question](https://github.com/drdpj/panos/issues/1), whether they accept such changes, had no answer when last looked at.
 4. **Smaller gaps.** What a program prints always goes to the screen. Panos does not see what `main` returns. Programs cannot have handlers for Panos's events, or devices of their own.
