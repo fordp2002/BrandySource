@@ -42,8 +42,9 @@ $(LINK) -T arch/m68k/rom.ld -Map $@.map -o $@.elf $(filter %.o %.a, $^) $(LIBGCC
 $(OBJCOPY) -O binary $@.elf $@
 endef
 
+# The linker takes from a library only what the files before it need
 define link_program
-$(LINK) -T arch/m68k/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filter %.o %.a, $^)
+$(LINK) -T arch/m68k/program.ld --defsym=BASE=$(1) -Map $@.map -o $@.elf $(filter %.o, $^) $(filter %.a, $^)
 $(OBJCOPY) -O binary $@.elf $@
 endef
 

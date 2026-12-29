@@ -11,6 +11,7 @@ run at once. What a command prints must match a regular expression, with the end
 """
 
 import concurrent.futures
+import glob
 import os
 import re
 import shutil
@@ -43,6 +44,8 @@ class Panos(Beeb):
 		stem = os.path.join(OUTPUT, name)
 		files = [f"{CPU_BUILD}/panos/PANOS,PANOS,{LOAD},{LOAD}", f"{CPU_BUILD}/panos/PERROR,!PError"]
 		files += [f"{CPU_BUILD}/tests/panos.rif,{file},{LOAD},{LOAD}" for file in ("_rif.TESTER", "ALONE")]
+		for path in glob.glob(f"{CPU_BUILD}/tests/steps/*.rif") if name == "steps" else ():
+			files.append(f"{path},_rif.{os.path.basename(path)[:-4].upper()},{LOAD},{LOAD}")
 		for file, text in (("LONG", LONG_TEXT), ("_cmd.JOB", COMMAND_FILE)):
 			path = f"{stem}-{file}"
 			with open(path, "w", encoding="ascii", newline="") as output:
@@ -195,6 +198,34 @@ def test_quit(panos):
 	panos.wait_for(lambda text: text.endswith("->"))
 
 
+def test_steps(panos):
+	"""The small programs in tests/steps, in order"""
+	for line, wanted in (
+		("s1hello", "Hello, world"),
+		("s2args", "0 in all"),
+		("s2args one \"two three\" 4", "1 is one 2 is two three 3 is 4 3 in all"),
+		("s3sums", r"-14 -2 7340032 571428571 3 8641975230861 176366841446 1\.414214 0\.285714 0\.909297 3 1"),
+		("s4memory", "5 of 5 sorts are right"),
+	):
+		panos.try_command(line, wanted)
+	panos.clear()
+	panos.type("s5keys")
+	panos.wait_for(lambda text: text.endswith("Name?"))
+	panos.type("Acorn")
+	panos.wait_for(lambda text: "Hello, Acorn" in text and text.endswith("Number?"))
+	panos.type("21")
+	panos.wait_for(lambda text: "Twice that is 42" in text and text.endswith("->"))
+	for line, wanted in (
+		("s6file store:s6 1", "All 1 bytes are right"),
+		("s6file store:s6 5000", "All 5000 bytes are right"),
+		("s6file s6-dat 255", "All 255 bytes are right"),
+		("s6file s6-dat 256", "All 256 bytes are right"),
+		("s6file s6-dat 5001", "All 5001 bytes are right"),
+		("s7panos", r"The time is .*\d\d:\d\d.* The directory is adfs::0\.\$ The string is kept"),
+	):
+		panos.try_command(line, wanted)
+
+
 def test_programs(panos):
 	for line, wanted in (
 		("tester", "1::"),
@@ -282,6 +313,7 @@ TESTS = {
 	"commands": (test_commands, {}),
 	"escape": (test_escape, {}),
 	"quit": (test_quit, {}),
+	"steps": (test_steps, {}),
 	"programs": (test_programs, {}),
 	"program_errors": (test_program_errors, {}),
 	"model_b": (few_commands, {"host": "b"}),

@@ -35,7 +35,10 @@ $(B)/panos/PERROR: $(PANOS)/tests/error_file.h ports/panos/make_error_file.py
 	@mkdir -p $(@D)
 	python3 ports/panos/make_error_file.py $< $@
 
-test-panos: panos $(B)/tests/panos.rif $(if $(ROM_CPU), rom) master
+# Small programs, each of which needs a little more than the one before
+PANOS_STEPS := $(patsubst %.c, $(B)/%.rif, $(wildcard tests/steps/*.c))
+
+test-panos: panos $(B)/tests/panos.rif $(PANOS_STEPS) $(if $(ROM_CPU), rom) master
 	$(PYTHON) tools/test_panos.py $(TESTS)
 
 $(PANOS)/.git:
@@ -116,6 +119,10 @@ $(PANOS_HEADERS): $(B)/panos/include/%-h:
 
 $(B)/tests/panos.o: ARCH_INCLUDES += -Iports/panos/library
 $(B)/tests/panos.low $(B)/tests/panos.high: $(B)/tests/panos.o
+
+$(PANOS_STEPS:.rif=.o): ARCH_INCLUDES += -Iports/panos/library
+$(PANOS_STEPS:.rif=.low): %.low: %.o
+$(PANOS_STEPS:.rif=.high): %.high: %.o
 
 ifneq ($(SOURCE),)
 $(OWN_OBJS): $(PANOS_HEADERS)
