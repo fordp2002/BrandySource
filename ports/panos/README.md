@@ -30,6 +30,7 @@ Some things to try:
 	.quit
 
 - A file `NAME-TYPE` is kept as `NAME` in the directory `_TYPE`, as Acorn's Panos did.
+- ADFS's drives are `adfs::0.$` to `adfs::7.$`. With a hard disc, the floppy disc drives are 4 and 5.
 - `store:` is a disc in memory. `pc:` has the commands that are a part of Panos.
 - `.quit` goes back to the `*` prompt.
 - If the disc has a command file `!Panos`, Panos obeys it when it starts.
@@ -67,7 +68,6 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 - **Sending what a program prints to a file** with Panos's own arguments. Our C library's `stdout` is always the screen.
 - **A program's result.** Panos is told that it worked unless it crashed or used `Stop`, whatever `main` returns.
 - **Handlers for Panos's events and errors, and devices, in a program.** `mos->on_exception` does work.
-- **ADFS drives above 3.** With a hard disc, a floppy is drive 4, so it cannot be reached. Panos's source has this limit.
 - **Events other than Escape**, as our ROM does not pass them on. So the command `watch` shows no keys.
 - **The BBC's memory.** Loading a file there, or saving one from it, is refused.
 - **Where an error was signalled** is given as address 0. For a CPU exception the address is right, and in a program it is

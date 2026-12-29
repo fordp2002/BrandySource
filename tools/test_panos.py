@@ -54,6 +54,8 @@ class Panos(Beeb):
 		if options.get("host") != "b":
 			options["machine"] = stem + ".beebium-machine"
 			shutil.copytree(MASTER, options["machine"], ignore=shutil.ignore_patterns("lock"), dirs_exist_ok=True)
+		if "floppy" in options:
+			make_adfs.main([options["floppy"], f"{CPU_BUILD}/panos/PERROR,!PError"])
 		super().__init__(free_port(), stem + ".dat", stem + ".log", prompt=PROMPT, **options)
 		try:
 			self.type("FX202,48")		# Caps lock off
@@ -238,6 +240,28 @@ def test_program_errors(panos):
 		panos.try_command("good full", r"got (128|256|512|1024|2048|4096|8192) KB")
 
 
+def test_floppy(panos):
+	"""With a hard disc, a floppy is drive 4. The commands are found on the hard disc."""
+	for line, wanted in (
+		("save adfs::4.$.a-txt text", ""),
+		("cat adfs::4.$.a-txt", "text"),
+		("copy PANOS adfs::4.$.p2", ""),
+		("mkdir adfs::4.$.dir", ""),
+		("copy adfs::4.$.a-txt adfs::4.$.dir.b-txt", ""),
+		("rename adfs::4.$.dir.b-txt adfs::4.$.dir.c-txt", ""),
+		("cat adfs::4.$.dir.c-txt", "text"),
+		("cat adfs::0.$.a-txt", "File: .*not found.*"),
+		("dir adfs::8.$", "File: .*"),
+		("delete adfs::4.$.a-txt", ""),
+		("cd adfs::4.$.dir", r"adfs::4\.\$\.dir"),
+		("cd adfs::0.$", r"adfs::0\.\$"),
+	):
+		panos.try_command(line, wanted)
+	panos.clear()
+	panos.type("dir adfs::4.$.*")
+	panos.wait_for(lambda text: re.search(rf"p2\s+{os.path.getsize(f'{CPU_BUILD}/panos/PANOS')}\s", text) and text.endswith("->"))
+
+
 def few_commands(panos):
 	for line, wanted in (
 		("save a-txt text", ""),
@@ -261,6 +285,7 @@ TESTS = {
 	"programs": (test_programs, {}),
 	"program_errors": (test_program_errors, {}),
 	"model_b": (few_commands, {"host": "b"}),
+	"floppy": (test_floppy, {"floppy": os.path.join(OUTPUT, "floppy.adl")}),
 	"small_memory": (few_commands, {"memory": SMALLEST.get(CPU)}),
 }
 

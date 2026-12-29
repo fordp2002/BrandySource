@@ -57,6 +57,19 @@ ifeq ($(CPU),pico2)
 $(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(B)/panos/port/start.o: FLAGS += -I$(PANOS) -include ports/panos/addresses.h
 endif
 
+# ADFS has drives 0 to 7, and with a hard disc a floppy is drive 4, but Panos has only 4 of them. This is its header with 8,
+# which takes the place of its own by being the first to be included.
+PANOS_DRIVES := $(B)/panos/drives.h
+PANOS_DRIVES_OBJS := $(B)/panos/port/filing.o $(filter $(B)/panos/disc/filing_%, $(PANOS_OBJS))
+
+$(PANOS_DRIVES): $(PANOS)/disc/filing_device.h ports/panos/panos.mk
+	@mkdir -p $(@D)
+	grep -q 'FILING_MOST_DRIVES = 4,' $<
+	sed 's/FILING_MOST_DRIVES = 4,/FILING_MOST_DRIVES = 8,/' $< >$@
+
+$(PANOS_DRIVES_OBJS): $(PANOS_DRIVES)
+$(PANOS_DRIVES_OBJS): FLAGS += -I$(PANOS)/disc -include $(PANOS_DRIVES)
+
 # Ours has the name of this, and calls it for the errors that the host has no message for
 $(B)/panos/disc/filing_error.o: FLAGS += -Dfiling_error_text=panos_filing_error_text
 
