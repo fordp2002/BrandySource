@@ -5,9 +5,9 @@ Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 29 December 202
 Panos is Acorn's operating system for the 32016 Second Processor. [drdpj has written it again in C](https://github.com/drdpj/panos).
 Here that source is compiled, unchanged, for our co-processors, and uses the real BBC for its screen, keyboard, clock and discs.
 
-**So far it has its own prompt and commands, on `CPU=amd64` only. It cannot run programs from the disc yet.** It
-uses only ADFS, as Panos always did, and is best with a hard disc. Nor has it been
-tried on real hardware. [The study](../../docs/PANOS-STUDY.md) has the plan for the rest.
+**It has its own prompt and commands, and runs C programs that are compiled for the co-processor. So far that is on
+`CPU=amd64` only.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
+tested outside Beebium. [The study](../../docs/PANOS-STUDY.md) has the plan for the rest.
 
 ## Using it
 
@@ -34,15 +34,44 @@ Some things to try:
 - `.quit` goes back to the `*` prompt.
 - If the disc has a command file `!Panos`, Panos obeys it when it starts.
 
+## C programs
+
+	make CPU=amd64 panos-program SOURCE=examples/hello.c
+
+This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos calls `hello-rif`. At Panos's prompt:
+
+	hello Simon
+
+- **It is an ordinary program with our [C library](../../docs/C-LIBRARY.md).** Its files are Panos's, so `fopen` takes names such as
+  `store:work` and `rawvdu:`. The rest of `mos_api` goes to the BBC.
+- **The same file runs without Panos**, from the `*` prompt, if it is put on the disc under a plain name.
+- **Panos's own procedures** are in [`panos.h`](library/panos.h), with Acorn's names: `LoadFile`, `BinaryTime`, `SetGlobalString`, `Invoke` and
+  others. Those with an X in front, such as `XLoadFile`, end the program if they fail.
+- **For programs written for Acorn's compiler**, `<stdio-h>` works as well as `<stdio.h>`, and `OPTIONS="-std=gnu89 -w"` allows C of
+  that age. Acorn's own example `cerat`, from 1986, runs unchanged.
+- `NAME=` and several files in `SOURCE` work as they do for `make program`.
+
+[CambZ](https://github.com/rob-smallshire/cambz), which was written for Panos, needs no stand-in for it here:
+
+	make CPU=amd64 panos-cambz
+
+	cd games
+	cambz advent
+
 `make CPU=amd64 test-panos` types commands at it in Beebium, on a Master and a Model B, and checks what they print.
 
 ## What does not work
 
-- **Programs from the disc**, ours or Acorn's. Acorn's are 32016 machine code, and will only ever run on a 32016.
+- **Acorn's own programs.** They are 32016 machine code, and will only ever run on a 32016.
+- **Sending what a program prints to a file** with Panos's own arguments. Our C library's `stdout` is always the screen.
+- **A program's result.** Panos is told that it worked unless it crashed or used `Stop`, whatever `main` returns.
+- **Handlers for Panos's events and errors, and devices, in a program.** `mos->on_exception` does work.
 - **ADFS drives above 3.** With a hard disc, a floppy is drive 4, so it cannot be reached. Panos's source has this limit.
 - **Events other than Escape**, as our ROM does not pass them on. So the command `watch` shows no keys.
 - **The BBC's memory.** Loading a file there, or saving one from it, is refused.
-- **Where an error was signalled** is given as address 0. For a CPU exception the address is right.
+- **Where an error was signalled** is given as address 0. For a CPU exception the address is right, and in a program it is
+  the one in the linker's map, `build/amd64/programs/NAME.low.map`.
+- **Memory above 16 MB** is not used, as Panos's addresses have 24 bits.
 
 ## How it is made
 
@@ -51,7 +80,11 @@ Some things to try:
 | `start.c` | Panos's `system/system.c`, which starts everything |
 | `machine.c` | Its `system/machine.c`, `system/clock.c` and `io`, which imitate a BBC |
 | `filing.c` | Its `disc/adfs*.c` and `disc/fat*.c`, which read discs themselves |
-| `running.c` | Its `cpu` and `programs`, which interpret 32016 code |
+| `running.c` | Its `cpu` and most of `programs`, which interpret 32016 code |
+| `programs.c` | What would load that code: this loads ours |
+
+A program can be loaded at any address. `make` links it for two, and
+[`make_relocatable.py`](../../tools/make_relocatable.py) adds a table of what differs between them. So a program can also run another.
 
 `panos.mk` has the rules, and says which of Panos's own files are used. They are fetched at a fixed commit. Changes to
 them are offered to their owner, and none are kept here. We give out no copy of Panos: its design and messages are Acorn's.

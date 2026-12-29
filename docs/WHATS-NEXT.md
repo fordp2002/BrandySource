@@ -2,7 +2,7 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.*
 
-**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. All of this is in the Beebium emulator. **Nothing has been tried on real hardware**, so that comes first.
+**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
 
 These are suggestions, in the order that seems best. None has been started.
 

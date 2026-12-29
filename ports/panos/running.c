@@ -4,8 +4,8 @@
  * Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 29 December 2026.
  * Licence: GPL-3.0
  *
- * So far the only programs are the commands that are a part of Panos, in its directory system. programs/running.h
- * describes these procedures. Those that are about programs in 32016 code have nothing to do.
+ * programs/running.h describes these procedures. Those that are about programs in 32016 code have nothing to do. programs.c
+ * has what loads the programs that we do run.
  */
 
 #include <stddef.h>
@@ -13,6 +13,7 @@
 #include "native/run.h"
 #include "panos/way_out.h"
 #include "programs/running.h"
+#include "programs/running_private.h"
 #include "system/prompt.h"
 #include "system/system.h"
 
@@ -51,25 +52,79 @@ void running_end(result_t error)
 	WAY_OUT_TAKE(current.way_out);
 }
 
-/* ---- Programs from files ---- */
+/* ---- What Panos's procedures call, when they are for a program ---- */
 
-/* Panos asks before it takes a file for 32016 code, so this keeps all of them from that */
-bool native_is_program(const void *file, uint32_t length)
+/* link_directory.c copies what it gives to a program's own procedure to the program's stack, for 32016 code cannot reach
+   Panos's. This is instead of that stack. */
+#define COPIES_SIZE 2048
+
+static uint32_t copies[COPIES_SIZE / 4];
+
+struct cpu running_cpu =
 {
-	(void)file;
-	(void)length;
-	return true;
+	.sp = 0
+};
+
+address_t running_push(const void *from, uint32_t size)
+{
+	if (running_cpu.sp == 0)
+	{
+		running_cpu.sp = ADDRESS_OF(copies) + COPIES_SIZE;
+	}
+	if (running_cpu.sp - ADDRESS_OF(copies) < size + 4)
+	{
+		System_RangeError(0);
+	}
+	running_cpu.sp = (running_cpu.sp - size) & ~3;
+	if (from != NULL)
+	{
+		bytes_copy(AT(running_cpu.sp), from, size);
+	}
+	return running_cpu.sp;
 }
 
-result_t native_run(result_t *ended, const void *file, uint32_t length, const struct program_request *request)
+address_t running_push_text(const char *text, uint32_t length)
 {
-	(void)ended;
-	(void)file;
-	(void)length;
-	return Program_Error(PROGRAM_WRONG_FILE, request->file.text, request->file.count);
+	address_t address = running_push(NULL, length + 1);
+	char *to = AT(address);
+	bytes_copy((uint8_t *)to, (const uint8_t *)text, length);
+	to[length] = '\0';
+	return address;
+}
+
+/* The program's procedure is in C, and those here have 3 or 4 arguments */
+uint32_t running_call(address_t procedure, const uint32_t *arguments, uint32_t count, enum running_level level)
+{
+	(void)level;
+	if (count == 3)
+	{
+		return ((uint32_t (*)(uint32_t, uint32_t, uint32_t))AT(procedure))(arguments[0], arguments[1], arguments[2]);
+	}
+	return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))AT(procedure))(arguments[0], arguments[1], arguments[2],
+		arguments[3]);
 }
 
 /* ---- What only 32016 code needs ---- */
+
+/* programs.c does not give a program the procedures that would use these three */
+driver_t running_driver(address_t procedure)
+{
+	(void)procedure;
+	return NULL;
+}
+
+void running_signal(result_t error, uint32_t second)
+{
+	(void)error;
+	(void)second;
+}
+
+uint32_t cpu_load(const struct cpu *cpu, uint32_t address)
+{
+	(void)cpu;
+	(void)address;
+	return 0;
+}
 
 void running_start(void)
 {

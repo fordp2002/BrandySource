@@ -12,7 +12,7 @@ a Raspberry Pi with PiTubeDirect, a Raspberry Pi Pico 2, and the PC's own CPU. T
 was never a mainstream co-processor for the BBC, so everything it runs had to come from here. The 32016 has only the C library, and
 PiTubeDirect has a ROM of its own.
 
-All of this runs today in the [Beebium](https://github.com/rob-smallshire/beebium) emulator. None of it has been tried on real hardware yet.
+All of this runs today in the [Beebium](https://github.com/rob-smallshire/beebium) emulator. None of it has been tested outside Beebium yet.
 
 **[The user guide](docs/USER-GUIDE.md)** covers installing and using it, converting BBC BASIC programs, and writing assembler and C for the co-processor. **[The C library manual](docs/C-LIBRARY.md)** describes every function that a C program can use. **[What's next](docs/WHATS-NEXT.md)** lists what could be done after this.
 
@@ -37,7 +37,7 @@ which CPU it is for:
 | The PC's own CPU | `amd64` | 30 of 30 | 39,200 |
 
 The checks are seven transcripts of games and of tests of a Z-machine, compared with those CambZ expects, and three games played from the
-keyboard, with pictures, saved games and timed keys. They were run in Beebium; nothing has been tried on real hardware yet.
+keyboard, with pictures, saved games and timed keys. They have not been tested outside Beebium yet.
 
 What differs between the CPUs, such as the order of bytes, alignment and where a program is loaded, is dealt with by the
 compilers and by our library and build files. For the fork, CambZ was given a screen, keyboard and clock of its own in place
@@ -137,7 +137,7 @@ about four seconds.
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The user guide, the C library manual, the three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
 | `examples` | Small programs in C and assembler, which the user guide explains |
-| `ports` | What other people's programs need to run on the co-processors: CambZ, and the start of Panos |
+| `ports` | What other people's programs need to run on the co-processors: CambZ, and Panos |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |
 
 ## What does not work

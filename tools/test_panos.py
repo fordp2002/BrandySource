@@ -37,6 +37,7 @@ class Panos(Beeb):
 	def __init__(self, name, **options):
 		stem = os.path.join(OUTPUT, name)
 		files = [f"{CPU_BUILD}/panos/PANOS,PANOS,{LOAD},{LOAD}", f"{CPU_BUILD}/panos/PERROR,!PError"]
+		files += [f"{CPU_BUILD}/tests/panos.rif,{file},{LOAD},{LOAD}" for file in ("_rif.TESTER", "ALONE")]
 		for file, text in (("LONG", LONG_TEXT), ("_cmd.JOB", COMMAND_FILE)):
 			path = f"{stem}-{file}"
 			with open(path, "w", encoding="ascii", newline="") as output:
@@ -50,6 +51,8 @@ class Panos(Beeb):
 			shutil.copytree(MASTER, options["machine"], ignore=shutil.ignore_patterns("lock"), dirs_exist_ok=True)
 		super().__init__(free_port(), stem + ".dat", stem + ".log", prompt=PROMPT, **options)
 		try:
+			self.type("FX202,48")		# Caps lock off
+			self.wait_for(lambda text: "FX" in text and text.endswith(PROMPT))
 			self.type("PANOS")
 			self.wait_for(lambda text: "Type .help" in text and text.endswith("->"))
 		except BaseException:
@@ -84,10 +87,10 @@ def test_files(panos):
 		("mkdir dir", ""),
 		("mkdir dir", ".*already exists.*"),
 		("copy *-text dir.*-copy", ""),
-		("dir", rf"!PError 6298 dir directory hello-text 9 {DATE} job-cmd 63 long \d+ PANOS \d+ plain 9 {DATE}"),
+		("dir", rf"!PError 6298 ALONE \d+ dir directory hello-text 9 {DATE} job-cmd 63 long \d+ PANOS \d+ plain 9 {DATE} TESTER-rif \d+"),
 		("delete dir", ".*(not empty|contains).*"),
 		("cd dir", r"adfs::0\.\$\.dir"),
-		("dir ^...*-*", rf"\^\.hello-text 9 {DATE} \^\.job-cmd 63 \^\.dir\.hello-copy 9 {DATE}"),
+		("dir ^...*-*", rf"\^\.hello-text 9 {DATE} \^\.job-cmd 63 \^\.TESTER-rif \d+ \^\.dir\.hello-copy 9 {DATE}"),
 		("cat hello-copy", "some text"),
 		("rename hello-copy again", ""),
 		("cat ^.dir.again", "some text"),
@@ -175,12 +178,58 @@ def test_quit(panos):
 	panos.wait_for(lambda text: text.endswith("->"))
 
 
+def test_programs(panos):
+	for line, wanted in (
+		("tester", "1::"),
+		("tester one two", "3:one:two"),
+		("tester files work-dat", "files are right"),
+		("tester files store:work", "files are right"),
+		("tester procedures", "procedures are right"),
+		("tester missing", r"Panos is here, and DeleteFile gives -\d+"),
+		("tester leave", ""),
+		("cat left-txt", "left"),
+		("tester nested leave", "Invoke gave no error 0"),
+		("cat open-txt", "before after"),
+		("tester nested \"stop 7\"", "Invoke gave no error 7"),
+		("tester nested crash", r".*Divide by zero.*Invoke gave an error -\d+"),
+		("cat open-txt", "before after"),
+	):
+		panos.try_command(line, wanted)
+	panos.type(".quit")
+	panos.wait_for(lambda text: text.endswith(PROMPT))
+	panos.type("ALONE missing")
+	panos.wait_for(lambda text: re.search(r"Panos is not here, and DeleteFile gives\s-1\n", text, re.IGNORECASE))
+
+
+def test_program_errors(panos):
+	for line, wanted in (
+		("tester x", r"\*\*\* Exception: File 'nothere' not found .*"),
+		("tester crash", r"\*\*\* Exception: Divide by zero trap .* Executing at PC: 16.0*[89A-F][0-9A-F]{3} .*"),
+		("tester handled", "handled: Division by zero.*"),
+		("tester one", "2:one:"),
+		("rename tester-rif good-rif", ""),
+		("save tester-rif not a program", ""),
+		("tester", r"\+\+\+ .*tester.*"),
+		("good one", "2:one:"),
+	):
+		panos.try_command(line, wanted)
+	panos.clear()
+	panos.type("good loop")
+	panos.wait_for(lambda text: text.endswith("looping"))
+	panos.escape()
+	panos.wait_for(lambda text: text.endswith("->"))
+	panos.try_command("echo still here", "still here")
+	for _ in range(4):		# Its memory must be given back
+		panos.try_command("good full", r"got (1024|2048|4096|8192) KB")
+
+
 def few_commands(panos):
 	for line, wanted in (
 		("save a-txt text", ""),
 		("cat a-txt", "text"),
 		("copy PANOS p2", ""),
 		("copy p2 store:p", ""),
+		("tester files work-dat", "files are right"),
 		("echo done", "done"),
 	):
 		panos.try_command(line, wanted)
@@ -193,6 +242,8 @@ TESTS = {
 	"commands": (test_commands, {}),
 	"escape": (test_escape, {}),
 	"quit": (test_quit, {}),
+	"programs": (test_programs, {}),
+	"program_errors": (test_program_errors, {}),
 	"model_b": (few_commands, {"host": "b"}),
 	"small_memory": (few_commands, {"memory": SMALLEST.get(CPU)}),
 }

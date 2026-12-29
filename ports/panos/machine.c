@@ -97,6 +97,7 @@ void handle_exception(const mos_error *error)
 	struct environment place = {0};
 	uint32_t trap = error->number == DIVISION_BY_ZERO ? TRAP_DIVIDE : TRAP_UNDEFINED;
 	mos->on_exception(handle_exception);	/* The next one too */
+	tell_program(error);
 	if (!programs_running())
 	{
 		return;
@@ -107,7 +108,7 @@ void handle_exception(const mos_error *error)
 		program_runner->end(PANOS_ERROR(FACILITY_BBC, -keep_error(error)));
 	}
 	place.valid = KNOWN_PC | KNOWN_MODULE;
-	place.pc = exception_address(error->message);
+	place.pc = address_in_program(exception_address(error->message));
 	place.module = PROGRAMS_MODULE;
 	Handler_Signalled(PANOS_ERROR(0, trap), &place);
 	program_runner->end(PANOS_ERROR(0, trap));

@@ -34,6 +34,14 @@ void start_clock(void);
 /* The CPU's exceptions, for the ROM's on_exception */
 void handle_exception(const mos_error *error);
 
+/* programs.c */
+
+/* Gives an exception to the program that is running, which may not return. If there is none, this does nothing. */
+void tell_program(const mos_error *error);
+
+/* Changes an address inside the program that is running to the one it was linked for. Others stay as they are. */
+address_t address_in_program(address_t address);
+
 /* filing.c: gives Panos the BBC's ADFS as its device "adfs:" */
 result_t start_filing(void);
 

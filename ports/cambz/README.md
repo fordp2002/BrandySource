@@ -26,14 +26,14 @@ Press the space bar after the picture. The games are `ADVENT`, `BALANCE`, `CATSE
   `python3 tools/make_adfs.py build/m68k/brandy.dat zork1.z3,GAMES.ZORK1`, with the BBC not running.
 - Panos keeps a file `NAME-TYPE` as `NAME` in the directory `_TYPE`, and so does this. A story's picture is `_pic.NAME`.
 
-Any of the CPUs will do in place of `m68k`.
+Any of the CPUs will do in place of `m68k`. On `amd64` it can also run [under Panos itself](../panos/README.md), without `panos.c`.
 
 ## What has been tried
 
 CambZ's five transcripts, and the CZECH and Praxix tests of a Z-machine, give the output that CambZ expects on
 an emulated 68030, with and without a 68882, and on a 68000, ARM2, 32016, Pico 2, PiTubeDirect's Native ARM and amd64. On the 68030, `ADVENT`,
 `CURSES` and `ZSNAKE` have also been played a little, with their pictures, and with games saved and `ADVENT`'s restored.
-Nothing has been tried on real hardware.
+Nothing has been tested outside Beebium.
 
 CambZ's own changes have the MIT licence, but no licence is stated for the InfoTaskForce interpreter that it is based on, so neither its
 source nor a compiled copy is kept here.

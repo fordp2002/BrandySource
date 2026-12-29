@@ -15,6 +15,7 @@
 
 #define GLOBAL_STRINGS_SIZE 4096
 #define LEAST_STACK 0xC000
+#define HIGHEST_MEMORY 0x1000000
 #define MODULE_SIZE 16	/* An entry in the 32016's module table */
 
 const mos_api *mos;
@@ -28,13 +29,15 @@ static void put(const char *s)
 	}
 }
 
-/* Panos has all the memory between its own end and the stack, which is a sixteenth of the whole, but at least 48 KB.
+/* Panos has all the memory between its own end and the stack, which is a sixteenth of the whole, but at least 48 KB. Its
+   procedures take only addresses of 24 bits from programs, as that is what a 32016 has, so any memory above is not used.
    Only 32016 programs have modules, so the table that Panos insists on has room for one. */
 static void start_store(address_t program_end)
 {
 	static uint8_t modules[2 * MODULE_SIZE];
-	uint32_t stack_size = (mos->memory_limit - mos->memory_start) / 16;
-	stack_bottom = mos->memory_limit - (stack_size < LEAST_STACK ? LEAST_STACK : stack_size);
+	uint32_t limit = mos->memory_limit < HIGHEST_MEMORY ? mos->memory_limit : HIGHEST_MEMORY;
+	uint32_t stack_size = (limit - mos->memory_start) / 16;
+	stack_bottom = limit - (stack_size < LEAST_STACK ? LEAST_STACK : stack_size);
 	Store_Initialise(ADDRESS_OF(modules), ADDRESS_OF(modules + sizeof(modules)), program_end, stack_bottom);
 }
 

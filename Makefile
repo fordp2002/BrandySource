@@ -34,6 +34,8 @@
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
 #   make panos      gets Panos, Acorn's operating system for the 32016 written again in C, and puts it on the disc. So
 #                   far it has been tried only with CPU=amd64. ports/panos/README.md says more
+#   make panos-program SOURCE=file.c    compiles a C program for Panos's prompt, and puts it on the disc
+#   make panos-cambz puts CambZ on the disc as a program for Panos
 #   make test-panos types commands at Panos in Beebium, and checks what they print
 #   make guide      docs/USER-GUIDE.pdf and docs/C-LIBRARY.pdf, the user guide and the C library's manual to
 #                   print. This needs Chrome or Chromium

@@ -6,7 +6,7 @@
 
 **It can be done on all seven, from one source.** [Panos 1.40 in C](https://github.com/drdpj/panos) is Acorn's operating system for the 32016, rewritten in portable C and tested against the original. This study compiled it with a compiler for each CPU, and ran it on a PC and an emulated 68020.
 
-**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
+**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. **Step 2 is done too:** `hello.c`, Acorn's `cerat` and CambZ run from its prompt. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
 
 | Co-processor | `CPU=` | Compiles | What is special |
 | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ What must change in the project's code, by agreement with its owner (section 8).
 
 **Panos's own procedures**, such as `XOSByte` and `BinaryTime`, come from a header and a small library, with Acorn's names and arguments. CambZ needs six of them. It now gets them from `ports/cambz/panos.c`, which would not be needed.
 
-To settle at the start:
+To settle at the start. **Done:** programs can be moved, so the same file runs with and without Panos, and one can run another. Each is linked for two addresses, and a table of what differs is added to its file:
 
 - **Where programs go.** They are linked for a fixed address, now `&8000` (`&20004000` on a Pico 2). The simplest way is another address for programs made for Panos, as only one number in the link changes. The same file would then not run both with and without Panos.
 - **A program that runs another.** With a fixed address there is one at a time. Programs that can be moved are a later step.
@@ -118,7 +118,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 | --- | --- | --- |
 | 0 | Ask the owner (section 8) | We know whether they would accept patches |
 | 1 | Panos's prompt and commands on `amd64`. **Done** | They work in Beebium on an ADFS disc |
-| 2 | Programs: the table, the header and the library | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
+| 2 | Programs: the table, the header and the library. **Done** | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
 | 3 | `pinative`, `arm2`, `m68k` and `m68kfpu` | The same commands print the same on each |
 | 4 | `ns32016`, then `pico2` | The same |
 | 5 | Acorn's programs on the 32016 | They print the same as on Acorn's Panos |

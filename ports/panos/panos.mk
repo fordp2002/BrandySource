@@ -14,9 +14,12 @@ PANOS_COMMIT := b3ff676cc4273505b4897769a29479d22c8e3a0a
 PANOS_SYSTEM := argument_commands commands disc_commands error_commands pc_device program_events program_module \
 	programs prompt run_commands
 PANOS_DISC := bytes filing_device filing_driver filing_error filing_file filing_name filing_open filing_place
-PANOS_PORT := filing machine running start
+# What programs can call.
+PANOS_LINKS := link_arguments link_directory link_file link_io link_program link_store link_system link_text link_time
+PANOS_PORT := filing machine programs running start
 PANOS_OBJS := $(patsubst $(PANOS)/%.c, $(B)/panos/%.o, $(wildcard $(PANOS)/panos/*.c)) \
-	$(PANOS_SYSTEM:%=$(B)/panos/system/%.o) $(PANOS_DISC:%=$(B)/panos/disc/%.o) $(PANOS_PORT:%=$(B)/panos/port/%.o)
+	$(PANOS_SYSTEM:%=$(B)/panos/system/%.o) $(PANOS_DISC:%=$(B)/panos/disc/%.o) \
+	$(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(PANOS_PORT:%=$(B)/panos/port/%.o)
 
 .PHONY: panos test-panos
 
@@ -31,7 +34,7 @@ $(B)/panos/PERROR: $(PANOS)/tests/error_file.h ports/panos/make_error_file.py
 	@mkdir -p $(@D)
 	python3 ports/panos/make_error_file.py $< $@
 
-test-panos: panos $(if $(ROM_CPU), rom) master
+test-panos: panos $(B)/tests/panos.rif $(if $(ROM_CPU), rom) master
 	$(PYTHON) tools/test_panos.py $(TESTS)
 
 $(PANOS)/.git:
@@ -58,3 +61,60 @@ $(B)/panos/%.o: $(PANOS)/%.c
 $(PANOS_OBJS): $(OWN_COMPILER) arch/$(CPU)/arch.mk ports/panos/panos.mk
 
 -include $(wildcard $(B)/panos/*/*.d)
+
+# Programs that Panos can run. Each is linked for two addresses, so that make_relocatable.py can find what depends on
+# the address. The result also runs without Panos, but then the procedures in panos.h only say that they are missing.
+.PHONY: panos-program panos-cambz
+
+$(B)/panos/library/panos.o: ports/panos/library/panos.c ports/panos/library/panosapi.h
+	@mkdir -p $(@D)
+	$(call compile,-Iinclude -Ilibc/include)
+
+PANOS_BASES := 0x8000 0x18000
+PANOS_LIB_OBJS := $(B)/arch/crt0.o $(B)/panos/library/panos.o $(LIB_OBJS) $(DIV0_OBJ)
+
+%.low: $(PANOS_LIB_OBJS)
+	$(call link_program,$(word 1, $(PANOS_BASES)))
+
+%.high: $(PANOS_LIB_OBJS)
+	$(call link_program,$(word 2, $(PANOS_BASES)))
+
+%.rif: %.low %.high tools/make_relocatable.py
+	python3 tools/make_relocatable.py $*.low $*.high $(PANOS_BASES) $@
+
+.PRECIOUS: %.low %.high
+
+# Programs for Acorn's compiler include <stdio-h>, not <stdio.h>
+PANOS_HEADERS := $(patsubst libc/include/%.h, $(B)/panos/include/%-h, $(wildcard libc/include/*.h))
+
+$(PANOS_HEADERS): $(B)/panos/include/%-h:
+	@mkdir -p $(@D)
+	echo '#include <$*.h>' >$@
+
+$(B)/tests/panos.o: ARCH_INCLUDES += -Iports/panos/library
+$(B)/tests/panos.low $(B)/tests/panos.high: $(B)/tests/panos.o
+
+ifneq ($(SOURCE),)
+$(OWN_OBJS): $(PANOS_HEADERS)
+$(OWN_OBJS): ARCH_INCLUDES += -Iports/panos/library -I$(B)/panos/include $(OPTIONS)
+$(OWN)/$(NAME).low $(OWN)/$(NAME).high: $(OWN_OBJS)
+
+panos-program: $(OWN)/$(NAME).rif | disc
+	python3 tools/make_adfs.py $(B)/brandy.dat $<,_rif.$(NAME),$(DISC_ADDRESS),$(DISC_ADDRESS)
+else
+panos-program:
+	$(error Give the file: make $@ SOURCE=file)
+endif
+
+# CambZ as its author wrote it, for Panos. Only the two names need help, as in ports/cambz/panos.h.
+PANOS_CAMBZ_OBJS := $(CAMBZ_PARTS:%=$(B)/panos/cambz/%.o)
+
+$(PANOS_CAMBZ_OBJS): $(B)/panos/cambz/%.o: $(CAMBZ)/src/%.c
+	@mkdir -p $(@D)
+	$(call compile,-DPANOS_CHECK= -Dstack_base=cz_stack_base -Ilibc/include -std=gnu89 -funsigned-char -w $(BYTE_STRUCTURES))
+
+$(B)/panos/cambz/CAMBZ.low $(B)/panos/cambz/CAMBZ.high: $(PANOS_CAMBZ_OBJS)
+
+panos-cambz: $(B)/panos/cambz/CAMBZ.rif $(SHARED)/venv/.pillow | disc
+	$(SHARED)/venv/bin/python ports/cambz/make_games.py $(B)/brandy.dat $<,GAMES._rif.CAMBZ,$(DISC_ADDRESS),$(DISC_ADDRESS) \
+		$(CAMBZ) $(B)/cambz/pictures
