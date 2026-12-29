@@ -16,8 +16,8 @@ PANOS_SYSTEM := argument_commands commands disc_commands error_commands pc_devic
 PANOS_DISC := bytes filing_device filing_driver filing_error filing_file filing_name filing_open filing_place
 # What programs can call.
 PANOS_LINKS := link_arguments link_directory link_file link_io link_program link_store link_system link_text link_time
-# The ARM2's linker does not leave out what is never called, so it wants what that calls
-PANOS_PORT := filing machine programs running start $(if $(filter arm2, $(CPU)),unused)
+# The linkers of these two do not leave out what is never called, so they want what that calls
+PANOS_PORT := filing machine programs running start $(if $(filter arm2 ns32016, $(CPU)),unused)
 PANOS_OBJS := $(patsubst $(PANOS)/%.c, $(B)/panos/%.o, $(wildcard $(PANOS)/panos/*.c)) \
 	$(PANOS_SYSTEM:%=$(B)/panos/system/%.o) $(PANOS_DISC:%=$(B)/panos/disc/%.o) \
 	$(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(PANOS_PORT:%=$(B)/panos/port/%.o)
@@ -75,7 +75,7 @@ $(B)/panos/library/panos.o: ports/panos/library/panos.c ports/panos/library/pano
 	@mkdir -p $(@D)
 	$(call compile,-Iinclude -Ilibc/include)
 
-PANOS_BASES := 0x8000 0x18000
+PANOS_BASES := 0x8000 0x1A300
 PANOS_LIB_OBJS := $(B)/arch/crt0.o $(B)/panos/library/panos.o $(LIB_OBJS) $(DIV0_OBJ)
 
 %.low: $(PANOS_LIB_OBJS)

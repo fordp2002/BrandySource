@@ -192,4 +192,4 @@ The ROM itself makes three errors, all with number 254: `Bad command` for OSWORD
 
 The tests `api` and `model_b_api` run a C program, `tests/api.c`, that makes most of these calls and compares the results with this document, on a Master 128 and a Model B. `files`, `machine`, `disc` and `programs` use the calls through Brandy.
 
-Not tested directly: a late error from `oswrch`, `osargs` 3 and 255, `osgbpb` 5 to 8, `osfile` 1 to 4, and any filing system but ADFS.
+Not tested directly: a late error from `oswrch`, `osargs` 3 and 255, `osgbpb` 5 to 7, `osfile` 1 to 4, and any filing system but ADFS.

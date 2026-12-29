@@ -335,6 +335,48 @@ static void check_blocks(void)
 	free(block);
 }
 
+/* The files that check_blocks() made are in the directory, and every name is right */
+static void check_names(void)
+{
+	unsigned char names[4 * 11];
+	mos_gbpb block;
+	int found = 0;
+	int wrong = 0;
+	int eof = 0;
+	block.pointer = 0;
+	while (!eof)
+	{
+		const unsigned char *name = names;
+		unsigned int count;
+		block.handle = 0;
+		block.address = (unsigned int)names;
+		block.count = 4;
+		if (mos->osgbpb(8, &block, &eof) != NULL)
+		{
+			wrong++;
+			break;
+		}
+		for (count = 4 - block.count; count != 0; count--)
+		{
+			int length = name[0];
+			int n;
+			if (length == 0 || length > 10)
+			{
+				wrong++;
+				break;
+			}
+			for (n = 1; n <= length; n++)
+			{
+				wrong += name[n] < ' ' || name[n] > '~';
+			}
+			found += length >= 5 && memcmp(name + 1, "BLOCK", 5) == 0 && (length == 5 || name[6] == ' ' || name[6] == '2');
+			name += length + 1;
+		}
+	}
+	check("names that are wrong", wrong, 0);
+	check("names found", found, 2);
+}
+
 /* None of these is a program that this ROM can enter. */
 static void check_foreign(void)
 {
@@ -365,6 +407,7 @@ int main(int argc, char *argv[])
 	check_events();
 	check_files();
 	check_blocks();
+	check_names();
 	check_foreign();
 	printf("BAD %d\n", bad);
 	return bad != 0;

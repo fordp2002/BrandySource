@@ -49,6 +49,10 @@ unsigned int find_memory_limit(void);
 /* Returns the exact CPU, and sets the features: see mosapi.h */
 unsigned int identify_cpu(unsigned int *features);
 
+/* OSGBPB, but for its calls that give names, whose bytes come too fast */
+const mos_error *machine_osgbpb(int a, mos_gbpb *block, int *eof);
+#define MACHINE_OSGBPB machine_osgbpb
+
 void new_code(void *address, unsigned int length);
 
 /* There is no time to spare between the last byte that the host sends before a transfer and the first of the transfer

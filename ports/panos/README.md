@@ -6,7 +6,7 @@ Panos is Acorn's operating system for the 32016 Second Processor. [drdpj has wri
 Here that source is compiled, unchanged, for our co-processors, and uses the real BBC for its screen, keyboard, clock and discs.
 
 **It has its own prompt and commands, and runs C programs that are compiled for the co-processor. That is on
-`CPU=amd64`, `pinative`, `arm2`, `m68k` and `m68kfpu`; the 32016 and Pico 2 are still to come.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
+`CPU=amd64`, `pinative`, `arm2`, `m68k`, `m68kfpu` and `ns32016`; the Pico 2 is still to come.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
 tested outside Beebium. [The study](../../docs/PANOS-STUDY.md) has the plan for the rest.
 
 ## Using it
@@ -62,7 +62,8 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 
 ## What does not work
 
-- **Acorn's own programs.** They are 32016 machine code, and will only ever run on a 32016.
+- **Acorn's own programs.** They are 32016 machine code, and will only ever run on a 32016. Not even there yet: this does not have
+  the loader for them.
 - **Sending what a program prints to a file** with Panos's own arguments. Our C library's `stdout` is always the screen.
 - **A program's result.** Panos is told that it worked unless it crashed or used `Stop`, whatever `main` returns.
 - **Handlers for Panos's events and errors, and devices, in a program.** `mos->on_exception` does work.
@@ -75,6 +76,11 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
   Panos, a C program that only prints must look at `*mos->escape_flag` itself.
 - **Crashes on a Raspberry Pi.** PiTubeDirect stops at an exception until BREAK, so Panos cannot report one. Nor does any ARM
   stop at a division by 0: the answer is 0.
+- **A 32016 with little memory.** Panos takes about 200 KB for itself. With 640 KB all of CambZ's transcripts are right, but
+  a program leaves too little to run another from inside it, which 1 MB allows. With 512 KB CambZ cannot load `advent`, and
+  leaves out its undo in some games. With 256 KB Panos's own commands work, but
+  there is no room for programs, and 128 KB is too little for Panos. If a board has a bank of 512 KB and one of 128,
+  the larger must come first, or Acorn's ROM finds only 128. The 640 KB was a 1 MB board of which Panos was told to use less.
 - **Memory above 16 MB** is not used, as Panos's addresses have 24 bits.
 
 ## How it is made
@@ -86,10 +92,10 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 | `filing.c` | Its `disc/adfs*.c` and `disc/fat*.c`, which read discs themselves |
 | `running.c` | Its `cpu` and most of `programs`, which interpret 32016 code |
 | `programs.c` | What would load that code: this loads ours |
-| `unused.c` | Nothing: the ARM2's linker wants what is mentioned in procedures that are never called |
+| `unused.c` | Nothing: the linkers for the ARM2 and 32016 want what is mentioned in procedures that are never called |
 
 A program can be loaded at any address. `make` links it for two, and
-[`make_relocatable.py`](../../tools/make_relocatable.py) adds a table of what differs between them. So a program can also run another.
+[`make_relocatable.py`](../../tools/make_relocatable.py) adds tables of what differs between them. So a program can also run another.
 
 `panos.mk` has the rules, and says which of Panos's own files are used. They are fetched at a fixed commit. Changes to
 them are offered to their owner, and none are kept here. We give out no copy of Panos: its design and messages are Acorn's.

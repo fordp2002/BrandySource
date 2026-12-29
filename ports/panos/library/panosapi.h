@@ -29,20 +29,21 @@ struct panos_api
 	panos_procedure (*find_procedure)(const char *name);
 };
 
-/* tools/make_relocatable.py puts this at the end of a program's file, after a table of what depends on its address */
+/* tools/make_relocatable.py puts this at the end of a program's file, after two tables of what depends on its address */
 #define RELOCATION_MAGIC 0x636F6C52	/* "Rloc" */
 
 typedef struct relocation_footer relocation_footer;
 
 struct relocation_footer
 {
-	unsigned int table;	/* Where the table is in the file, and also the length of the program itself */
-	unsigned int table_length;
+	unsigned int table;	/* Where the tables are in the file, and also the length of the program itself */
+	unsigned int table_length;	/* Of both */
 	unsigned int base;	/* The address that the program was linked for */
 	unsigned int magic;
 };
 
-/* The table has a byte for each place, which is how far it is from the one before. There the address is a word. */
+/* A table has a byte for each place, which is how far it is from the one before. There the address is a word. In the first
+   table those have the CPU's own order of bytes. In the second they have the other: a 32016 has them in its instructions. */
 #define RELOCATION_END 0
 #define RELOCATION_FAR 255	/* Move on by 254, with nothing to change there */
 

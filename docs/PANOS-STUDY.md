@@ -6,7 +6,7 @@
 
 **It can be done on all seven, from one source.** [Panos 1.40 in C](https://github.com/drdpj/panos) is Acorn's operating system for the 32016, rewritten in portable C and tested against the original. This study compiled it with a compiler for each CPU, and ran it on a PC and an emulated 68020.
 
-**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. **Step 2 is done too:** `hello.c`, Acorn's `cerat` and CambZ run from its prompt. **So is step 3:** all of that works on `pinative`, `arm2`, `m68k` and `m68kfpu` as well, though on the last CambZ was not tried. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
+**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. **Step 2 is done too:** `hello.c`, Acorn's `cerat` and CambZ run from its prompt. **So is step 3:** all of that works on `pinative`, `arm2`, `m68k` and `m68kfpu` as well, though on the last CambZ was not tried. **Of step 4 the 32016 is done**, with CambZ, and the Pico 2 is not. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
 
 | Co-processor | `CPU=` | Compiles | What is special |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ To settle at the start. **Done:** programs can be moved, so the same file runs w
 
 - **Where programs go.** They are linked for a fixed address, now `&8000` (`&20004000` on a Pico 2). The simplest way is another address for programs made for Panos, as only one number in the link changes. The same file would then not run both with and without Panos.
 - **A program that runs another.** With a fixed address there is one at a time. Programs that can be moved are a later step.
-- **On the 32016**, each program brings its own supervisor, which takes over the machine. Under Panos, only Panos should have it.
+- **On the 32016**, each program brings its own supervisor, which takes over the machine. Under Panos, only Panos should have it. **Done:** a program already used the supervisor of the one that started it.
 
 ## 4. The 68000's order of bytes
 
@@ -120,7 +120,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 | 1 | Panos's prompt and commands on `amd64`. **Done** | They work in Beebium on an ADFS disc |
 | 2 | Programs: the table, the header and the library. **Done** | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
 | 3 | `pinative`, `arm2`, `m68k` and `m68kfpu`. **Done** | The same commands print the same on each |
-| 4 | `ns32016`, then `pico2` | The same |
+| 4 | `ns32016` (**done**), then `pico2` | The same |
 | 5 | Acorn's programs on the 32016 | They print the same as on Acorn's Panos |
 | 6 | Better utilities and an editor in C; Acorn's faults corrected | Each is separate, and serves every co-processor |
 

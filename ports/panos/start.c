@@ -14,7 +14,7 @@
 #include "system/programs.h"
 
 #define GLOBAL_STRINGS_SIZE 4096
-#define LEAST_STACK 0xC000
+#define LEAST_STACK 0x6000	/* The most that was seen in use is 12 KB */
 #define HIGHEST_MEMORY 0x1000000
 #define MODULE_SIZE 16	/* An entry in the 32016's module table */
 
@@ -29,7 +29,7 @@ static void put(const char *s)
 	}
 }
 
-/* Panos has all the memory between its own end and the stack, which is a sixteenth of the whole, but at least 48 KB. Its
+/* Panos has all the memory between its own end and the stack, which is a sixteenth of the whole, but at least 24 KB. Its
    procedures take only addresses of 24 bits from programs, as that is what a 32016 has, so any memory above is not used.
    Only 32016 programs have modules, so the table that Panos insists on has room for one. */
 static void start_store(address_t program_end)

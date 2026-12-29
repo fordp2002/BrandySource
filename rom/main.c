@@ -24,6 +24,11 @@ static const mos_error *api_oscli(const char *line);
 static const mos_error *api_osbyte(int a, int *x, int *y, int *carry);
 static void api_on_exception(void (*handler)(const mos_error *error));
 
+/* A machine can have one of its own */
+#ifndef MACHINE_OSGBPB
+#define MACHINE_OSGBPB tube_osgbpb
+#endif
+
 static void (*exception_handler)(const mos_error *error);	/* The program's */
 
 mos_api api =
@@ -44,7 +49,7 @@ mos_api api =
 	tube_osargs,
 	tube_osbget,
 	tube_osbput,
-	tube_osgbpb,
+	MACHINE_OSGBPB,
 	tube_osfind,
 	MEMORY_START,
 	THIS_MACHINE,

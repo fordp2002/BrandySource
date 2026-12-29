@@ -26,7 +26,7 @@ MASTER = os.path.join(BUILD, "master.beebium-machine")
 PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 LOAD = "4000" if CPU == "pico2" else "8000"
 DATE = r"20\d\d-\d\d-\d\d \d\d:\d\d"
-SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1}		# Memory in MB
+SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1, "ns32016": 0.5}		# Memory in MB
 CRASH = "Undefined instruction" if CPU == "arm2" else "Divide by zero"		# What "tester crash" gives
 # What cannot be tried. 1/0 is no exception on an ARM, and PiTubeDirect stops at those that are.
 LEFT_OUT = {"arm2": "crash", "pinative": ".*crash|tester handled"}.get(CPU, "$")
@@ -233,16 +233,17 @@ def test_program_errors(panos):
 	panos.wait_for(lambda text: text.endswith("->"))
 	panos.try_command("echo still here", "still here")
 	for _ in range(4):		# Its memory must be given back
-		panos.try_command("good full", r"got (1024|2048|4096|8192) KB")
+		panos.try_command("good full", r"got (256|512|1024|2048|4096|8192) KB")
 
 
 def few_commands(panos):
 	for line, wanted in (
 		("save a-txt text", ""),
 		("cat a-txt", "text"),
-		("copy PANOS p2", ""),
-		("copy p2 store:p", ""),
 		("tester files work-dat", "files are right"),
+		("copy PANOS p2", ""),
+		("copy ALONE store:p", ""),
+		("tester files store:work", "files are right"),
 		("echo done", "done"),
 	):
 		panos.try_command(line, wanted)

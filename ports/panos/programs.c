@@ -24,7 +24,8 @@
 #define LONGEST_COMMAND 512
 #define LONGEST_MESSAGE 200
 #define ROOM_BELOW_STACK 0x2100	/* Panos's heap keeps nearly this much free there */
-#define LEAST_RESERVE 0x10000	/* What Panos keeps for itself while a program runs, or an eighth if that is more */
+#define LEAST_RESERVE 0x8000	/* What Panos keeps for itself while a program runs */
+#define ROOM_FOR_TWO 0x80000	/* With this much free it keeps a quarter, so that the program can run another */
 #define LEAST_SPACE 0x10000	/* For a program's variables, heap and stack */
 #define CLOSE 0	/* OSFIND */
 #define OPEN_TO_READ 0x40
@@ -445,11 +446,23 @@ bool native_is_program(const void *file, uint32_t length)
 	return true;
 }
 
-static uint32_t get_word(const uint8_t *from)
+/* Adds to a word that has the CPU's own order of bytes, or the other */
+static void add_to_word(uint8_t *at, uint32_t distance, bool swapped)
 {
+	uint8_t bytes[4];
 	uint32_t word;
-	bytes_copy((uint8_t *)&word, from, sizeof(word));
-	return word;
+	uint32_t n;
+	for (n = 0; n < sizeof(word); n++)
+	{
+		bytes[n] = at[swapped ? 3 - n : n];
+	}
+	bytes_copy((uint8_t *)&word, bytes, sizeof(word));
+	word += distance;
+	bytes_copy(bytes, (const uint8_t *)&word, sizeof(word));
+	for (n = 0; n < sizeof(word); n++)
+	{
+		at[swapped ? 3 - n : n] = bytes[n];
+	}
 }
 
 /* Finds the end of a file that tools/make_relocatable.py has made. Returns NULL if it is not one, or if it is for another
@@ -469,8 +482,9 @@ static const relocation_footer *find_footer(const uint8_t *file, uint32_t length
 	return footer;
 }
 
-/* Changes every address in the program by the same amount. They can be anywhere, not only at a multiple of 4. */
-static bool relocate(uint8_t *program, uint32_t length, const uint8_t *table, uint32_t distance)
+/* Changes every address in one of the tables by the same amount. They can be anywhere, not only at a multiple of 4.
+   Returns where the table ends, or NULL if it is wrong. */
+static const uint8_t *relocate(uint8_t *program, uint32_t length, const uint8_t *table, uint32_t distance, bool swapped)
 {
 	uint32_t at = 0;
 	for (; *table != RELOCATION_END; table++)
@@ -481,24 +495,22 @@ static bool relocate(uint8_t *program, uint32_t length, const uint8_t *table, ui
 		}
 		else
 		{
-			uint32_t word;
 			at += *table;
-			if (at > length - sizeof(word))
+			if (at > length - 4)
 			{
-				return false;
+				return NULL;
 			}
-			word = get_word(program + at) + distance;
-			bytes_copy(program + at, (const uint8_t *)&word, sizeof(word));
+			add_to_word(program + at, distance, swapped);
 		}
 	}
-	return true;
+	return table + 1;
 }
 
 /* Gets nearly all the memory that is left, which is in one piece above the rest of the heap */
 static result_t allocate(address_t *address, uint32_t *size)
 {
 	uint32_t left = stack_bottom - Store_CurrentHeapEnd;
-	uint32_t reserve = left / 8 > LEAST_RESERVE ? left / 8 : LEAST_RESERVE;
+	uint32_t reserve = left >= ROOM_FOR_TWO ? left / 4 : LEAST_RESERVE;
 	if (left < reserve + ROOM_BELOW_STACK)
 	{
 		return PANOS_ERROR(FACILITY_STORE, STORE_FULL);
@@ -536,13 +548,16 @@ static result_t start(result_t *ended, address_t block, uint32_t size, const uin
 {
 	address_t address = (block + 15) & ~15;
 	uint8_t *program = AT(address);
+	const uint8_t *table = file + footer->table;
+	const uint8_t *end = table + footer->table_length;
 	uint32_t n;
 	if (size < footer->table + LEAST_SPACE)
 	{
 		return PANOS_ERROR(FACILITY_STORE, STORE_FULL);
 	}
 	bytes_copy(program, file, footer->table);
-	if (!relocate(program, footer->table, file + footer->table, address - footer->base))
+	table = relocate(program, footer->table, table, address - footer->base, false);
+	if (table == NULL || table == end || relocate(program, footer->table, table, address - footer->base, true) == NULL)
 	{
 		return Program_Error(PROGRAM_WRONG_FILE, request->file.text, request->file.count);
 	}

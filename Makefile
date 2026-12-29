@@ -13,7 +13,7 @@
 #                   the PC's own CPU, and needs only the PC's GCC. CPU=pinative is for
 #                   PiTubeDirect's Native ARM, a real co-processor on a Raspberry Pi. It has no
 #                   CoPro ROM. CPU=pico2 is for a Raspberry Pi Pico 2, so far only in the emulator.
-#                   CPU=ns32016 is for Acorn's 32016, and has only the C library: "make program" and "make cambz". It
+#                   CPU=ns32016 is for Acorn's 32016, and has the C library and Panos, but no BASIC. It
 #                   needs the compiler that tools/build_gcc_ns32k.sh builds
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
@@ -33,7 +33,7 @@
 #   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
 #   make panos      gets Panos, Acorn's operating system for the 32016 written again in C, and puts it on the disc.
-#                   Not yet for the 32016 or Pico 2. ports/panos/README.md says more
+#                   Not yet for the Pico 2. ports/panos/README.md says more
 #   make panos-program SOURCE=file.c    compiles a C program for Panos's prompt, and puts it on the disc
 #   make panos-cambz puts CambZ on the disc as a program for Panos
 #   make test-panos types commands at Panos in Beebium, and checks what they print
