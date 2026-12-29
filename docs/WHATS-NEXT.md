@@ -2,13 +2,13 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.*
 
-**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. [Panos](PANOS-PORT.md) runs on all seven too. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
+**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. [Panos](PANOS-PORT.md) runs on all seven too. All of this is in the Beebium emulator. The 32016's part has also run [on a real BBC Master](PANOS-ON-A-MASTER.md) with an FPGA co-processor. **Nothing else has been tested outside Beebium**, so that comes first.
 
 These are suggestions, in the order that seems best. Panos has [a list of its own](PANOS-PORT.md#what-is-left).
 
 | | What | What it needs |
 | --- | --- | --- |
-| 1 | [Try it on real hardware](#1-try-it-on-real-hardware) | A BBC with a Raspberry Pi, or a 32016 board |
+| 1 | [Try it on real hardware](#1-try-it-on-real-hardware) | A BBC with a Raspberry Pi, or with Acorn's 32016 board |
 | 2 | [A first release](#2-a-first-release) | Only software |
 | 3 | [Finish the Pico 2](#3-finish-the-pico-2) | A Pico 2 wired to a Tang Nano 20K |
 | 4 | [Settle the program interface](#4-settle-the-program-interface) | The results of 1 |
@@ -24,7 +24,7 @@ These are suggestions, in the order that seems best. Panos has [a list of its ow
 
 Note the model of Pi, the version of PiTubeDirect and the BBC's disc system with the results.
 
-**A real 32016 board is the hardest test.** The CPU is only just fast enough to keep up with a disc, so the code depends on exact timing, which an emulator may not copy faithfully. Load and save large files many times and compare them. The Tube's transfers of two bytes at a time (types 2 and 3) have not been tested on the 32016 even in the emulator.
+**Acorn's own 32016 board is the hardest test.** The FPGA co-processor's 32016, on which [most has been tested](PANOS-ON-A-MASTER.md), is several times faster. The CPU is only just fast enough to keep up with a disc, so the code depends on exact timing, which an emulator may not copy faithfully. Load and save large files many times and compare them. The Tube's transfers of two bytes at a time (types 2 and 3) have not been tested on the 32016 even in the emulator.
 
 ## 2. A first release
 

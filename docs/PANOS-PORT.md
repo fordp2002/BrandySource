@@ -4,7 +4,7 @@
 
 Panos is the operating system that Acorn wrote for its 32016 Second Processor. [drdpj has written version 1.40 again in C](https://github.com/drdpj/panos). **That source, unchanged, now runs on all seven of our co-processors, and runs C programs that are compiled for each.** No 32016 code is interpreted.
 
-All of this was in the Beebium emulator. Nothing has been tested outside it.
+It was tested in the Beebium emulator. **It has also run on a real BBC Master**, from a floppy, with the 32016 of an FPGA co-processor. [What was tested there](PANOS-ON-A-MASTER.md) has a document of its own. The other co-processors have not been tested outside Beebium.
 
 [ports/panos](../ports/panos/README.md) says how to build and use it. This document is about how it works, what went wrong on the way, and what is left. [The study](PANOS-STUDY.md) is what was planned before it.
 
@@ -44,6 +44,9 @@ All 10 tests were run on all seven after the last change. CambZ's transcripts we
 | No address on a Pico 2 worked | Panos's own source, which expects a 32016 | It cuts addresses from programs to 24 bits, and that memory begins at `&20000000`. A header of ours changes the limit when those files are compiled, so the source stays as it is |
 | Programs on a Pico 2 stopped at their first instruction | Our loader | Thumb code has to be entered at its address with 1 added |
 | Panos took too much memory on a small machine | Our start-up code for Panos | It had 48 KB of stack. The most seen in use was 12, so it now has 24 |
+| Saved files had bytes missing or in the wrong order on the real Master | The FPGA co-processor's Tube | Its register 3 holds one byte for the BBC where Acorn's chip holds two. The supervisor now finds out which it is when it starts |
+| Arithmetic gave 0 on the real Master | The FPGA co-processor, whose 32016 had no room for a 32081 | `CPU=ns32016soft` does it in software, and other programs stop with a message |
+| Panos did not know drive 4, the floppy when there is a hard disc | Panos's own source, which has four drives | A header of ours, made from its own when Panos is built, has eight |
 | ESCAPE does not stop `cat` or `type` until the whole file has been printed | Panos's own source | Nothing yet: it is a change to offer to its owner |
 
 GCC 15 also has [a fault](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=123853) that can make wrong code for the 68000. A compiler option avoids it.
@@ -75,7 +78,7 @@ It has 496 KB for Panos and programs. A program gets 291 KB of that for its code
 ## What is left
 
 1. **A real Pico 2.** The part of our ROM that joins one to the Tube [is still to be written](PLAN-PICO2.md).
-2. **A real 32016 board.** It needs ADFS and a hard disc, or something that acts as one. The names of files are worth watching, as the fault above depended on exact timing.
+2. **A hard disc on the real Master.** [A Pi1MHz can be one](PI1MHZ-STUDY.md). From a floppy each command that is not built in takes about 22 seconds to find. Acorn's own 32016 board has not been tested either, and is slower than the FPGA's, so the names of files are worth watching there.
 3. **A first change for Panos's owner**: ESCAPE in `cat` and `type`. It needs a fork to send it from. [Our question](https://github.com/drdpj/panos/issues/1), whether they accept such changes, had no answer when last looked at.
 4. **Smaller gaps.** What a program prints always goes to the screen. Panos does not see what `main` returns. Programs cannot have handlers for Panos's events, or devices of their own.
 
