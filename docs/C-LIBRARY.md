@@ -93,7 +93,7 @@ extern const mos_api *mos;
 
 **What it has from later standards and from Unix:**
 
-- `snprintf`, `vsnprintf`, `vscanf`, `vsscanf`, `vfscanf`, `strtoll`, `strtoull`, `va_copy`, `stdint.h`, and `%lld` and `%zu` in `printf`.
+- `snprintf`, `vsnprintf`, `vscanf`, `vsscanf`, `vfscanf`, `strtoll`, `strtoull`, `va_copy`, `stdbool.h`, `stdint.h`, and `%lld` and `%zu` in `printf`.
 - `copysign`, `trunc`, `scalbn`, `isnan`, `isinf`, `isfinite`, `isnormal`, `INFINITY`, `M_PI` and `M_PI_2`.
 - `strdup`, `strnlen`, `strcasecmp`, `strncasecmp`, `sigsetjmp`, `siglongjmp`, `sleep`, `usleep` and `getpid`.
 - `largest_free_block`, which is our own.
@@ -677,9 +677,9 @@ These have C89's names for the ranges of the types, such as `INT_MAX`, `CHAR_BIT
 
 `va_list`, `va_start`, `va_arg`, `va_end` and `va_copy`, for functions with a varying number of arguments.
 
-### stddef.h and stdint.h
+### stdbool.h, stddef.h and stdint.h
 
-`stddef.h` has `size_t`, `ptrdiff_t`, `NULL` and `offsetof`. `stdint.h` has `int8_t`, `int16_t`, `int32_t`, `int64_t`, `intptr_t`, and the same with a `u` in front. Their limits, such as `INT32_MAX`, are not there.
+`stddef.h` has `size_t`, `ptrdiff_t`, `NULL` and `offsetof`. `stdint.h` has `int8_t`, `int16_t`, `int32_t`, `int64_t`, `intptr_t`, and the same with a `u` in front. Of their limits it has those of the 32 and 64-bit types, such as `INT32_MAX`. `stdbool.h` has `bool`, `true` and `false`.
 
 ### unistd.h
 
