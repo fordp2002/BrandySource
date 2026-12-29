@@ -17,7 +17,7 @@ PANOS_DISC := bytes filing_device filing_driver filing_error filing_file filing_
 # What programs can call.
 PANOS_LINKS := link_arguments link_directory link_file link_io link_program link_store link_system link_text link_time
 # The linkers of these two do not leave out what is never called, so they want what that calls
-PANOS_PORT := filing machine programs running start $(if $(filter arm2 ns32016, $(CPU)),unused)
+PANOS_PORT := filing machine programs running start $(if $(filter arm2 ns32016%, $(CPU)),unused)
 PANOS_OBJS := $(patsubst $(PANOS)/%.c, $(B)/panos/%.o, $(wildcard $(PANOS)/panos/*.c)) \
 	$(PANOS_SYSTEM:%=$(B)/panos/system/%.o) $(PANOS_DISC:%=$(B)/panos/disc/%.o) \
 	$(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(PANOS_PORT:%=$(B)/panos/port/%.o)
@@ -50,7 +50,7 @@ $(B)/panos/PANOS: $(B)/arch/crt0.o $(PANOS_OBJS) $(B)/libc/string.o $(B)/libc/di
 PANOS_FLAGS := -fno-builtin -Ilibc/include
 
 # GCC 3.4.6 is older than the C that Panos is written in, but has nearly all that it uses
-PANOS_FLAGS += $(if $(filter arm2 ns32016, $(CPU)),-std=gnu99 -D_Noreturn=,-std=gnu11)
+PANOS_FLAGS += $(if $(filter arm2 ns32016%, $(CPU)),-std=gnu99 -D_Noreturn=,-std=gnu11)
 
 # Panos takes only addresses of 24 bits from programs, and the Pico 2 has no memory there
 ifeq ($(CPU),pico2)

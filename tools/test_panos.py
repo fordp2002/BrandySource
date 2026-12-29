@@ -26,7 +26,7 @@ MASTER = os.path.join(BUILD, "master.beebium-machine")
 PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 LOAD = "4000" if CPU == "pico2" else "8000"
 DATE = r"20\d\d-\d\d-\d\d \d\d:\d\d"
-SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1, "ns32016": 0.5}		# Memory in MB
+SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1, "ns32016": 0.5, "ns32016soft": 0.5}		# Memory in MB
 CRASH = "Undefined instruction" if CPU in ("arm2", "pico2") else "Divide by zero"		# What "tester crash" gives
 PROGRAM = "0*[4-9A-F][0-9A-F]{3}" if CPU == "pico2" else "0*[89A-F][0-9A-F]{3}"		# Its addresses, of 24 bits
 # What cannot be tried. 1/0 is no exception on an ARM, and PiTubeDirect stops at those that are.

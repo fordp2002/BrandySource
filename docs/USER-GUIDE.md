@@ -443,7 +443,7 @@ Acorn's 32016 Second Processor has the same library, but no BASIC. Build its com
 	make CPU=ns32016 program SOURCE=examples/hello.c
 	make CPU=ns32016 run
 
-The BBC starts with `Pandora 32000`, which is the board's own ROM. Type `HELLO Simon` at its `*` prompt. Pandora only loads the program, which then runs without it and has the whole machine. The prompt returns when the program ends. The manual has [the details and the limits](C-LIBRARY.md#the-32016).
+The BBC starts with `Pandora 32000`, which is the board's own ROM. Type `HELLO Simon` at its `*` prompt. Pandora only loads the program, which then runs without it and has the whole machine. The prompt returns when the program ends. For an FPGA co-processor, whose 32016 has no floating point unit, use `CPU=ns32016soft` instead. The manual has [the details and the limits](C-LIBRARY.md#the-32016).
 
 ### Using the BBC
 

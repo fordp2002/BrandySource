@@ -714,13 +714,15 @@ ESCAPE does not end a wait.
 
 **The program has the machine to itself.** The board's own ROM, Acorn's Pandora, is what loads it from the disc. The start-up code then takes over everything: the interrupts and other exceptions, the stacks and the Tube. While the program runs, nothing calls Pandora. When it ends, it gives the machine back, and Pandora's `*` prompt returns.
 
-- **What our ROM does on the others is part of each program here**, and takes 12 KB of it. It is in memory below `&8000`.
+- **What our ROM does on the others is part of each program here**, and takes 12 KB of it, or 6 KB without a 32081. It is in memory below `&8000`.
 - **A program started from another**, with `system`, replaces it, as on the other co-processors.
 - **Memory** goes from `&8000` to about `&FF9BC`. The rest is Pandora's, and is kept as it was.
 - **An `int` can be at any address**, but it is slower to reach at an odd one.
 - **Infinity, what is not a number, and the very smallest numbers** work as on the others. The 32081 cannot do these itself, so software does, and that is much slower.
 - **While a file is read or written, events wait.** The CPU is only just fast enough to keep up with a disc, so it does nothing else during that time.
-- **It has only run in the emulator**, not on a real board.
+- **It has run on a real BBC Master**, with the 32016 of an FPGA co-processor, but not on Acorn's own board.
+
+**`CPU=ns32016soft` is for a 32016 without a 32081**, and is otherwise the same. The FPGA co-processor's 32016 needs it: that chip had no room for the arithmetic, so there most floating point instructions give 0. Software does the work instead, and gives the same results to the last bit, but the library's tests of arithmetic take about three times as long. These programs also run where there is a 32081, which they do not use. A program for `CPU=ns32016` checks when it starts, and stops with `Needs a 32081, or to be compiled with CPU=ns32016soft`.
 
 ## 12. Index
 

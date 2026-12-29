@@ -1,4 +1,4 @@
-# setjmp.s - setjmp and longjmp for the 32016 and 32081
+# setjmp.s - setjmp and longjmp for the 32016, with a 32081 or without
 #
 # Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.
 # Licence: GPL-3.0
@@ -17,8 +17,10 @@ _setjmp:
 	sprd	fp,20(r0)
 	sprd	sp,24(r0)
 	movd	r1,28(r0)
+	.if	FPU
 	movl	f4,32(r0)
 	movl	f6,40(r0)
+	.endif
 	movqd	0,r0
 	jump	0(r1)
 
@@ -36,7 +38,9 @@ _longjmp:
 	movd	16(r1),r7
 	lprd	fp,20(r1)
 	lprd	sp,24(r1)
+	.if	FPU
 	movl	32(r1),f4
 	movl	40(r1),f6
+	.endif
 	movd	28(r1),r1
 	jump	0(r1)

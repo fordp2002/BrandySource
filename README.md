@@ -94,7 +94,8 @@ tried on a real one yet. [How to use it](docs/PITUBEDIRECT.md) is in its own doc
 `CPU=ns32016` is for C programs on Acorn's 32016 Second Processor. There is no Brandy for it and no ROM of ours: Acorn's Pandora
 loads a program, which then runs on the bare machine. Build its compiler once with `tools/build_gcc_ns32k.sh ../working`. Then
 `make CPU=ns32016 program SOURCE=file.c`, `cambz`, `test` and `run` work as for the others. It passes the library's tests in the
-emulator, but has not been tried on a real board. [The manual](docs/C-LIBRARY.md#the-32016) says what is different.
+emulator. `CPU=ns32016soft` is the same without floating point instructions, for the 32016 of an FPGA co-processor, and has run on a real
+BBC Master with one. Acorn's own board has not been tried. [The manual](docs/C-LIBRARY.md#the-32016) says what is different.
 
 `make fetch` puts its clones in `../working`, beside this directory. For another version of Beebium
 give `BEEBIUM_VERSION=...`; only 0.27.0 has been tried.
@@ -128,7 +129,7 @@ about four seconds.
 | `rom` | The CoPro ROM: the Tube protocol, the MOS calls and a `*` prompt |
 | `include/mosapi.h` | The calls the ROM offers to programs |
 | `libc` | A small C library over those calls: standard C, without locales and wide characters |
-| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, `arch/ns32016` for Acorn's 32016, and `arch/amd64` for the PC's own CPU |
+| `arch` | What is only for one CPU: start-up and interrupt code, addresses, arithmetic and how to build. `arch/arm2`, `arch/m68k` for the 68000, `arch/m68kfpu` for one of its family with a 68882, `arch/pinative` for PiTubeDirect, `arch/pico2` for a Raspberry Pi Pico 2, `arch/ns32016` for Acorn's 32016, `arch/ns32016soft` for one without a 32081, and `arch/amd64` for the PC's own CPU |
 | `beebium/tube-68000` | A 68000, 68010, 68020 or 68030 co-processor for Beebium, with a 68882 if you like. The CPU is [Moira](https://github.com/dirkwhoffmann/Moira) |
 | `beebium/tube-amd64` | A co-processor for Beebium that is the PC's own CPU, through Linux's KVM |
 | `beebium/tube-pi` | A Raspberry Pi as a co-processor for Beebium, which runs PiTubeDirect's own software |

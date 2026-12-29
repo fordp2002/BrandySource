@@ -1,4 +1,4 @@
-# arch.mk - how to build for a bare 32016 with a 32081: its compiler, linker and supervisor
+# arch.mk - how to build for a bare 32016: its compiler, linker and supervisor
 #
 # Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.
 # Licence: GPL-3.0
@@ -16,13 +16,15 @@ LINK := $(TOOLS)/ns32k-pc532-netbsd-ld -N
 AR := $(TOOLS)/ns32k-pc532-netbsd-ar
 OBJCOPY := $(TOOLS)/ns32k-pc532-netbsd-objcopy
 
-ARCH := -m32032 -m32081
+# With a 32081 floating point unit. arch/ns32016soft is without, and sets FPU to 0. The assembler files can test it.
+FPU ?= 1
+ARCH := -m32032 $(if $(filter 1, $(FPU)),-m32081,-msoft-float) -Wa,--defsym,FPU=$(FPU)
 FAST_FLAGS :=
 ROM_CPU :=
 HAS_BRANDY :=
 API_BASE := 0x80000
 
-# GCC's own library has arithmetic with 64-bit whole numbers. Its floating point is only for the supervisor.
+# GCC's own library has arithmetic with 64-bit whole numbers. With a 32081, its floating point is only for the supervisor.
 LIBGCC := $(shell $(CC) $(ARCH) -print-libgcc-file-name)
 RUNTIME_OBJS := $(B)/arch/sqrt.o
 DIV0_OBJ :=
@@ -46,7 +48,7 @@ truncate -s %256 $@
 endef
 
 SUPERVISOR := $(B)/supervisor
-SUPERVISOR_OBJS := $(addprefix $(B)/supervisor-parts/, start.o tube.o main.o machine.o float.o)
+SUPERVISOR_OBJS := $(addprefix $(B)/supervisor-parts/, start.o tube.o main.o machine.o $(if $(filter 1, $(FPU)),float.o))
 
 $(B)/supervisor-parts/%.o: arch/ns32016/%.s arch/ns32016/memory.inc
 	@mkdir -p $(@D)

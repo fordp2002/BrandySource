@@ -9,7 +9,7 @@
 # Everything runs in supervisor mode. Programs have the stack SP1. Traps and interrupts have SP0, which the CPU
 # chooses by itself. The Tube's IRQ is the CPU's INT, and its NMI the CPU's NMI, which nothing can turn off.
 #
-# C code keeps R3 to R7, F4 to F7 and FP, and gives a result in R0.
+# C code keeps R3 to R7, F4 to F7 and FP, and gives a result in R0. FPU is 1 for a 32016 with a 32081, and 0 for one without.
 
 	.include "arch/ns32016/memory.inc"
 	.set	TUBE_STATUS_2, 0xFFFFF4
@@ -71,7 +71,9 @@ start:
 	lprd	intbase,r0
 	addr	@MODULE,r0
 	lprw	mod,r0
+	.if	FPU
 	setcfg	[f]
+	.endif
 	movqd	0,r0
 	lprd	fp,r0
 	bsr	_rom_main
@@ -107,7 +109,11 @@ handlers:
 	.long	irq_entry
 	.long	nmi_read_1
 	.long	bad_0
+	.if	FPU
 	.long	float_entry
+	.else
+	.long	bad_1
+	.endif
 	.long	bad_2
 	.long	svc_entry
 	.long	bad_4
@@ -163,6 +169,7 @@ bad:
 
 # The 32081 has refused an instruction. float.c obeys it instead, with the registers in the order of its structure.
 # It gives 0 if that is not an instruction that it knows.
+	.if	FPU
 float_entry:
 	movl	f6,tos
 	movl	f4,tos
@@ -191,6 +198,7 @@ float_entry:
 	movl	tos,f6
 	beq	bad_1
 	rett	0
+	.endif
 
 # The Tube's IRQ: tube.c does the work. If it returns non-zero, the host has reported an error, so the operating system
 # call under way will get no answer: go back to where that call began, with interrupts on.

@@ -31,9 +31,29 @@ unsigned int find_memory_limit(void)
 	return memory_end & ~3;
 }
 
+#ifdef __ns32081__
+/* The FPGA co-processor's 32016 obeys these instructions, but the answers are all 0. Only moves work. */
+static int has_fpu(void)
+{
+	static volatile float two = 2;
+	static volatile float three = 3;
+	union
+	{
+		float value;
+		unsigned int word;
+	} product;
+	product.value = two * three;
+	return product.word == 0x40C00000;
+}
+#endif
+
 unsigned int identify_cpu(unsigned int *features)
 {
-	*features = FEATURE_FPU;
+#ifdef __ns32081__
+	*features = has_fpu() ? FEATURE_FPU : 0;
+#else
+	*features = 0;
+#endif
 	return 32016;
 }
 

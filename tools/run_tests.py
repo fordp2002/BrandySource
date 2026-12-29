@@ -32,9 +32,9 @@ OUTPUT = os.path.join(CPU_BUILD, "test" if MODEL == {"m68kfpu": "68030", "pinati
 TESTS = os.path.join(ROOT, "tests")
 MASTER = os.path.join(BUILD, "master.beebium-machine")
 # The byte order, the kind of CPU and the calling convention that a program's header has
-HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2), "pinative": ("<", 40, 0), "pico2": ("<", 40, 3), "ns32016": ("<", 97, 0)}[CPU]
+HEADER = {"arm2": ("<", 40, 1), "m68k": (">", 4, 0), "m68kfpu": (">", 4, 0), "amd64": ("<", 62, 2), "pinative": ("<", 40, 0), "pico2": ("<", 40, 3), "ns32016": ("<", 97, 0), "ns32016soft": ("<", 97, 0)}[CPU]
 # The least and the most memory it can have, in MB
-MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200), "pico2": (0.5, 0.5), "ns32016": (1, 1)}[CPU]
+MEMORY_SIZES = {"arm2": (2, 4), "m68k": (1, 16), "m68kfpu": (1, 16), "amd64": (4, 64), "pinative": (200, 200), "pico2": (0.5, 0.5), "ns32016": (1, 1), "ns32016soft": (1, 1)}[CPU]
 PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 # The first Raspberry Pi and the Pico 2 take the smallest numbers as 0, so their results are in files of their own.
 # But the Pico 2 does that only with doubles
@@ -42,8 +42,9 @@ FLUSH = "-flush" if (CPU == "pinative" and MODEL == "1") or CPU == "pico2" else 
 SINGLES = ("float ", "single ")		# The tests' names for the others
 # Where files say that they load: programs, the test of the ROM's calls, and those that are not programs. A Pico 2's
 # RAM is not at 0, but its ROM allows for that. The 32016 has only 1 MB
-LOAD, LOAD_API, LOAD_OTHERS = {"pico2": ("4000", "40000", "60000"), "ns32016": ("8000", "80000", "60000")}.get(CPU, ("8000", "100000", "80000"))
-BRANDY = CPU != "ns32016"		# It has only the C library
+LOAD, LOAD_API, LOAD_OTHERS = {"pico2": ("4000", "40000", "60000"), "ns32016": ("8000", "80000", "60000"), "ns32016soft": ("8000", "80000", "60000")}.get(CPU, ("8000", "100000", "80000"))
+BRANDY = not CPU.startswith("ns32016")		# It has only the C library
+ARITHMETIC_TIME = 400 if CPU == "ns32016soft" else 100		# In seconds. Software for it is slow at 6 MHz
 # The tests of that
 LIBRARY_TESTS = ("arith", "api", "model_b_api", "floppy_api", "clib", "cstandard", "floppy_clib", "clibmath")
 DISC_FILES = []		# Made once, as several tests make discs from them at the same time
@@ -142,7 +143,7 @@ def expect_in(what, got, wanted):
 def test_arith(beeb):
 	"""The compiler's arithmetic and printf() give what they give on a PC."""
 	beeb.type("ARITH")
-	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"), 100)
+	text = beeb.wait_for(lambda text: "printf" in text and text.endswith("*"), ARITHMETIC_TIME)
 	expect("arith", re.findall(r"^\S.* [0-9A-F]{8}$", text, re.M), read_results("arith"))
 
 
@@ -150,7 +151,7 @@ def test_api(beeb):
 	"""api.c: the ROM's calls, their errors, and refusing programs that are not for it."""
 	beeb.type("API HERE")
 	expect_in("api", beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M), 100), "BAD 0")
-	if CPU in ("pinative", "ns32016"):
+	if CPU in ("pinative", "ns32016", "ns32016soft"):
 		return		# What has the prompt enters whatever it is given
 	beeb.type("FOREIGN")
 	beeb.wait_for("Not a program for this co-processor")
@@ -186,7 +187,7 @@ def test_cstandard(beeb):
 	beeb.type("CSTANDARD")
 	text = beeb.wait_for(lambda text: re.search(r"^BAD \d+$", text, re.M) and text.endswith("*"), 60)
 	expect_in("cstandard", text, "BAD 0\n" + PROMPT)
-	expect_in("division by 0", text, f"DIVISIONS CAUGHT {2 if CPU in ('m68k', 'm68kfpu', 'amd64', 'ns32016') else 0}\n")
+	expect_in("division by 0", text, f"DIVISIONS CAUGHT {2 if CPU in ('m68k', 'm68kfpu', 'amd64', 'ns32016', 'ns32016soft') else 0}\n")
 	beeb.type("CSTANDARD KEYS")
 	beeb.wait_for("Line? ".rstrip())
 	beeb.type("HELLO THERE")
@@ -223,7 +224,7 @@ def test_clibmath(beeb):
 	"""The library's mathematical functions give what they give on a PC, to the last bit. An FPU's own
 	functions are rounded better than the library's."""
 	beeb.type("CLIBMATH")
-	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), 100)
+	text = beeb.wait_for(lambda text: "parts" in text and text.endswith("*"), ARITHMETIC_TIME)
 	expect("clibmath", re.findall(r"^\w+(?: [0-9A-F]{8}){2,3}$", text, re.M), read_results("clibmath-fpu" if CPU == "m68kfpu" else "clibmath"))
 
 

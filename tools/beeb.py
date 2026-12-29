@@ -34,9 +34,9 @@ def server_command(port, disc, machine=None, floppy=None, memory=None, host="mas
 	turn_on_gxr() must then turn on. With ours=False, tube can be one of Acorn's own co-processors: "65c102"
 	for the Master's internal one, or "aes" for the ARM Evaluation System.
 	Or it can be our 68000 plug-in with its settings, "68000:rom=...". memory is in MB:
-	if not given, 64 for amd64, 1 for ns32016 and 4 for the others. A 32016 can have 0.125, 0.25, 0.5 or 1.
+	if not given, 64 for amd64, 1 for ns32016 and ns32016soft, and 4 for the others. A 32016 can have 0.125, 0.25, 0.5 or 1.
 	cpu is which co-processor of ours to have. With pinative it is not ours but PiTubeDirect's Native ARM, which
-	always has 200 MB. ns32016 is Beebium's own, with Acorn's ROM. pico2 has what the chip has. model is which of the 68000 family, and clock is its speed
+	always has 200 MB. ns32016 is Beebium's own, with Acorn's ROM, and so is ns32016soft, which leaves its 32081 alone. pico2 has what the chip has. model is which of the 68000 family, and clock is its speed
 	in MHz, one that beebium/tube-68000/Clock.hpp allows it: if not given, 16 for a 68020, 50 for a 68030 and 8 for the others.
 	m68kfpu has a 68882 as well, unless fpu is False."""
 	command = [os.path.join(BEEBIUM, HOSTS[host]), "start", "--port", str(port)]
@@ -50,8 +50,8 @@ def server_command(port, disc, machine=None, floppy=None, memory=None, host="mas
 	if ours:
 		rom = os.path.join(BUILD, cpu, "copro.rom")
 		command += ["--extension-dir", EXTENSIONS]
-		memory = memory or {"amd64": 64, "ns32016": 1}.get(cpu, 4)
-		if cpu == "ns32016":
+		memory = memory or {"amd64": 64, "ns32016": 1, "ns32016soft": 1}.get(cpu, 4)
+		if cpu in ("ns32016", "ns32016soft"):
 			command += ["--tube-32016", f"ram={int(memory * 1024)}"]
 		elif cpu == "pinative":
 			kernel = os.path.join(os.path.abspath(PITUBEDIRECT), PI_KERNELS[model])

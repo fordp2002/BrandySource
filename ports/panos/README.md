@@ -6,8 +6,8 @@ Panos is Acorn's operating system for the 32016 Second Processor. [drdpj has wri
 Here that source is compiled, unchanged, for our co-processors, and uses the real BBC for its screen, keyboard, clock and discs.
 
 **It has its own prompt and commands, and runs C programs that are compiled for the co-processor. That is on
-`CPU=amd64`, `pinative`, `arm2`, `m68k`, `m68kfpu`, `ns32016` and `pico2`.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
-tested outside Beebium. [How it was done, and what is left](../../docs/PANOS-PORT.md) has a document of its own.
+`CPU=amd64`, `pinative`, `arm2`, `m68k`, `m68kfpu`, `ns32016` and `pico2`.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has run on a
+real BBC Master with an FPGA co-processor, whose 32016 needs `CPU=ns32016soft`. The others have not been tested outside Beebium. [How it was done, and what is left](../../docs/PANOS-PORT.md) has a document of its own.
 
 ## Using it
 

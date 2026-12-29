@@ -1,5 +1,5 @@
 #!/bin/sh
-# build_gcc_ns32k.sh - builds GCC and binutils for a bare 32016 with a 32081 floating point unit
+# build_gcc_ns32k.sh - builds GCC and binutils for a bare 32016, with a 32081 floating point unit or without
 #
 # Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.
 # Licence: GPL-3.0
@@ -77,6 +77,20 @@ not_push_operand (rtx op, enum machine_mode mode)
 C_END
 fi
 
+# Copying a float or a double could use a floating point register even without a 32081, and the compiler then gave up.
+# So there is now one instruction for each case. The new one is the same but for its registers.
+grep -q 'movsf_soft' $MD || perl -0pi -e '
+for my $m ("df", "sf")
+{
+	s/\(define_insn "mov$m"\n(  \[\(set .*?\n\t.*?\)\]\n)  ""\n(.*?\n\}"\)\n)/my ($set, $code) = ($1, $2);
+		my $soft = $set; $soft =~ s!"=[lf]rm<"!"=rm<"!; $soft =~ s!"[lf]Fg"!"Fg"!;
+		my $any = $set; $any =~ s! "[^"]*"\)! "")!g;
+		"(define_expand \"mov$m\"\n$any  \"\"\n  \"\")\n\n"
+		. "(define_insn \"*mov${m}_fpu\"\n$set  \"TARGET_32081\"\n$code\n"
+		. "(define_insn \"*mov${m}_soft\"\n$soft  \"! TARGET_32081\"\n$code"/se;
+}' $MD
+test $(grep -c 'mov[ds]f_\(soft\|fpu\)' $MD) = 4
+
 # Its multiplication and division in software rounded an answer that is too small for all its digits twice
 FP=$GCC/gcc/config/fp-bit.c
 grep -q 'high |= 1;	/' $FP || perl -0pi -e '
@@ -111,6 +125,15 @@ fp-bit.c: $(srcdir)/config/fp-bit.c
 	cat $(srcdir)/config/fp-bit.c >> fp-bit.c
 RULES_END
 
+# A second library for machines without a 32081, for -msoft-float: there a function gives a double in R0 and R1
+grep -q '^MULTILIB' $RULES || cat >> $RULES <<'RULES_END'
+
+MULTILIB_OPTIONS = msoft-float
+MULTILIB_DIRNAMES = soft-float
+LIBGCC = stmp-multilib
+INSTALL_LIBGCC = install-multilib
+RULES_END
+
 cd "$TOP/build-binutils"
 [ -f Makefile ] || CC="gcc -std=gnu99 -w" ../src/$BINUTILS/configure $CONFIGURE --enable-obsolete --disable-werror \
 	--disable-gdb --disable-sim --disable-gprof
@@ -129,6 +152,8 @@ CC="$CC -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion
 export PATH CC
 [ -f Makefile ] || ../src/$GCC/configure $CONFIGURE --build=x86_64-pc-linux-gnu --host=x86_64-pc-linux-gnu \
 	--enable-languages=c --disable-shared --disable-threads --with-newlib --with-gnu-as --with-gnu-ld
+# One made before there was a second library does not see that it is wanted
+grep -q msoft-float gcc/Makefile 2>/dev/null || rm -rf gcc
 make -j$JOBS MAKEINFO=true all-gcc
 make MAKEINFO=true install-gcc
 echo "Made $INSTALL/bin/$TARGET-gcc"

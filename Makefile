@@ -13,8 +13,9 @@
 #                   the PC's own CPU, and needs only the PC's GCC. CPU=pinative is for
 #                   PiTubeDirect's Native ARM, a real co-processor on a Raspberry Pi. It has no
 #                   CoPro ROM. CPU=pico2 is for a Raspberry Pi Pico 2, so far only in the emulator.
-#                   CPU=ns32016 is for Acorn's 32016, and has the C library and Panos, but no BASIC. It
-#                   needs the compiler that tools/build_gcc_ns32k.sh builds
+#                   CPU=ns32016 is for Acorn's 32016, and has the C library and Panos, but no BASIC.
+#                   CPU=ns32016soft is the same for one without a floating point unit, such as an FPGA's.
+#                   They need the compiler that tools/build_gcc_ns32k.sh builds
 #   make rom        build/arm2/copro.rom, 16 KB
 #   make brandy     build/arm2/BRANDY, to be loaded and entered at &8000, and build/arm2/BHELP, the
 #                   text of BASIC's HELP command, for the same disc
