@@ -116,6 +116,16 @@ static void test_nested(const char *what)
 	printf("Invoke gave %s %d\n", result < 0 ? "an error" : "no error", result);
 }
 
+/* An ARM does not stop at a division by zero, but an ARM2 does at an address above 64 MB */
+static int crash(void)
+{
+#ifdef __arm__
+	return *(volatile int *)0x8000000;
+#else
+	return 100 / zero;
+#endif
+}
+
 static void on_exception(const mos_error *error)
 {
 	printf("handled: %s\n", error->message);
@@ -150,12 +160,12 @@ int main(int argc, char *argv[])
 	}
 	else if (strcmp(what, "crash") == 0)
 	{
-		printf("%d\n", 100 / zero);
+		printf("%d\n", crash());
 	}
 	else if (strcmp(what, "handled") == 0)
 	{
 		mos->on_exception(on_exception);
-		printf("%d\n", 100 / zero);
+		printf("%d\n", crash());
 	}
 	else if (strcmp(what, "leave") == 0)
 	{
@@ -180,6 +190,18 @@ int main(int argc, char *argv[])
 			block = malloc(size);
 		}
 		printf("got %u KB\n", size / 1024);
+	}
+	else if (strcmp(what, "print") == 0)
+	{
+		int n;
+		int x = 0;
+		int y = 0;
+		int carry = 0;
+		for (n = 0; n < 5000 && *mos->escape_flag == 0; n++)
+		{
+			printf("This is line %d of a long text\n", n);
+		}
+		mos->osbyte(126, &x, &y, &carry);	/* Acknowledges Escape */
 	}
 	else if (strcmp(what, "loop") == 0)
 	{

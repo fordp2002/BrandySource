@@ -26,7 +26,7 @@ Press the space bar after the picture. The games are `ADVENT`, `BALANCE`, `CATSE
   `python3 tools/make_adfs.py build/m68k/brandy.dat zork1.z3,GAMES.ZORK1`, with the BBC not running.
 - Panos keeps a file `NAME-TYPE` as `NAME` in the directory `_TYPE`, and so does this. A story's picture is `_pic.NAME`.
 
-Any of the CPUs will do in place of `m68k`. On `amd64` it can also run [under Panos itself](../panos/README.md), without `panos.c`.
+Any of the CPUs will do in place of `m68k`. On all but the 32016 and Pico 2 it can also run [under Panos itself](../panos/README.md), without `panos.c`.
 
 ## What has been tried
 

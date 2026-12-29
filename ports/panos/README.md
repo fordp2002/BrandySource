@@ -5,8 +5,8 @@ Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 29 December 202
 Panos is Acorn's operating system for the 32016 Second Processor. [drdpj has written it again in C](https://github.com/drdpj/panos).
 Here that source is compiled, unchanged, for our co-processors, and uses the real BBC for its screen, keyboard, clock and discs.
 
-**It has its own prompt and commands, and runs C programs that are compiled for the co-processor. So far that is on
-`CPU=amd64` only.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
+**It has its own prompt and commands, and runs C programs that are compiled for the co-processor. That is on
+`CPU=amd64`, `pinative`, `arm2`, `m68k` and `m68kfpu`; the 32016 and Pico 2 are still to come.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
 tested outside Beebium. [The study](../../docs/PANOS-STUDY.md) has the plan for the rest.
 
 ## Using it
@@ -14,7 +14,7 @@ tested outside Beebium. [The study](../../docs/PANOS-STUDY.md) has the plan for 
 	make CPU=amd64 panos
 	make CPU=amd64 run
 
-The first gets Panos's source from GitHub, and puts two files on `build/amd64/brandy.dat`: `PANOS`, and `!PError`, its error
+Any of those CPUs will do in place of `amd64`. The first gets Panos's source from GitHub, and puts two files on `build/amd64/brandy.dat`: `PANOS`, and `!PError`, its error
 messages, which it cannot start without. At the co-processor's `*` prompt:
 
 	PANOS
@@ -71,6 +71,10 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 - **The BBC's memory.** Loading a file there, or saving one from it, is refused.
 - **Where an error was signalled** is given as address 0. For a CPU exception the address is right, and in a program it is
   the one in the linker's map, `build/amd64/programs/NAME.low.map`.
+- **Escape in `cat` and `type`** is only noticed when the whole file has been printed. Panos's own source does this. As without
+  Panos, a C program that only prints must look at `*mos->escape_flag` itself.
+- **Crashes on a Raspberry Pi.** PiTubeDirect stops at an exception until BREAK, so Panos cannot report one. Nor does any ARM
+  stop at a division by 0: the answer is 0.
 - **Memory above 16 MB** is not used, as Panos's addresses have 24 bits.
 
 ## How it is made
@@ -82,6 +86,7 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 | `filing.c` | Its `disc/adfs*.c` and `disc/fat*.c`, which read discs themselves |
 | `running.c` | Its `cpu` and most of `programs`, which interpret 32016 code |
 | `programs.c` | What would load that code: this loads ours |
+| `unused.c` | Nothing: the ARM2's linker wants what is mentioned in procedures that are never called |
 
 A program can be loaded at any address. `make` links it for two, and
 [`make_relocatable.py`](../../tools/make_relocatable.py) adds a table of what differs between them. So a program can also run another.

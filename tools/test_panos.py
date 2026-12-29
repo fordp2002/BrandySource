@@ -27,6 +27,9 @@ PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
 LOAD = "4000" if CPU == "pico2" else "8000"
 DATE = r"20\d\d-\d\d-\d\d \d\d:\d\d"
 SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1}		# Memory in MB
+CRASH = "Undefined instruction" if CPU == "arm2" else "Divide by zero"		# What "tester crash" gives
+# What cannot be tried. 1/0 is no exception on an ARM, and PiTubeDirect stops at those that are.
+LEFT_OUT = {"arm2": "crash", "pinative": ".*crash|tester handled"}.get(CPU, "$")
 AT_ONCE = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 LONG_TEXT = "".join(f"This is line {n} of a long text\n" for n in range(5000))
@@ -65,6 +68,8 @@ class Panos(Beeb):
 
 	def try_command(self, line, wanted):
 		"""Gives Panos a line, and checks what comes before the next prompt."""
+		if re.match(LEFT_OUT, line):
+			return
 		self.clear()
 		self.type(line)
 		text = self.wait_for(lambda text: text.endswith("->") and len(text) > len(line) + 4)
@@ -161,10 +166,18 @@ def test_escape(panos):
 	panos.wait_for(lambda text: text.endswith("->") and "nothing" in text.lower())
 	panos.try_command("echo one", "one")
 	panos.clear()
-	panos.type("cat long")
-	panos.wait_for(lambda text: "of a long text" in text)
-	panos.escape()
-	panos.wait_for(lambda text: text.endswith("->") and "escape" in text.lower())
+	for line in ("cat long", "tester print"):
+		panos.clear()
+		panos.type(line)
+		panos.wait_for(lambda text: "of a long text" in text)
+		panos.escape()
+		text = panos.wait_for(lambda text: text.endswith("->"))
+		last = int(re.findall(r"line (\d+)", text)[-1])
+		if line == "tester print" and last > 2500:
+			raise AssertionError(f"Escape stopped the program only at line {last} of 5000")
+		# Panos's cat looks for Escape only when it has printed the whole file
+		if line == "cat long" and "Escape" not in text:
+			raise AssertionError(f"Escape was not reported:\n{text}")
 	panos.try_command("echo two", "two")
 
 
@@ -191,7 +204,7 @@ def test_programs(panos):
 		("tester nested leave", "Invoke gave no error 0"),
 		("cat open-txt", "before after"),
 		("tester nested \"stop 7\"", "Invoke gave no error 7"),
-		("tester nested crash", r".*Divide by zero.*Invoke gave an error -\d+"),
+		("tester nested crash", r".*Exception.*trap.*Invoke gave an error -\d+"),
 		("cat open-txt", "before after"),
 	):
 		panos.try_command(line, wanted)
@@ -204,8 +217,8 @@ def test_programs(panos):
 def test_program_errors(panos):
 	for line, wanted in (
 		("tester x", r"\*\*\* Exception: File 'nothere' not found .*"),
-		("tester crash", r"\*\*\* Exception: Divide by zero trap .* Executing at PC: 16.0*[89A-F][0-9A-F]{3} .*"),
-		("tester handled", "handled: Division by zero.*"),
+		("tester crash", rf"\*\*\* Exception: {CRASH} trap .* Executing at PC: 16.0*[89A-F][0-9A-F]{{3}} .*"),
+		("tester handled", "handled: .* near .*"),
 		("tester one", "2:one:"),
 		("rename tester-rif good-rif", ""),
 		("save tester-rif not a program", ""),

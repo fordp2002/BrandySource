@@ -16,7 +16,8 @@ PANOS_SYSTEM := argument_commands commands disc_commands error_commands pc_devic
 PANOS_DISC := bytes filing_device filing_driver filing_error filing_file filing_name filing_open filing_place
 # What programs can call.
 PANOS_LINKS := link_arguments link_directory link_file link_io link_program link_store link_system link_text link_time
-PANOS_PORT := filing machine programs running start
+# The ARM2's linker does not leave out what is never called, so it wants what that calls
+PANOS_PORT := filing machine programs running start $(if $(filter arm2, $(CPU)),unused)
 PANOS_OBJS := $(patsubst $(PANOS)/%.c, $(B)/panos/%.o, $(wildcard $(PANOS)/panos/*.c)) \
 	$(PANOS_SYSTEM:%=$(B)/panos/system/%.o) $(PANOS_DISC:%=$(B)/panos/disc/%.o) \
 	$(PANOS_LINKS:%=$(B)/panos/programs/%.o) $(PANOS_PORT:%=$(B)/panos/port/%.o)
@@ -41,11 +42,15 @@ $(PANOS)/.git:
 	git clone https://github.com/drdpj/panos $(PANOS)
 	git -C $(PANOS) checkout --quiet --detach $(PANOS_COMMIT)
 
-$(B)/panos/PANOS: $(B)/arch/crt0.o $(PANOS_OBJS) $(B)/libc/string.o $(B)/libc/divide.o $(RUNTIME_OBJS) $(DIV0_OBJ)
+$(B)/panos/PANOS: $(B)/arch/crt0.o $(PANOS_OBJS) $(B)/libc/string.o $(B)/libc/divide.o $(B)/arch/setjmp.o \
+	$(RUNTIME_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(PROGRAM_BASE))
 
 # filing.c and others have procedures with the names of some in the C library
-PANOS_FLAGS := -std=gnu11 -fno-builtin -Ilibc/include
+PANOS_FLAGS := -fno-builtin -Ilibc/include
+
+# GCC 3.4.6 is older than the C that Panos is written in, but has nearly all that it uses
+PANOS_FLAGS += $(if $(filter arm2 ns32016, $(CPU)),-std=gnu99 -D_Noreturn=,-std=gnu11)
 
 # Ours has the name of this, and calls it for the errors that the host has no message for
 $(B)/panos/disc/filing_error.o: FLAGS += -Dfiling_error_text=panos_filing_error_text

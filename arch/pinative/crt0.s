@@ -16,6 +16,9 @@
 	.set	ARM1176, 0xB76
 	.set	RUN_FAST, 0x03000000	@ In FPSCR: DN and FZ
 
+	.set	PANOS_MAGIC, 0x6F6E6150
+	.set	MEMORY_LIMIT, 8	@ Offset of memory_limit in mos_api
+
 	.global	entry
 
 	.section .start, "ax"
@@ -26,7 +29,11 @@ entry:
 	.word	40	@ For an ARM
 	.word	0	@ with the usual calling convention
 
+@ Panos has the calls ready, and gives its magic number to say so
 start:
+	ldr	r2, =PANOS_MAGIC
+	cmp	r1, r2
+	beq	under_panos
 	svc	OS_GetEnv
 	sub	sp, r1, #RESERVED
 	ldr	r1, =bss_start
@@ -66,4 +73,16 @@ start:
 	ldr	r1, =bss_end	@ The program's end
 	mov	r11, #0
 	bl	copro_main	@ Never returns
+
+under_panos:
+	ldr	sp, [r0, #MEMORY_LIMIT]
+	ldr	r1, =bss_start
+	ldr	r2, =bss_end
+	mov	r3, #0
+1:
+	cmp	r1, r2
+	strlo	r3, [r1], #4
+	blo	1b
+	mov	r11, #0
+	bl	copro_main	@ Never returns, with the program's end in R1
 	.ltorg

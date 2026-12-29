@@ -525,8 +525,9 @@ static void end_program(void)
 
 static result_t enter(const void *argument)
 {
-	void (*entry)(const mos_api *api) = (void (*)(const mos_api *api))argument;
-	entry(&current.api.mos);
+	/* A program for the Raspberry Pi has to know who starts it. The others do not look at the number. */
+	void (*entry)(const mos_api *api, unsigned int magic) = (void (*)(const mos_api *api, unsigned int magic))argument;
+	entry(&current.api.mos, PANOS_MAGIC);
 	return 0;
 }
 
