@@ -26,6 +26,7 @@
 	.set	HANDLERS, 16
 
 	.globl	_restart, _enter_program, _save_context, _set_transfer, _send_page, _receive_page, _interrupts_on
+	.globl	_nmi_handlers, _nmi_write_1, _room_for_one
 
 	.text
 # Entered by crt0.s, in supervisor mode, with the program's address in R0 and the end of the memory in R1
@@ -237,7 +238,7 @@ _save_context:
 _set_transfer:
 	movd	4(sp),nmi_address(pc)
 	movd	8(sp),r0
-	movd	nmi_handlers(pc)[r0:d],r0
+	movd	_nmi_handlers(pc)[r0:d],r0
 	ashd	16,r0
 	ord	MODULE,r0
 	movd	r0,slow_entry(pc)
@@ -263,8 +264,8 @@ _set_transfer:
 	ret	0
 
 	.align	2
-nmi_handlers:
-	.long	nmi_write		# 0: single bytes to the host
+_nmi_handlers:
+	.long	nmi_write		# 0: single bytes to the host. machine.c may change it to _nmi_write_1
 	.long	nmi_read_1		# 1: single bytes from the host
 	.long	nmi_write		# 2: pairs to the host
 	.long	nmi_read_2		# 3: pairs from the host
@@ -335,6 +336,12 @@ nmi_write_more:
 	movb	1(r0),r3
 	rett	0
 
+# For single bytes when register 3 has room for only one: see machine.c
+_nmi_write_1:
+	movb	0(0(sb)),@TUBE_DATA_3
+	addqd	1,0(sb)
+	rett	0
+
 # For bytes from the host the first NMI does not return either. It watches the status, and the others do nothing. While one
 # of those is being taken there is room for a second byte, for which there is no NMI.
 	.macro	receiver name, count
@@ -390,6 +397,8 @@ _send_page:
 	movd	r3,tos
 	movd	8(sp),r0
 	addr	@TUBE_STATUS_3,r1
+	cmpqd	0,_room_for_one(pc)
+	bne	send_singly
 	movd	16,r2
 5:
 	cmpqb	0,TUBE_STATUS_4 - TUBE_STATUS_3(r1)
@@ -417,12 +426,29 @@ send_second:
 	.endr
 	addr	16(r0),r0
 	acbd	-1,r2,1b
-3:
+send_last:
 	cmpqb	0,0(r1)
-	ble	3b
+	ble	send_last
 	movb	r0,2(r1)
 	movd	tos,r3
 	ret	0
+
+send_singly:
+	movd	256,r2
+1:
+	cmpqb	0,TUBE_STATUS_4 - TUBE_STATUS_3(r1)
+	ble	1b
+	movb	0(r0),2(r1)
+	movb	TUBE_DATA_4 - TUBE_STATUS_3(r1),r3
+	br	3f
+2:
+	cmpqb	0,0(r1)
+	ble	2b
+	movb	0(r0),2(r1)
+3:
+	addqd	1,r0
+	acbd	-1,r2,2b
+	br	send_last
 
 _receive_page:
 	movd	4(sp),r0
