@@ -10,7 +10,7 @@ include arch/m68k/arch.mk
 
 CPU_NAME := 68020+68882
 ROM_CPU := m68k
-ARCH := -m68020 -m68881 -mtune=68030
+ARCH := -m68020 -m68881 -mtune=68030 $(GCC_FAULTS)
 ARCH_INCLUDES := -Iarch/m68k
 
 # GCC's own library is for programs without a floating point unit, which pass and return doubles

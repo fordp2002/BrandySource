@@ -11,7 +11,10 @@ CC := $(TOOLS)/m68k-elf-gcc
 LINK := $(TOOLS)/m68k-elf-ld --gc-sections --no-warn-rwx-segments
 OBJCOPY := $(TOOLS)/m68k-elf-objcopy
 
-ARCH := -m68000 -msoft-float
+# GCC 15 can make a loop that copies bytes write each one a place too far: "move.b (%a1)+,(%a1,%d0.l)" uses A1 after
+# moving it on. This turns off the step that does so: https://gcc.gnu.org/bugzilla/show_bug.cgi?id=123853
+GCC_FAULTS := -fno-late-combine-instructions
+ARCH := -m68000 -msoft-float $(GCC_FAULTS)
 FAST_FLAGS :=			# -O2 is no faster than the usual -Os, and Brandy is 47 KB larger
 ROM_SIZE := 16384
 API_BASE := 0x100000
