@@ -49,6 +49,9 @@ $(B)/panos/PANOS: $(B)/arch/crt0.o $(PANOS_OBJS) $(B)/libc/string.o $(B)/libc/di
 	$(RUNTIME_OBJS) $(DIV0_OBJ)
 	$(call link_program,$(PROGRAM_BASE))
 
+# The 32016's linker makes a library of all these, and takes from it what is needed
+$(if $(filter ns32016%, $(CPU)),$(B)/panos/PANOS: $(LIB_OBJS))
+
 # filing.c and others have procedures with the names of some in the C library
 PANOS_FLAGS := -fno-builtin -Ilibc/include
 
