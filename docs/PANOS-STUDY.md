@@ -6,7 +6,7 @@
 
 **It can be done on all seven, from one source.** [Panos 1.40 in C](https://github.com/drdpj/panos) is Acorn's operating system for the 32016, rewritten in portable C and tested against the original. This study compiled it with a compiler for each CPU, and ran it on a PC and an emulated 68020.
 
-**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. **Step 2 is done too:** `hello.c`, Acorn's `cerat` and CambZ run from its prompt. **So is step 3:** all of that works on `pinative`, `arm2`, `m68k` and `m68kfpu` as well, though on the last CambZ was not tried. **Of step 4 the 32016 is done**, with CambZ, and the Pico 2 is not. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
+**Most of it has since been done.** [Panos on our co-processors](PANOS-PORT.md) has the results, and what went wrong. This document is the plan as it was before that, but for the notes that say "Done" or "Not planned".
 
 | Co-processor | `CPU=` | Compiles | What is special |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 
 **It gains a Panos that can be maintained.** The project had Acorn's source only for the older version 0.12. For 1.40 there is just the program, so mending it means patching machine code: moving its last year from 1999 to 2099 changed 481 bytes. In C, faults can be corrected in the source, and the recorded tests show whether anything else changed. The C keeps Acorn's faults on purpose, marked `FAULT:`. There are 62 of those marks, so there is a list to start from.
 
-**It is also the one co-processor where Acorn's own programs can still run**, directly on the CPU. That needs the project's loader for them, and new code in place of `programs/running*.c`. It can follow once native C programs work.
+**It is also the one co-processor where Acorn's own programs can still run**, directly on the CPU. That needs the project's loader for them, and new code in place of `programs/running*.c`. It could have followed once native C programs worked, but is **not planned** any more.
 
 ## 7. Suggested order
 
@@ -121,7 +121,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 | 2 | Programs: the table, the header and the library. **Done** | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
 | 3 | `pinative`, `arm2`, `m68k` and `m68kfpu`. **Done** | The same commands print the same on each |
 | 4 | `ns32016` (**done**), then `pico2` | The same |
-| 5 | Acorn's programs on the 32016 | They print the same as on Acorn's Panos |
+| 5 | Acorn's programs on the 32016. **Not planned** any more | They print the same as on Acorn's Panos |
 | 6 | Better utilities and an editor in C; Acorn's faults corrected | Each is separate, and serves every co-processor |
 
 `amd64` is first because it is fast and needs no special compiler. Steps 1 and 2 are most of the work, and are shared by all seven.

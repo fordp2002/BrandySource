@@ -2,9 +2,9 @@
 
 *Machine-generated document: written by Claude Opus 5.6 (claude-opus-5-6), 23 December 2026.*
 
-**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
+**Where things stand:** the C library runs on seven co-processors, and Brandy on all of them but the 32016. One C program, CambZ, runs on all seven from the same source. [Panos](PANOS-PORT.md) runs on all but the Pico 2. All of this is in the Beebium emulator. **Nothing has been tested outside Beebium**, so that comes first.
 
-These are suggestions, in the order that seems best. None has been started.
+These are suggestions, in the order that seems best. Panos has [a list of its own](PANOS-PORT.md#what-is-left).
 
 | | What | What it needs |
 | --- | --- | --- |
@@ -69,4 +69,6 @@ After that, new calls go only at the end of the table, with a new version number
 These have been decided, and are here so that they are not suggested again:
 
 - **More work on Brandy's speed.** It is paused after two rounds.
+- **Compilers that run on the co-processors.** Programs are compiled on the PC.
+- **Acorn's own 32016 programs under Panos.** [Panos on our co-processors](PANOS-PORT.md#what-is-left) says why.
 - **An assembler in BASIC.** Assembler is written on the PC instead, as [the user guide](USER-GUIDE.md#7-writing-assembler) explains.

@@ -7,7 +7,7 @@ Here that source is compiled, unchanged, for our co-processors, and uses the rea
 
 **It has its own prompt and commands, and runs C programs that are compiled for the co-processor. That is on
 `CPU=amd64`, `pinative`, `arm2`, `m68k`, `m68kfpu` and `ns32016`; the Pico 2 is still to come.** It uses only ADFS, as Panos always did, and is best with a hard disc. It has not been
-tested outside Beebium. [The study](../../docs/PANOS-STUDY.md) has the plan for the rest.
+tested outside Beebium. [How it was done, and what is left](../../docs/PANOS-PORT.md) has a document of its own.
 
 ## Using it
 
@@ -62,8 +62,8 @@ This compiles a program and puts it on the disc as `_rif.HELLO`, which Panos cal
 
 ## What does not work
 
-- **Acorn's own programs.** They are 32016 machine code, and will only ever run on a 32016. Not even there yet: this does not have
-  the loader for them.
+- **Acorn's own programs.** They are 32016 machine code, and will only ever run on a 32016. This does not have the loader for them even
+  there, and none is planned.
 - **Sending what a program prints to a file** with Panos's own arguments. Our C library's `stdout` is always the screen.
 - **A program's result.** Panos is told that it worked unless it crashed or used `Stop`, whatever `main` returns.
 - **Handlers for Panos's events and errors, and devices, in a program.** `mos->on_exception` does work.
