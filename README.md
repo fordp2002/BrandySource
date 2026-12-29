@@ -60,6 +60,7 @@ To test or run it you also need Beebium 0.27.0 installed in `/opt/beebium`.
 	make compare   Brandy on each CPU against Acorn's BASIC IV and ARM BASIC; needs that compiler too
 	make program SOURCE=file.c   a program of your own, in C or assembler, for the co-processor
 	make code SOURCE=file.s      machine code of your own, for CALL
+	make CPU=amd64 panos   Panos, Acorn's operating system for the 32016, written again in C: see ports/panos/README.md
 	make cambz     CambZ, which plays text adventures, with 13 games: see ports/cambz/README.md
 	make run       a Master 128 to use: type *BRANDY
 
@@ -136,7 +137,7 @@ about four seconds.
 | `patches` | Our changes to Matrix Brandy and to Beebium's ARM |
 | `docs` | The user guide, the C library manual, the three specifications (Tube client, MOS API, program interface), the compiler trial, the survey of Matrix Brandy, what the reference projects tell us, and how Brandy compares with Acorn's BASICs |
 | `examples` | Small programs in C and assembler, which the user guide explains |
-| `ports` | What other people's programs need to run on the co-processors: so far CambZ |
+| `ports` | What other people's programs need to run on the co-processors: CambZ, and the start of Panos |
 | `tools`, `tests` | Making discs, running Beebium, and the tests |
 
 ## What does not work

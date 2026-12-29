@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""test_panos.py - types commands at Panos on one of our co-processors in Beebium, and checks what they print
+
+Machine-generated: written by Claude Opus 5.6 (claude-opus-5-6), 29 December 2026.
+Licence: GPL-3.0
+
+    test_panos.py [TEST ...]		(all of them if none is named)
+
+"make panos" makes the program and the file of messages first. Each test has a BBC and a disc of its own, and several
+run at once. What a command prints must match a regular expression, with the ends of lines taken as spaces.
+"""
+
+import concurrent.futures
+import os
+import re
+import shutil
+import sys
+import time
+import traceback
+
+import make_adfs
+from beeb import BUILD, CPU, CPU_BUILD, Beeb, TimedOut, free_port
+
+OUTPUT = os.path.join(CPU_BUILD, "test-panos")
+MASTER = os.path.join(BUILD, "master.beebium-machine")
+PROMPT = "arm>*" if CPU == "pinative" else "*"		# The supervisor's
+LOAD = "4000" if CPU == "pico2" else "8000"
+DATE = r"20\d\d-\d\d-\d\d \d\d:\d\d"
+SMALLEST = {"amd64": 4, "arm2": 2, "m68k": 1, "m68kfpu": 1}		# Memory in MB
+AT_ONCE = max(1, min(4, (os.cpu_count() or 2) // 2))
+
+LONG_TEXT = "".join(f"This is line {n} of a long text\n" for n in range(5000))
+COMMAND_FILE = "$ .key From/A,Count/C[2] LOUD/S\n$ .echo <from>: <count> <loud>\n"
+
+
+class Panos(Beeb):
+	def __init__(self, name, **options):
+		stem = os.path.join(OUTPUT, name)
+		files = [f"{CPU_BUILD}/panos/PANOS,PANOS,{LOAD},{LOAD}", f"{CPU_BUILD}/panos/PERROR,!PError"]
+		for file, text in (("LONG", LONG_TEXT), ("_cmd.JOB", COMMAND_FILE)):
+			path = f"{stem}-{file}"
+			with open(path, "w", encoding="ascii", newline="") as output:
+				output.write(text)
+			files.append(f"{path},{file}")
+		if os.path.exists(stem + ".dat"):
+			os.remove(stem + ".dat")
+		make_adfs.main([stem + ".dat"] + files)
+		if options.get("host") != "b":
+			options["machine"] = stem + ".beebium-machine"
+			shutil.copytree(MASTER, options["machine"], ignore=shutil.ignore_patterns("lock"), dirs_exist_ok=True)
+		super().__init__(free_port(), stem + ".dat", stem + ".log", prompt=PROMPT, **options)
+		try:
+			self.type("PANOS")
+			self.wait_for(lambda text: "Type .help" in text and text.endswith("->"))
+		except BaseException:
+			self.close()
+			raise
+
+	def clear(self):
+		self.type("vdu 12")
+		self.wait_for(lambda text: text.strip() == "->")
+
+	def try_command(self, line, wanted):
+		"""Gives Panos a line, and checks what comes before the next prompt."""
+		self.clear()
+		self.type(line)
+		text = self.wait_for(lambda text: text.endswith("->") and len(text) > len(line) + 4)
+		self.expect(line, text, wanted)
+
+	def expect(self, what, text, wanted):
+		"""The screen has 40 columns, so a line can be cut anywhere: spaces do not matter."""
+		text = "".join(text.split())
+		wanted = "".join(re.sub(r"\\ ", "", wanted).split())
+		found = text.removeprefix("->").removesuffix("->")[len("".join(what.split())):]
+		if not re.fullmatch(wanted, found, re.IGNORECASE):
+			raise AssertionError(f"{what}: got\n{found}\nnot\n{wanted}")
+
+
+def test_files(panos):
+	for line, wanted in (
+		("save hello-text some text", ""),
+		("cat hello-text", "some text"),
+		("copy hello-text plain", ""),
+		("mkdir dir", ""),
+		("mkdir dir", ".*already exists.*"),
+		("copy *-text dir.*-copy", ""),
+		("dir", rf"!PError 6298 dir directory hello-text 9 {DATE} job-cmd 63 long \d+ PANOS \d+ plain 9 {DATE}"),
+		("delete dir", ".*(not empty|contains).*"),
+		("cd dir", r"adfs::0\.\$\.dir"),
+		("dir ^...*-*", rf"\^\.hello-text 9 {DATE} \^\.job-cmd 63 \^\.dir\.hello-copy 9 {DATE}"),
+		("cat hello-copy", "some text"),
+		("rename hello-copy again", ""),
+		("cat ^.dir.again", "some text"),
+		("delete again", ""),
+		("dir", ""),
+		("cd $", r"adfs::0\.\$"),
+		("delete dir", ""),
+		("dir di*", ""),
+	):
+		panos.try_command(line, wanted)
+
+
+def test_streams(panos):
+	for line, wanted in (
+		("save a-txt one", ""),
+		("append a-txt two", ""),
+		("append a-txt three", ""),
+		("type a-txt", "onetwo three"),
+		("copy a-txt store:copy", ""),
+		("dir store:", "copy 13.*"),
+		("cat store:copy", "onetwo three"),
+		("copy store:copy b-txt", ""),
+		("cat b-txt", "onetwo three"),
+		("copy PANOS p2", ""),
+		("copy p2 store:p", ""),
+	):
+		panos.try_command(line, wanted)
+	wanted = os.path.getsize(f"{CPU_BUILD}/panos/PANOS")
+	panos.try_command("dir p2*", f"p2 {wanted}")		# The file on the disc has no date to copy
+
+
+def test_errors(panos):
+	for line, wanted in (
+		("cat nothere", "File: File 'nothere' not found.*"),
+		("save a,b text", "File: File name 'a,b' is illegal.*"),
+		("dir nowhere", "File: Directory .* not found.*"),
+		("nosuch a b", r"\+\+\+ nosuch not found \+\+\+ Detected by module Control"),
+		(".nothing", r"\+\+\+ '\.nothing' is not a known built-in command.*"),
+		(".run PANOS", r"\+\+\+ .*"),
+		("signal 16_F0303E05", r"\*\*\* Exception: Illegal operation \*\*\* Detecting facility: IO .*"),
+		("catch 16_F0F0FE03", "caught 16.F0F0FE03 the command went on"),
+		("crash", r"\*\*\* Exception: Divide by zero trap .* Executing at PC: 16.[0-9A-F]*[1-9A-F]0* in module Prompt.*"),
+		("echo after that", "after that"),
+	):
+		panos.try_command(line, wanted)
+
+
+def test_commands(panos):
+	for line, wanted in (
+		("clock", rf"{DATE}:.*"),
+		("clock 29 feb 88 00:00:00", ""),
+		("clock", r"1988-02-29 00:0\d:.*"),
+		("save dated text", ""),
+		("dir dat*", r"dated 4 1988-02-29 00:0\d"),
+		(".set CLI$Echo false", ""),
+		("job a", "a: 2"),
+		("job b 5 -loud", "b: 5 -LOUD"),
+		("job", r"\+\+\+ Argument '-From' needs a parameter .*"),
+		(".set CLI$Prompt -:->", "-:"),		# The start of the new prompt
+	):
+		panos.try_command(line, wanted)
+
+
+def test_escape(panos):
+	panos.clear()
+	panos.key("save nothing")
+	panos.escape()
+	panos.wait_for(lambda text: text.endswith("->") and "nothing" in text.lower())
+	panos.try_command("echo one", "one")
+	panos.clear()
+	panos.type("cat long")
+	panos.wait_for(lambda text: "of a long text" in text)
+	panos.escape()
+	panos.wait_for(lambda text: text.endswith("->") and "escape" in text.lower())
+	panos.try_command("echo two", "two")
+
+
+def test_quit(panos):
+	panos.try_command("save kept text", "")
+	panos.type(".quit")
+	panos.wait_for(lambda text: text.endswith(PROMPT))
+	panos.type("TYPE KEPT")
+	panos.wait_for(lambda text: re.search(r"KEPT\ntext\n", text, re.IGNORECASE))
+	panos.type("PANOS")
+	panos.wait_for(lambda text: text.endswith("->"))
+
+
+def few_commands(panos):
+	for line, wanted in (
+		("save a-txt text", ""),
+		("cat a-txt", "text"),
+		("copy PANOS p2", ""),
+		("copy p2 store:p", ""),
+		("echo done", "done"),
+	):
+		panos.try_command(line, wanted)
+
+
+TESTS = {
+	"files": (test_files, {}),
+	"streams": (test_streams, {}),
+	"errors": (test_errors, {}),
+	"commands": (test_commands, {}),
+	"escape": (test_escape, {}),
+	"quit": (test_quit, {}),
+	"model_b": (few_commands, {"host": "b"}),
+	"small_memory": (few_commands, {"memory": SMALLEST.get(CPU)}),
+}
+
+
+def run(name):
+	procedure, options = TESTS[name]
+	start = time.monotonic()
+	try:
+		panos = Panos(name, **options)
+		try:
+			procedure(panos)
+		except TimedOut as error:
+			raise AssertionError(f"Timed out, with this on the screen:\n{error}") from None
+		finally:
+			panos.close()
+	except Exception as error:
+		print(f"FAIL {name}\n{error if isinstance(error, AssertionError) else traceback.format_exc()}", flush=True)
+		return False
+	print(f"ok   {name} ({time.monotonic() - start:.0f} s)", flush=True)
+	return True
+
+
+def main():
+	names = sys.argv[1:] or list(TESTS)
+	os.makedirs(OUTPUT, exist_ok=True)
+	with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+		worked = list(pool.map(run, names))
+	print("All passed" if all(worked) else "Some failed")
+	return 0 if all(worked) else 1
+
+
+if __name__ == "__main__":
+	sys.exit(main())

@@ -32,6 +32,9 @@
 #   make code SOURCE=file.s   the same for machine code for BASIC's CALL. docs/USER-GUIDE.md explains both
 #   make cambz      gets CambZ, which plays Infocom's and other text adventures, and puts it on the disc with
 #                   its games, in the directory GAMES. ports/cambz/README.md says how to play
+#   make panos      gets Panos, Acorn's operating system for the 32016 written again in C, and puts it on the disc. So
+#                   far it has been tried only with CPU=amd64. ports/panos/README.md says more
+#   make test-panos types commands at Panos in Beebium, and checks what they print
 #   make guide      docs/USER-GUIDE.pdf and docs/C-LIBRARY.pdf, the user guide and the C library's manual to
 #                   print. This needs Chrome or Chromium
 #   make run        a Master 128 to use, in Beebium; make run HOST=b for a Model B with the
@@ -315,6 +318,8 @@ $(CAMBZ_PARTS:%=$(B)/cambz/%.o): $(B)/cambz/%.o: $(CAMBZ)/src/%.c
 $(SHARED)/venv/.pillow: | $(SHARED)/venv/.done
 	$(SHARED)/venv/bin/python -m pip install --quiet --disable-pip-version-check pillow
 	touch $@
+
+include ports/panos/panos.mk
 
 guide: docs/USER-GUIDE.pdf docs/C-LIBRARY.pdf
 

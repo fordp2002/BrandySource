@@ -4,7 +4,9 @@
 
 **The aim:** Panos as the operating system of all our co-processors, compiled for each CPU, running C programs that are compiled for that CPU too. No 32016 code is interpreted.
 
-**It can be done on all seven, from one source.** [Panos 1.40 in C](https://github.com/drdpj/panos) is Acorn's operating system for the 32016, rewritten in portable C and tested against the original. Nothing has been ported yet: this study compiled it with a compiler for each CPU, and ran it on a PC and an emulated 68020.
+**It can be done on all seven, from one source.** [Panos 1.40 in C](https://github.com/drdpj/panos) is Acorn's operating system for the 32016, rewritten in portable C and tested against the original. This study compiled it with a compiler for each CPU, and ran it on a PC and an emulated 68020.
+
+**Step 1 of section 7 is done, later the same day:** Panos's prompt and commands run on `amd64` in Beebium, with the BBC's own ADFS discs. [ports/panos](../ports/panos/README.md) says how to build it and what is missing. The rest of this document is as it was before that, but for this paragraph and the notes that say "Done".
 
 | Co-processor | `CPU=` | Compiles | What is special |
 | --- | --- | --- | --- |
@@ -48,7 +50,7 @@ What we would write, in `ports/panos`:
 - **Files**: the nine procedures of `struct filing_system`, in `disc/filing.h`, from `osfile`, `osgbpb`, `*RENAME` and `*CDIR`.
 - **Starting programs**: section 3.
 
-What must change in the project's code, by agreement with its owner (section 8):
+What must change in the project's code, by agreement with its owner (section 8). **Done:** `amd64` needed none of these, as our own files take the place of those that have the fixed addresses, and `Machine_IOMemory` says for now that there is no such memory:
 
 - The heap and stack are at fixed places, from 1 MB to 16 MB. They must come from `memory_limit`.
 - `Machine_IOMemory` returns a pointer to the BBC's memory. Across the Tube that must be a copy, with OSWORD 5 and 6. Two files use it.
@@ -115,7 +117,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 | | Step | Done when |
 | --- | --- | --- |
 | 0 | Ask the owner (section 8) | We know whether they would accept patches |
-| 1 | Panos's prompt and commands on `amd64` | They work in Beebium on an ADFS disc |
+| 1 | Panos's prompt and commands on `amd64`. **Done** | They work in Beebium on an ADFS disc |
 | 2 | Programs: the table, the header and the library | `examples/hello.c`, `cerat` and then CambZ, with no `ports/cambz/panos.c`, run from Panos's prompt |
 | 3 | `pinative`, `arm2`, `m68k` and `m68kfpu` | The same commands print the same on each |
 | 4 | `ns32016`, then `pico2` | The same |
@@ -124,7 +126,7 @@ The files we write and the C library come on top, perhaps 20 KB. So 1 MB is plen
 
 `amd64` is first because it is fast and needs no special compiler. Steps 1 and 2 are most of the work, and are shared by all seven.
 
-This PC now has neither Beebium in `/opt/beebium` nor the compilers in `../working`, so `make fetch`, `make setup` and the two compiler scripts must be run first.
+This PC has none of the special compilers in `../working`, so `make fetch`, `make setup` and the two compiler scripts must be run before steps 3 and 4.
 
 ## 8. Working with the project's owner
 
